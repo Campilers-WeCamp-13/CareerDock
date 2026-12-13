@@ -1,5 +1,6 @@
 
 import { ApiError } from '../../../shared/api/client';
+import { getAccessToken } from '../utils/authSession';
 
 import {
   validateRegistration,
@@ -11,11 +12,13 @@ import {
   normalizeLoginInput,
 } from '../utils/loginValidation';
 
-// Temporary mock database.
-// Only use test credentials.
-// All data is reset when the page reloads.
+// Mock-only database.
+// Never use real credentials.
 const users = [];
 const credentials = new Map();
+
+const MOCK_SESSION_KEY = 'careerdock.mock.auth.session';
+const TOKEN_LIFETIME = 900;
 
 let nextId = 1;
 
@@ -53,7 +56,7 @@ function registerUser(body) {
 
   users.push(user);
 
-  // Mock-only credentials, never persisted to browser storage.
+  // Credentials remain in memory only.
   credentials.set(user.username, values.password);
 
   return { ...user };
@@ -77,12 +80,73 @@ function loginUser(body) {
     });
   }
 
+  const accessToken = `mock-token-${crypto.randomUUID()}`;
+
+  const mockSession = {
+    accessToken,
+    expiresAt: Date.now() + TOKEN_LIFETIME * 1000,
+    user: { ...user },
+  };
+
+  sessionStorage.setItem(
+    MOCK_SESSION_KEY,
+    JSON.stringify(mockSession)
+  );
+
   return {
     message: 'Login successful.',
-    accessToken: `mock-token-${crypto.randomUUID()}`,
+    accessToken,
     tokenType: 'Bearer',
-    expiresIn: 900,
+    expiresIn: TOKEN_LIFETIME,
   };
+}
+
+export function clearMockSession() {
+  sessionStorage.removeItem(MOCK_SESSION_KEY);
+}
+
+function readMockSession() {
+  try {
+    return JSON.parse(
+      sessionStorage.getItem(MOCK_SESSION_KEY)
+    );
+  } catch {
+    clearMockSession();
+    return null;
+  }
+}
+
+function getCurrentUser() {
+  const token = getAccessToken();
+
+  if (!token) {
+    throw new ApiError(401, 'AUTHENTICATION_REQUIRED', {
+      message: 'Authentication required.',
+    });
+  }
+
+  const session = readMockSession();
+
+  if (
+    !session ||
+    session.accessToken !== token ||
+    !session.user ||
+    !Number.isFinite(session.expiresAt)
+  ) {
+    throw new ApiError(401, 'INVALID_TOKEN', {
+      message: 'Invalid access token.',
+    });
+  }
+
+  if (session.expiresAt <= Date.now()) {
+    clearMockSession();
+
+    throw new ApiError(401, 'TOKEN_EXPIRED', {
+      message: 'Access token has expired.',
+    });
+  }
+
+  return { ...session.user };
 }
 
 export async function mockAuthRequest(
@@ -98,6 +162,10 @@ export async function mockAuthRequest(
 
   if (method === 'POST' && path === '/auth/login') {
     return loginUser(body);
+  }
+
+  if (method === 'GET' && path === '/auth/me') {
+    return getCurrentUser();
   }
 
   throw new ApiError(404, 'NOT_FOUND', {

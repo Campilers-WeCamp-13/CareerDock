@@ -1,10 +1,13 @@
 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+
 import { ApiError } from '../../../shared/api/client';
 import FormField from '../../../shared/components/ui/FormField';
+
 import PasswordInput from '../components/PasswordInput';
-import { login } from '../services/authService';
+import { useAuth } from '../hooks/useAuth';
+
 import {
   validateLogin,
   normalizeLoginInput,
@@ -16,11 +19,12 @@ const INITIAL_VALUES = {
 };
 
 export default function LoginPage() {
+  const { login } = useAuth();
+
   const [values, setValues] = useState(INITIAL_VALUES);
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
-  const [isSuccess, setIsSuccess] = useState(false);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -36,13 +40,12 @@ export default function LoginPage() {
     }));
 
     setServerError('');
-    setIsSuccess(false);
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
 
-    if (isSubmitting || isSuccess) return;
+    if (isSubmitting) return;
 
     setServerError('');
 
@@ -60,9 +63,6 @@ export default function LoginPage() {
     try {
       await login(payload);
 
-      // Temporary success state.
-      // Token management will be integrated later.
-      setIsSuccess(true);
       setValues(INITIAL_VALUES);
     } catch (error) {
       if (error instanceof ApiError) {
@@ -70,13 +70,18 @@ export default function LoginPage() {
           error.status === 401 &&
           error.code === 'INVALID_CREDENTIALS'
         ) {
-          setServerError('Invalid username or password.');
+          setServerError(
+            'Invalid username or password.'
+          );
         } else if (
           error.status === 400 &&
           error.code === 'VALIDATION_ERROR'
         ) {
           setErrors(error.fields);
-          setServerError('Please check your login information.');
+
+          setServerError(
+            'Please check your login information.'
+          );
         } else {
           setServerError(
             'Unable to sign in. Please try again.'
@@ -84,7 +89,7 @@ export default function LoginPage() {
         }
       } else {
         setServerError(
-          'Unable to connect to the server. Please try again.'
+          'Unable to complete sign in. Please try again.'
         );
       }
     } finally {
@@ -96,6 +101,7 @@ export default function LoginPage() {
     <div className="auth-page">
       <header className="auth-page-header">
         <h1>Welcome back!</h1>
+
         <p className="subtitle">
           Sign in to continue your career journey.
         </p>
@@ -109,12 +115,6 @@ export default function LoginPage() {
         {serverError && (
           <div className="banner-error" role="alert">
             {serverError}
-          </div>
-        )}
-
-        {isSuccess && (
-          <div className="auth-success-banner" role="status">
-            Login request successful. Session integration is pending.
           </div>
         )}
 
@@ -157,7 +157,7 @@ export default function LoginPage() {
         <button
           type="submit"
           className="btn btn-primary auth-submit"
-          disabled={isSubmitting || isSuccess}
+          disabled={isSubmitting}
         >
           {isSubmitting ? 'Signing in...' : 'Sign in'}
         </button>

@@ -1,3 +1,5 @@
+import { beforeEach, afterEach, test, expect, vi } from 'vitest'
+import { AuthContext } from '../features/auth/context/AuthContext'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -7,14 +9,32 @@ import { todayISO } from '../shared/utils/dateHelpers'
 const KEY = 'careerdock.mock.applications'
 const stored = () => JSON.parse(localStorage.getItem(KEY))
 
+
 function open(path = '/applications') {
+  const auth = {
+    user: {
+      id: 1,
+      fullName: 'Test User',
+      username: 'testuser',
+      createdAt: '2026-12-13T00:00:00Z',
+    },
+    isAuthenticated: true,
+    isLoading: false,
+    login: vi.fn(),
+    logout: vi.fn(),
+  }
+
   render(
     <MemoryRouter initialEntries={[path]}>
-      <AppRouter />
+      <AuthContext.Provider value={auth}>
+        <AppRouter />
+      </AuthContext.Provider>
     </MemoryRouter>,
   )
+
   return userEvent.setup()
 }
+
 
 beforeEach(() => localStorage.clear())
 afterEach(cleanup)

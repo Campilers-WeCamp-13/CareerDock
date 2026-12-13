@@ -1,3 +1,4 @@
+
 import { request } from '../../../shared/api/client';
 import { mockAuthRequest } from './mockAuthServer';
 
@@ -12,4 +13,8 @@ export function register(values) {
 
 export function login(values) {
   return send('POST', '/auth/login', values);
+}
+
+export function getCurrentUser() {
+  return send('GET', '/auth/me');
 }

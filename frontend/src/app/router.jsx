@@ -9,35 +9,49 @@ import AuthLayout from '../features/auth/layouts/AuthLayout';
 import RegistrationPage from '../features/auth/pages/RegistrationPage';
 import LoginPage from '../features/auth/pages/LoginPage';
 
+import ProtectedRoute from '../features/auth/components/ProtectedRoute';
+import GuestRoute from '../features/auth/components/GuestRoute';
+
 export default function AppRouter() {
   return (
     <Routes>
-      <Route element={<AuthLayout />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegistrationPage />} />
+      <Route element={<GuestRoute />}>
+        <Route element={<AuthLayout />}>
+          <Route
+            path="/login"
+            element={<LoginPage />}
+          />
+
+          <Route
+            path="/register"
+            element={<RegistrationPage />}
+          />
+        </Route>
       </Route>
 
-      <Route element={<DashboardLayout />}>
-        <Route
-          path="/applications"
-          element={<ApplicationsPage />}
-        />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<DashboardLayout />}>
+          <Route
+            path="/applications"
+            element={<ApplicationsPage />}
+          />
 
-        <Route
-          path="/board"
-          element={<ApplicationsPage board />}
-        />
+          <Route
+            path="/board"
+            element={<ApplicationsPage board />}
+          />
 
-        <Route
-          path="/applications/:id"
-          element={<ApplicationDetailPage />}
-        />
-
-        <Route
-          path="*"
-          element={<Navigate to="/applications" replace />}
-        />
+          <Route
+            path="/applications/:id"
+            element={<ApplicationDetailPage />}
+          />
+        </Route>
       </Route>
+
+      <Route
+        path="*"
+        element={<Navigate to="/applications" replace />}
+      />
     </Routes>
   );
 }
