@@ -1,3 +1,7 @@
+import {
+  MAX_KEYWORD_LENGTH,
+  normalizeKeyword,
+} from '../utils/applicationFilters';
 // Temporary in-browser backend that answers like docs/openapi.yaml.
 // Data is kept in localStorage so it survives a reload. Sample data: docs/mock-data.json.
 import { PLATFORMS, STATUSES } from '../constants';
@@ -104,16 +108,94 @@ function checkOption(body, field, options) {
   });
 }
 
+
 function list(query) {
+  const keyword = normalizeKeyword(
+    query.get('keyword') ?? ''
+  );
+
+  const status = query.get('status');
   const page = Number(query.get('page') ?? 1);
   const pageSize = Number(query.get('pageSize') ?? 10);
-  const records = read().sort(
-    (a, b) =>
-      b.appliedDate.localeCompare(a.appliedDate) ||
-      new Date(b.createdAt) - new Date(a.createdAt),
-  );
+
+  const errors = [];
+
+  // Validate query parameters.
+  if (keyword.length > MAX_KEYWORD_LENGTH) {
+    errors.push({
+      field: 'keyword',
+      message: 'Search keyword must not exceed 100 characters.',
+    });
+  }
+
+  if (
+    status !== null &&
+    !STATUSES.some(({ value }) => value === status)
+  ) {
+    errors.push({
+      field: 'status',
+      message: 'Select a valid status.',
+    });
+  }
+
+  if (!Number.isInteger(page) || page < 1) {
+    errors.push({
+      field: 'page',
+      message: 'Page must be a positive integer.',
+    });
+  }
+
+  if (
+    !Number.isInteger(pageSize) ||
+    pageSize < 1 ||
+    pageSize > 50
+  ) {
+    errors.push({
+      field: 'pageSize',
+      message: 'Page size must be between 1 and 50.',
+    });
+  }
+
+  if (errors.length > 0) {
+    throw new ApiError(400, 'VALIDATION_ERROR', {
+      message: 'Some fields are invalid',
+      errors,
+    });
+  }
+
+  const searchTerm = keyword.toLowerCase();
+
+  // Search and filter before pagination.
+  const records = read()
+    .filter((application) => {
+      const matchesKeyword =
+        !searchTerm ||
+        application.companyName
+          .toLowerCase()
+          .includes(searchTerm) ||
+        application.jobTitle
+          .toLowerCase()
+          .includes(searchTerm);
+
+      const matchesStatus =
+        !status || application.status === status;
+
+      return matchesKeyword && matchesStatus;
+    })
+    .sort(
+      (a, b) =>
+        b.appliedDate.localeCompare(a.appliedDate) ||
+        new Date(b.createdAt) - new Date(a.createdAt)
+    );
+
   const start = (page - 1) * pageSize;
-  return { items: records.slice(start, start + pageSize), page, pageSize, total: records.length };
+
+  return {
+    items: records.slice(start, start + pageSize),
+    page,
+    pageSize,
+    total: records.length,
+  };
 }
 
 // Same arguments and result as `request` in client.js.
