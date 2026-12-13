@@ -1,24 +1,52 @@
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
+const swaggerUi = require('swagger-ui-express');
+const YAML = require('yaml');
 
-const applicationsRoutes = require('./routes/applications');
-const interviewsRoutes = require('./routes/interviews');
-const skillsRoutes = require('./routes/skills');
-const dashboardRoutes = require('./routes/dashboard');
-const errorHandler = require('./middleware/errorHandler');
+const authRoutes = require('./modules/auth/auth.routes');
+const applicationsRoutes = require('./modules/applications/applications.routes');
+const {
+  applicationInterviewsRouter,
+  interviewsRouter,
+} = require('./modules/interviews/interviews.routes');
+const dashboardRoutes = require('./modules/dashboard/dashboard.routes');
+const skillsRoutes = require('./modules/skills/skills.routes');
+const requestLogger = require('./shared/middleware/requestLogger');
+const errorHandler = require('./shared/middleware/errorHandler');
 
 const app = express();
+app.use(requestLogger);
 app.use(cors());
 app.use(express.json());
+
+const openapiPath = path.resolve(__dirname, '../../docs/openapi.yaml');
+if (fs.existsSync(openapiPath)) {
+  const openapiDoc = YAML.parse(fs.readFileSync(openapiPath, 'utf8'));
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapiDoc));
+}
 
 app.get('/api/health', (req, res) => {
   res.json({ ok: true });
 });
 
+// Sprint 1
+app.use('/api/auth', authRoutes);
+app.use('/api/applications/:id/interviews', applicationInterviewsRouter);
 app.use('/api/applications', applicationsRoutes);
-app.use('/api/interviews', interviewsRoutes);
-app.use('/api/skills', skillsRoutes);
+
+// Planned (Sprint 2 / backlog placeholders)
+app.use('/api/interviews', interviewsRouter);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/skills', skillsRoutes);
+
+app.use((req, res) => {
+  res.status(404).json({
+    code: 'NOT_FOUND',
+    message: 'Route not found',
+  });
+});
 
 app.use(errorHandler);
 

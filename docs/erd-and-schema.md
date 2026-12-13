@@ -103,9 +103,9 @@ Table applications {
 
 ## PostgreSQL schema
 
-The same SQL is in `backend/db/schema.sql`. Keep the two in sync, or point one to the other.
+The schema and SQL migrations live in `backend/prisma/schema.prisma` and `backend/prisma/migrations/` (including the Sprint 1 `CHECK` constraints in the initial migration). Keep this document in sync with Prisma changes.
 
-See [backend/db/schema.sql](../backend/db/schema.sql).
+See [backend/prisma/schema.prisma](../backend/prisma/schema.prisma).
 
 ## Field rules (from the BA document)
 - **username:** trimmed, stored in lowercase, 3 to 30 characters, letters, digits and underscore only, unique (so `Thao_Nguyen` and `thao_nguyen` are the same). No email in Sprint 1.

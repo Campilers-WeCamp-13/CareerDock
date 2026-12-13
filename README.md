@@ -23,21 +23,22 @@ CareerDock/
 │   ├── api.md                short summary of the API and how to view the contract
 │   ├── mock-data.json        sample JSON for frontend mock data
 │   ├── erd-and-schema.md     database design (ERD diagram + SQL)
-│   └── github-guidelines.md  branches, commits, pull requests, merge rules
+│   ├── github-guidelines.md  branches, commits, pull requests, merge rules
+│   ├── testing-guidelines.md unit test conventions for backend and frontend
+│   └── migration-guidelines.md Prisma schema & PostgreSQL migration workflow
 ├── backend/                  Express API, runs on http://localhost:3000
 │   ├── .env.example          list of settings; copy to .env (never commit .env)
-│   ├── db/
-│   │   ├── schema.sql        CREATE TABLE statements for the database
-│   │   └── seed.sql          demo data for development and the live demo
+│   ├── prisma.config.js      Prisma CLI config (schema, migrations, seed, DATABASE_URL)
+│   ├── prisma/               schema.prisma, SQL migrations, and seed.js
 │   └── src/
 │       ├── server.js         starts the server (listens on the port)
-│       ├── app.js            sets up Express: middleware, mounts the routes
-│       ├── config.js         reads .env in one place (port, database URL)
-│       ├── db.js             database connection, shared by all controllers
-│       ├── routes/           which URL goes to which controller function
-│       ├── controllers/      the logic: read the request, query the DB, send the response
-│       ├── middleware/       code that runs on requests, e.g. error handler
-│       └── utils/            small helpers used in 2+ places (validation, async wrapper)
+│       ├── app.js            sets up Express: middleware, mounts /api/* routes, 404, errorHandler
+│       ├── modules/          one folder per business area: auth/, applications/, ...
+│       │   └── <feature>/    <feature>.routes.js, .controller.js, .service.js, .validation.js, .test.js
+│       └── shared/           used across multiple backend modules
+│           ├── config/       env.js (.env reads) and prisma.js (shared PrismaClient)
+│           ├── middleware/   auth, requestLogger, errorHandler
+│           └── utils/        logger, asyncHandler, AppError, pagination
 └── frontend/                 React app (Vite), runs on http://localhost:5173
     ├── vite.config.js        dev server settings, including the /api proxy to the backend
     ├── .env.example          frontend settings (mock data on/off); copy to .env
@@ -135,8 +136,11 @@ This request goes from the frontend (port 5173) through the Vite proxy to the ba
 | Errors after pulling new changes | Run `npm install` again in `backend/` and `frontend/` (new packages may have been added) |
 
 ## Documentation
+- [Backend guide](backend/README.md) (onboarding, architecture, Prisma, logging, commands)
 - [API contract](docs/api.md) (OpenAPI file: [docs/openapi.yaml](docs/openapi.yaml), sample JSON for frontend mocks: [docs/mock-data.json](docs/mock-data.json))
 - [GitHub guidelines](docs/github-guidelines.md) (branches, commits, pull requests)
+- [Testing guidelines](docs/testing-guidelines.md) (unit test conventions for backend and frontend)
+- [Migration guidelines](docs/migration-guidelines.md) (Prisma schema & PostgreSQL migration workflow)
 - [Database design (ERD + schema)](docs/erd-and-schema.md)
 
 ## Team workflow

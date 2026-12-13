@@ -3,6 +3,7 @@
 The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.yaml)**. It is the single source of truth. If the API changes, change that file in the same pull request. Business rules and acceptance criteria come from the BA document (Sprint 1 Business Requirements, v0.3).
 
 ## How to view it as a nice page
+- **Local backend running:** open http://localhost:3000/api/docs
 - **Online (no install):** open https://editor.swagger.io, delete the sample, and paste the contents of `openapi.yaml`.
 - **In VS Code:** install the "Swagger Viewer" or "OpenAPI (Swagger) Editor" extension, open `openapi.yaml`, and use its preview.
 

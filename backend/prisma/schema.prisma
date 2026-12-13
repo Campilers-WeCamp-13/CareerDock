@@ -1,0 +1,93 @@
+// CareerDock database schema (PostgreSQL).
+// Covers Sprint 1 (users, applications) and Sprint 2 forecast (status_history, interviews, follow_ups)
+// from docs/erd-and-schema.md.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  fullName     String        @map("full_name") @db.VarChar(100)
+  username     String        @unique @db.VarChar(30)
+  passwordHash String        @map("password_hash") @db.VarChar(255)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  applications Application[]
+
+  @@map("users")
+}
+
+model Application {
+  id                Int             @id @default(autoincrement())
+  userId            Int             @map("user_id")
+  companyName       String          @map("company_name") @db.VarChar(150)
+  jobTitle          String          @map("job_title") @db.VarChar(150)
+  platform          String          @db.VarChar(10)
+  platformOtherName String?         @map("platform_other_name") @db.VarChar(80)
+  jobUrl            String?         @map("job_url") @db.VarChar(2048)
+  appliedDate       DateTime        @map("applied_date") @db.Date
+  status            String          @default("APPLIED") @db.VarChar(12)
+  location          String?         @db.VarChar(120)
+  salary            Decimal?        @db.Decimal(14, 2)
+  salaryCurrency    String?         @map("salary_currency") @db.VarChar(3)
+  notes             String?         @db.VarChar(2000)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  statusHistory StatusHistory[]
+  interviews    Interview[]
+  followUps     FollowUp[]
+
+  @@index([userId, appliedDate(sort: Desc), createdAt(sort: Desc)], map: "idx_applications_user_order")
+  @@map("applications")
+}
+
+model StatusHistory {
+  id             Int      @id @default(autoincrement())
+  applicationId  Int      @map("application_id")
+  previousStatus String   @map("previous_status") @db.VarChar(12)
+  newStatus      String   @map("new_status") @db.VarChar(12)
+  changedAt      DateTime @default(now()) @map("changed_at") @db.Timestamptz
+  note           String?  @db.Text
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, changedAt(sort: Desc)], map: "idx_status_history_application")
+  @@map("status_history")
+}
+
+model Interview {
+  id                   Int      @id @default(autoincrement())
+  applicationId        Int      @map("application_id")
+  interviewType        String?  @map("interview_type") @db.VarChar(50)
+  interviewDateTime    DateTime @map("interview_date_time") @db.Timestamptz
+  locationOrMeetingUrl String?  @map("location_or_meeting_url") @db.VarChar(2048)
+  notes                String?  @db.Text
+  result               String?  @db.VarChar(30)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId], map: "idx_interviews_application")
+  @@index([interviewDateTime], map: "idx_interviews_date_time")
+  @@map("interviews")
+}
+
+model FollowUp {
+  id               Int      @id @default(autoincrement())
+  applicationId    Int      @map("application_id")
+  followUpDateTime DateTime @map("follow_up_date_time") @db.Timestamptz
+  description      String?  @db.Text
+  status           String   @default("PENDING") @db.VarChar(20)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId], map: "idx_follow_ups_application")
+  @@index([followUpDateTime], map: "idx_follow_ups_date_time")
+  @@map("follow_ups")
+}

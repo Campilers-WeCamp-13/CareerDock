@@ -162,6 +162,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Application' }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
@@ -187,6 +188,7 @@ paths:
       summary: Delete an application (permanent; the UI asks for confirmation first)
       responses:
         '204': { description: Deleted }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 

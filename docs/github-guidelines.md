@@ -21,6 +21,14 @@ Stuck on anything (Git, a conflict, a bug)? Ask in the team chat. Anyone can hel
 
 Use lowercase and hyphens. Keep names short. Never create a branch called just `fe` or `be`.
 
+## Jira ticket key
+Every task has a Jira ticket (for example `CDK-32`). Add its key to the **branch name**, a **commit message**, or the **PR title**, so Jira links the work to the right ticket. You do not need all three: one is enough.
+- Branch: `fe/CDK-32-authentication`
+- Commit: `feat(fe): add registration form (CDK-32)`
+- PR title: `feat(fe): add register and login forms (CDK-32)`
+
+Put the key at the end, so the message still starts with `type(scope):`. We squash and merge, so the PR title becomes the commit on `main`: the PR title is the best place for it.
+
 ## Commit messages (Conventional Commits)
 Format: `type(scope): short description`
 
@@ -38,12 +46,12 @@ Examples:
 ```
 git checkout main
 git pull                                  # get the latest main
-git checkout -b fe/skills-page            # new branch from the latest main
+git checkout -b fe/CDK-12-skills-page     # new branch from the latest main
 
 # work, then:
 git add .
 git commit -m "feat(fe): add skills page form"
-git push -u origin fe/skills-page
+git push -u origin fe/CDK-12-skills-page
 ```
 Then open a PR on GitHub. The PR's **base branch is `main`**, and its compare branch is yours.
 
@@ -60,7 +68,7 @@ git merge main
 - Before opening the PR: do this once more, then run the app to check that it still works.
 
 ## Merging a PR: "Squash and merge"
-Squash means all your small commits on the branch are combined into one single commit on `main`. Your branch might have 8 commits like "wip", "fix typo", "try again". After squashing, `main` shows one clean commit with the PR title. Use the PR title in the same style as commit messages (`feat(fe): add skills page`).
+Squash means all your small commits on the branch are combined into one single commit on `main`. Your branch might have 8 commits like "wip", "fix typo", "try again". After squashing, `main` shows one clean commit with the PR title. Use the PR title in the same style as commit messages (`feat(fe): add skills page (CDK-12)`).
 
 ## Branches after merging
 Delete the branch on GitHub after merging, to keep the branch list clean. Nothing is lost:
@@ -77,7 +85,7 @@ Open the file (VS Code shows Accept Current / Incoming / Both), choose the right
 - Do not open huge PRs. Aim for less than a day of work each.
 
 ## Pull requests
-- Title: same style as commit messages.
+- Title: same style as commit messages, with the Jira key at the end, e.g. `feat(fe): add skills page (CDK-12)`.
 - Description: what changed, how to test it, and a screenshot if it is UI.
 - The author fixes review comments. The reviewer re-checks and approves.
 
