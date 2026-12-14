@@ -1,10 +1,9 @@
-
 // Application endpoints from docs/openapi.yaml.
 import { request } from '../../../shared/api/client';
 import { mockRequest } from './mockServer';
 import { normalizeKeyword } from '../utils/applicationFilters';
 
-// The backend is not ready, so the mock is the default.
+// Mock mode is the default for local development.
 // Set VITE_USE_MOCK=false to call the real API.
 const send =
   import.meta.env.VITE_USE_MOCK === 'false'
@@ -13,11 +12,13 @@ const send =
 
 const PAGE_SIZE = 50;
 
-// Retrieve all applications matching the search and status filters.
+// Retrieve all applications matching the search, status and date filters.
 // Keep API pagination separate from table UI pagination.
 export async function listApplications({
   keyword = '',
   status = '',
+  appliedFrom = '',
+  appliedTo = '',
 } = {}) {
   const all = [];
   const normalizedKeyword = normalizeKeyword(keyword);
@@ -35,6 +36,9 @@ export async function listApplications({
     if (status) {
       params.set('status', status);
     }
+
+    if (appliedFrom) params.set('appliedFrom', appliedFrom);
+    if (appliedTo) params.set('appliedTo', appliedTo);
 
     const { items, total } = await send(
       'GET',

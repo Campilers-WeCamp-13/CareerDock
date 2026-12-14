@@ -88,20 +88,20 @@ test('combines keyword, status and date filters', async () => {
   expect(screen.queryByText('Acme Labs')).not.toBeInTheDocument()
 })
 
-test('filters dates without an additional API request', async () => {
+test('filters dates through the API', async () => {
   await ready()
   listApplications.mockClear()
   change('Applied from', '2026-12-05')
-  expect(screen.getByText('2 records')).toBeInTheDocument()
+  expect(await screen.findByText('2 records')).toBeInTheDocument()
   expect(screen.queryByText('Orion Software')).not.toBeInTheDocument()
-  expect(listApplications).not.toHaveBeenCalled()
+  expect(listApplications).toHaveBeenCalledExactlyOnceWith({ keyword: '', status: '', appliedFrom: '2026-12-05', appliedTo: '' })
 })
 
 test('rejects an inverted date range', async () => {
   await ready()
   change('Applied from', '2026-12-10')
   change('Applied to', '2026-12-01')
-  expect(screen.getByText('Applied to must be on or after applied from.')).toBeInTheDocument()
+  expect(screen.getByText('Applied From must be on or before Applied To.')).toBeInTheDocument()
   expect(screen.getByText('Please correct the filters to continue.')).toBeInTheDocument()
 })
 
@@ -125,7 +125,7 @@ test('debounces search for 300 milliseconds', async () => {
   await act(async () => { await vi.advanceTimersByTimeAsync(299) })
   expect(listApplications).not.toHaveBeenCalled()
   await act(async () => { await vi.advanceTimersByTimeAsync(1) })
-  expect(listApplications).toHaveBeenCalledExactlyOnceWith({ keyword: 'Acme', status: '' })
+  expect(listApplications).toHaveBeenCalledExactlyOnceWith({ keyword: 'Acme', status: '', appliedFrom: '', appliedTo: '' })
 })
 
 test('shows search failure and retries successfully', async () => {
@@ -149,6 +149,7 @@ test('resets pagination when filters change', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
   expect(screen.getByText('Company 6')).toBeInTheDocument()
   change('Applied from', '2026-12-01')
+  await screen.findByText('6 records')
   expect(screen.getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page')
   expect(screen.getByText('Company 1')).toBeInTheDocument()
 })

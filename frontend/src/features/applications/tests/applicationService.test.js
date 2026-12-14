@@ -1,4 +1,4 @@
-
+import { test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mockRequest } from '../services/mockServer'
 import { request } from '../../../shared/api/client'
 
@@ -227,4 +227,15 @@ test('uses the real API client when mock mode is disabled', async () => {
   )
 
   expect(mockRequest).not.toHaveBeenCalled()
+})
+
+test.each([
+  [{ appliedFrom: '2026-12-01' }, '&appliedFrom=2026-12-01'],
+  [{ appliedTo: '2026-12-05' }, '&appliedTo=2026-12-05'],
+  [{ appliedFrom: '2026-12-01', appliedTo: '2026-12-05' }, '&appliedFrom=2026-12-01&appliedTo=2026-12-05'],
+  [{ appliedFrom: '', appliedTo: '' }, ''],
+])('serializes date filters %j', async (filters, suffix) => {
+  respondWith([])
+  await listApplications(filters)
+  expect(mockRequest).toHaveBeenCalledExactlyOnceWith('GET', `/applications?page=1&pageSize=50${suffix}`)
 })

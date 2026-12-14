@@ -1,4 +1,4 @@
-
+import { test, expect, beforeEach, afterEach } from 'vitest'
 import { mockRequest } from '../services/mockServer'
 
 const KEY = 'careerdock.mock.applications'
@@ -237,4 +237,27 @@ test('returns an empty page when stored applications are empty', async () => {
     pageSize: 10,
     total: 0,
   })
+})
+
+test.each([
+  ['appliedFrom=2026-12-05', [1, 2]],
+  ['appliedTo=2026-12-01', [4, 3, 5]],
+  ['appliedFrom=2026-12-01&appliedTo=2026-12-05', [2, 4]],
+  ['appliedFrom=2026-12-05&appliedTo=2026-12-05', [2]],
+  ['keyword=Acme&status=APPLIED&appliedFrom=2026-12-09', [1]],
+  ['keyword=Acme&appliedTo=2026-12-01', [3]],
+  ['appliedFrom=&appliedTo=', [1, 2, 4, 3, 5]],
+])('filters dates: %s', async (query, expected) => {
+  const result = await list(query)
+  expect(ids(result)).toEqual(expected)
+  expect(result.total).toBe(expected.length)
+})
+
+test.each([
+  ['appliedFrom=2026-02-30', 'appliedFrom'],
+  ['appliedTo=9999-12-31', 'appliedTo'],
+  ['appliedFrom=2026-12-09&appliedTo=2026-12-01', 'appliedFrom'],
+  ['appliedTo=2026-2-01', 'appliedTo'],
+])('rejects invalid date query %s', async (query, field) => {
+  await expect(list(query)).rejects.toMatchObject({ status: 400, code: 'VALIDATION_ERROR', fields: { [field]: expect.any(String) } })
 })

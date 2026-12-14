@@ -1,3 +1,4 @@
+import { test, expect, vi, afterEach } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import ApplicationFilterBar from '../components/ApplicationFilterBar'
 import { INITIAL_FILTERS } from '../utils/applicationFilters'
@@ -33,6 +34,7 @@ test.each([
 
 test.each([
   ['Search', 'keyword', 'Keyword error'],
+  ['Applied from', 'appliedFrom', 'Start date error'],
   ['Applied to', 'appliedTo', 'Date error'],
 ])('displays validation for %s', (label, field, message) => {
   open({}, { [field]: message })
