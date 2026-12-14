@@ -26,7 +26,8 @@ Read these rules with [API contract](../docs/api.md), [ERD and schema](../docs/e
 - Never return or log plain passwords or `passwordHash`.
 
 ## 4. Errors & logging
-- Return `{ code, message, errors? }` errors via `AppError` and `errorHandler.js` matching [../docs/api.md](../docs/api.md).
+- Return `{ code, message, errors? }` errors via `AppError` and `errorHandler.js` matching [../docs/api.md](../docs/api.md) and [../docs/openapi.yaml](../docs/openapi.yaml).
+- Sync with Swagger: whenever you add or change any API endpoint, request/response payload, HTTP status, or error code (`AppError.code`), update [../docs/openapi.yaml](../docs/openapi.yaml) (served at `/api/docs`) and [../docs/api.md](../docs/api.md) in the same PR, and verify `/api/docs` still loads cleanly.
 - Never use `console.log` / `console.error` in `src/` (ESLint blocks it). Use `src/shared/utils/logger.js` instead. Never log passwords, tokens, or `.env` secrets.
 - Production targets Vercel: keep logging to `stdout`/`stderr` JSON only; do not write log files or `logs/` folders to disk.
 
