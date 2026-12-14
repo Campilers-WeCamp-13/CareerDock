@@ -103,3 +103,15 @@
 .sidebar .sidebar-logout svg {
   flex-shrink: 0;
 }
+.sidebar .sidebar-logout:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sidebar .sidebar-logout-error {
+  margin: 0;
+  color: #fca5a5;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

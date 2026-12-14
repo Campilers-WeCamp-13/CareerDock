@@ -10,6 +10,8 @@ import { AuthContext } from './AuthContext';
 
 import {
   login as loginRequest,
+  logout as logoutRequest,
+  refresh as refreshRequest,
   getCurrentUser,
 } from '../services/authService';
 
@@ -17,67 +19,148 @@ import {
   saveSession,
   getSession,
   clearSession,
+  setLogoutPending,
+  isLogoutPending,
 } from '../utils/authSession';
-
-import {
-  clearMockSession,
-} from '../services/mockAuthServer';
-
-const IS_MOCK =
-  import.meta.env.VITE_USE_MOCK !== 'false';
 
 export default function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [session, setSession] = useState(getSession);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
 
   const operationRef = useRef(0);
+  const logoutRef = useRef(false);
 
-  const logout = useCallback(() => {
+  const resetAuthentication = useCallback(() => {
     operationRef.current += 1;
 
     clearSession();
-
-    if (IS_MOCK) {
-      clearMockSession();
-    }
 
     setSession(null);
     setUser(null);
     setIsLoading(false);
   }, []);
 
-  // Restore and verify an existing session.
+  // Logout and invalidate pending operations.
+  const logout = useCallback(async () => {
+    if (logoutRef.current) return;
+
+    logoutRef.current = true;
+    setLogoutPending(true);
+
+    setIsLoggingOut(true);
+    setLogoutError('');
+
+    operationRef.current += 1;
+
+    clearSession();
+
+    try {
+      await logoutRequest();
+
+      setLogoutPending(false);
+
+      resetAuthentication();
+    } catch {
+      setLogoutError(
+        'Unable to complete logout. Please try again.'
+      );
+    } finally {
+      logoutRef.current = false;
+      setIsLoggingOut(false);
+    }
+  }, [resetAuthentication]);
+
+  // Listen for token refresh and unauthorized events.
+  useEffect(() => {
+    function handleRefresh() {
+      if (
+        !logoutRef.current &&
+        !isLogoutPending()
+      ) {
+        setSession(getSession());
+      }
+    }
+
+    function handleUnauthorized() {
+      if (
+        !logoutRef.current &&
+        !isLogoutPending()
+      ) {
+        resetAuthentication();
+      }
+    }
+
+    window.addEventListener(
+      'careerdock:session-refreshed',
+      handleRefresh
+    );
+
+    window.addEventListener(
+      'careerdock:unauthorized',
+      handleUnauthorized
+    );
+
+    return () => {
+      window.removeEventListener(
+        'careerdock:session-refreshed',
+        handleRefresh
+      );
+
+      window.removeEventListener(
+        'careerdock:unauthorized',
+        handleUnauthorized
+      );
+    };
+  }, [resetAuthentication]);
+
+  // Restore the authentication session on startup.
   useEffect(() => {
     let active = true;
+
     const operation = ++operationRef.current;
 
     async function restoreSession() {
       try {
-        const storedSession = getSession();
+        if (!getSession()) {
+          await refreshRequest();
+        }
 
-        if (!storedSession) return;
+        if (
+          !active ||
+          operation !== operationRef.current ||
+          isLogoutPending()
+        ) {
+          return;
+        }
 
         const currentUser = await getCurrentUser();
 
         if (
-          active &&
-          operation === operationRef.current
+          !active ||
+          operation !== operationRef.current ||
+          isLogoutPending()
         ) {
-          if (!getSession()) {
-            logout();
-            return;
-          }
-
-          setSession(storedSession);
-          setUser(currentUser);
+          return;
         }
+
+        const currentSession = getSession();
+
+        if (!currentSession) {
+          resetAuthentication();
+          return;
+        }
+
+        setSession(currentSession);
+        setUser(currentUser);
       } catch {
         if (
           active &&
           operation === operationRef.current
         ) {
-          logout();
+          resetAuthentication();
         }
       } finally {
         if (
@@ -94,42 +177,79 @@ export default function AuthProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [logout]);
+  }, [resetAuthentication]);
 
-  // Handle unauthorized protected API requests.
+  // Refresh an expired access token.
   useEffect(() => {
-    window.addEventListener(
-      'careerdock:unauthorized',
-      logout
-    );
+    if (
+      !session ||
+      !user ||
+      isLoggingOut ||
+      logoutError
+    ) {
+      return;
+    }
 
-    return () => {
-      window.removeEventListener(
-        'careerdock:unauthorized',
-        logout
-      );
-    };
-  }, [logout]);
+    let active = true;
+    let refreshing = false;
 
-  // Automatically end an expired session.
-  useEffect(() => {
-    if (!session) return;
+    async function renewSession() {
+      if (
+        !active ||
+        refreshing ||
+        logoutRef.current ||
+        isLogoutPending()
+      ) {
+        return;
+      }
+
+      refreshing = true;
+
+      const operation = operationRef.current;
+
+      try {
+        const nextSession = await refreshRequest();
+
+        if (
+          active &&
+          operation === operationRef.current &&
+          !logoutRef.current &&
+          !isLogoutPending()
+        ) {
+          setSession(nextSession);
+        }
+      } catch (error) {
+        if (
+          active &&
+          operation === operationRef.current &&
+          !isLogoutPending() &&
+          error.status === 401
+        ) {
+          resetAuthentication();
+        }
+      } finally {
+        refreshing = false;
+      }
+    }
 
     const remaining =
       session.expiresAt - Date.now();
 
     const timer = window.setTimeout(
-      logout,
+      renewSession,
       Math.max(0, remaining)
     );
 
     function checkExpiration() {
-      if (Date.now() >= session.expiresAt) {
-        logout();
+      if (!getSession()) {
+        renewSession();
       }
     }
 
-    window.addEventListener('focus', checkExpiration);
+    window.addEventListener(
+      'focus',
+      checkExpiration
+    );
 
     document.addEventListener(
       'visibilitychange',
@@ -137,6 +257,8 @@ export default function AuthProvider({ children }) {
     );
 
     return () => {
+      active = false;
+
       window.clearTimeout(timer);
 
       window.removeEventListener(
@@ -149,35 +271,57 @@ export default function AuthProvider({ children }) {
         checkExpiration
       );
     };
-  }, [session, logout]);
+  }, [
+    session,
+    user,
+    isLoggingOut,
+    logoutError,
+    resetAuthentication,
+  ]);
 
+  // Start a new authentication session.
   async function login(values) {
+    if (
+      logoutRef.current ||
+      isLogoutPending()
+    ) {
+      throw new Error('Logout is in progress.');
+    }
+
     const operation = ++operationRef.current;
+
+    clearSession();
+    setLogoutError('');
 
     try {
       const response = await loginRequest(values);
 
-      if (operation !== operationRef.current) {
+      if (
+        operation !== operationRef.current ||
+        isLogoutPending()
+      ) {
         throw new Error('Login was cancelled.');
       }
 
-      const nextSession = saveSession(response);
+      saveSession(response);
+
       const currentUser = await getCurrentUser();
 
       if (
         operation !== operationRef.current ||
+        isLogoutPending() ||
         !getSession()
       ) {
         throw new Error('Session is no longer valid.');
       }
 
-      setSession(nextSession);
+      setSession(getSession());
       setUser(currentUser);
 
       return currentUser;
     } catch (error) {
       if (operation === operationRef.current) {
-        logout();
+        resetAuthentication();
       }
 
       throw error;
@@ -192,6 +336,8 @@ export default function AuthProvider({ children }) {
         user,
         isLoading,
         isAuthenticated,
+        isLoggingOut,
+        logoutError,
         login,
         logout,
       }}

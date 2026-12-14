@@ -1,6 +1,21 @@
 
 const SESSION_KEY = 'careerdock.auth.session';
 
+let sessionGeneration = 0;
+let logoutPending = false;
+
+export function setLogoutPending(value) {
+  logoutPending = Boolean(value);
+}
+
+export function isLogoutPending() {
+  return logoutPending;
+}
+
+export function getSessionGeneration() {
+  return sessionGeneration;
+}
+
 export function saveSession(loginResponse) {
   const { accessToken, tokenType, expiresIn } = loginResponse;
 
@@ -41,13 +56,13 @@ export function getSession() {
       !Number.isFinite(session.expiresAt) ||
       session.expiresAt <= Date.now()
     ) {
-      clearSession();
+      sessionStorage.removeItem(SESSION_KEY);
       return null;
     }
 
     return session;
   } catch {
-    clearSession();
+    sessionStorage.removeItem(SESSION_KEY);
     return null;
   }
 }
@@ -57,5 +72,6 @@ export function getAccessToken() {
 }
 
 export function clearSession() {
+  sessionGeneration += 1;
   sessionStorage.removeItem(SESSION_KEY);
 }

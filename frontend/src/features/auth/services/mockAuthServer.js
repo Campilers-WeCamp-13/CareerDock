@@ -18,7 +18,9 @@ const users = [];
 const credentials = new Map();
 
 const MOCK_SESSION_KEY = 'careerdock.mock.auth.session';
+
 const TOKEN_LIFETIME = 900;
+const REFRESH_LIFETIME = 7 * 24 * 60 * 60;
 
 let nextId = 1;
 
@@ -56,10 +58,39 @@ function registerUser(body) {
 
   users.push(user);
 
-  // Credentials remain in memory only.
-  credentials.set(user.username, values.password);
+  credentials.set(
+    user.username,
+    values.password
+  );
 
   return { ...user };
+}
+
+function issueSession(user, message) {
+  const accessToken =
+    `mock-token-${crypto.randomUUID()}`;
+
+  const now = Date.now();
+
+  const mockSession = {
+    accessToken,
+    expiresAt: now + TOKEN_LIFETIME * 1000,
+    refreshExpiresAt:
+      now + REFRESH_LIFETIME * 1000,
+    user: { ...user },
+  };
+
+  sessionStorage.setItem(
+    MOCK_SESSION_KEY,
+    JSON.stringify(mockSession)
+  );
+
+  return {
+    message,
+    accessToken,
+    tokenType: 'Bearer',
+    expiresIn: TOKEN_LIFETIME,
+  };
 }
 
 function loginUser(body) {
@@ -80,25 +111,10 @@ function loginUser(body) {
     });
   }
 
-  const accessToken = `mock-token-${crypto.randomUUID()}`;
-
-  const mockSession = {
-    accessToken,
-    expiresAt: Date.now() + TOKEN_LIFETIME * 1000,
-    user: { ...user },
-  };
-
-  sessionStorage.setItem(
-    MOCK_SESSION_KEY,
-    JSON.stringify(mockSession)
+  return issueSession(
+    user,
+    'Login successful'
   );
-
-  return {
-    message: 'Login successful.',
-    accessToken,
-    tokenType: 'Bearer',
-    expiresIn: TOKEN_LIFETIME,
-  };
 }
 
 export function clearMockSession() {
@@ -116,13 +132,64 @@ function readMockSession() {
   }
 }
 
+function refreshSession() {
+  const session = readMockSession();
+
+  if (!session) {
+    throw new ApiError(
+      401,
+      'AUTHENTICATION_REQUIRED',
+      {
+        message: 'Authentication required',
+      }
+    );
+  }
+
+  if (
+    !session.user ||
+    !Number.isFinite(session.refreshExpiresAt)
+  ) {
+    clearMockSession();
+
+    throw new ApiError(401, 'INVALID_TOKEN', {
+      message: 'Invalid refresh session',
+    });
+  }
+
+  if (session.refreshExpiresAt <= Date.now()) {
+    clearMockSession();
+
+    throw new ApiError(401, 'TOKEN_EXPIRED', {
+      message:
+        'Your session has expired. Please log in again',
+    });
+  }
+
+  return issueSession(
+    session.user,
+    'Token refreshed'
+  );
+}
+
+function logoutUser() {
+  clearMockSession();
+
+  return {
+    message: 'Logout successful',
+  };
+}
+
 function getCurrentUser() {
   const token = getAccessToken();
 
   if (!token) {
-    throw new ApiError(401, 'AUTHENTICATION_REQUIRED', {
-      message: 'Authentication required.',
-    });
+    throw new ApiError(
+      401,
+      'AUTHENTICATION_REQUIRED',
+      {
+        message: 'Authentication required.',
+      }
+    );
   }
 
   const session = readMockSession();
@@ -139,8 +206,6 @@ function getCurrentUser() {
   }
 
   if (session.expiresAt <= Date.now()) {
-    clearMockSession();
-
     throw new ApiError(401, 'TOKEN_EXPIRED', {
       message: 'Access token has expired.',
     });
@@ -154,7 +219,9 @@ export async function mockAuthRequest(
   path,
   body = {}
 ) {
-  await new Promise(resolve => setTimeout(resolve, 500));
+  await new Promise(
+    resolve => setTimeout(resolve, 500)
+  );
 
   if (method === 'POST' && path === '/auth/register') {
     return registerUser(body);
@@ -162,6 +229,14 @@ export async function mockAuthRequest(
 
   if (method === 'POST' && path === '/auth/login') {
     return loginUser(body);
+  }
+
+  if (method === 'POST' && path === '/auth/refresh') {
+    return refreshSession();
+  }
+
+  if (method === 'POST' && path === '/auth/logout') {
+    return logoutUser();
   }
 
   if (method === 'GET' && path === '/auth/me') {

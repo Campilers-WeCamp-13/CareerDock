@@ -16,7 +16,13 @@ import './dashboard-auth.css'
 
 export default function DashboardLayout() {
   const [toast, setToast] = useState(null)
-  const { user, logout } = useAuth()
+
+  const {
+    user,
+    logout,
+    isLoggingOut,
+    logoutError,
+  } = useAuth()
 
   function showToast(message) {
     setToast({ message })
@@ -93,19 +99,43 @@ export default function DashboardLayout() {
             type="button"
             className="btn btn-secondary sidebar-logout"
             onClick={logout}
+            disabled={isLoggingOut}
+            aria-busy={Boolean(isLoggingOut)}
           >
             <LogOut size={18} aria-hidden="true" />
-            <span>Log out</span>
+
+            <span>
+              {isLoggingOut
+                ? 'Logging out...'
+                : 'Log out'}
+            </span>
           </button>
+
+          {logoutError && (
+            <p
+              className="sidebar-logout-error"
+              role="alert"
+            >
+              {logoutError}
+            </p>
+          )}
         </div>
       </aside>
 
       <main className="content">
-        <Outlet context={{ showToast }} />
+        {isLoggingOut || logoutError ? (
+          <div className="state" role="status">
+            {isLoggingOut
+              ? 'Signing out...'
+              : 'Please retry logout to continue.'}
+          </div>
+        ) : (
+          <Outlet context={{ showToast }} />
+        )}
       </main>
 
-      {toast && (
-        <div className="toast-region" role="status">
+      <div className="toast-region" role="status">
+        {toast && (
           <div className="toast">
             <span>{toast.message}</span>
 
@@ -117,8 +147,8 @@ export default function DashboardLayout() {
               <X size={16} />
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }
