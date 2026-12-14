@@ -1,6 +1,7 @@
 const prisma = require('../../shared/config/prisma');
 const AppError = require('../../shared/utils/AppError');
 const { formatPaginatedResponse } = require('../../shared/utils/pagination');
+const { validateApplicationFieldDependencies } = require('./applications.validation');
 
 /**
  * Map a Prisma Application row into the API contract JSON shape.
@@ -77,24 +78,63 @@ async function getApplicationById(userId, applicationId) {
 }
 
 /**
- * TODO(applications): Validate body in applications.validation.js and create via prisma.application.create.
+ * Validate body in applications.validation.js and create via prisma.application.create.
  */
-async function createApplication(_userId, _input) {
-  throw new AppError(501, 'NOT_IMPLEMENTED', 'Create application is not implemented yet');
+async function createApplication(userId, input) {
+  validateApplicationFieldDependencies(input);
+  const row = await prisma.application.create({
+    data: { ...input, userId },
+  });
+
+  return formatApplication(row);
 }
 
 /**
- * TODO(applications): Verify ownership (userId) and update partial fields via prisma.application.update.
+ *Verify ownership (userId) and update partial fields via prisma.application.update.
  */
-async function updateApplication(_userId, _applicationId, _input) {
-  throw new AppError(501, 'NOT_IMPLEMENTED', 'Update application is not implemented yet');
+async function updateApplication(userId, applicationId, input) {
+  const where = { id: applicationId, userId };
+  const maxAttempts = 3;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const row = await prisma.$transaction(async (tx) => {
+        const current = await tx.application.findUnique({ where });
+        if (!current) {
+          throw new AppError(404, 'NOT_FOUND', 'Application not found');
+        }
+
+        validateApplicationFieldDependencies({ ...current, ...input });
+
+        return tx.application.update({ where, data: input });
+      }, { isolationLevel: 'Serializable' });
+
+      return formatApplication(row);
+    } catch (err) {
+      if (err.code === 'P2025') {
+        throw new AppError(404, 'NOT_FOUND', 'Application not found');
+      }
+
+      if (err.code !== 'P2034') throw err;
+
+      if (attempt === maxAttempts) {
+        throw new AppError(409, 'CONFLICT', 'Application changed during update. Please retry.');
+      }
+    }
+  }
 }
 
 /**
- * TODO(applications): Delete only when owned by userId (404 NOT_FOUND otherwise).
+ * Delete only when owned by userId (404 NOT_FOUND otherwise).
  */
-async function deleteApplication(_userId, _applicationId) {
-  throw new AppError(501, 'NOT_IMPLEMENTED', 'Delete application is not implemented yet');
+async function deleteApplication(userId, applicationId) {
+  const result = await prisma.application.deleteMany({
+    where: { id: applicationId, userId },
+  });
+
+  if (result.count === 0) {
+    throw new AppError(404, 'NOT_FOUND', 'Application not found');
+  }
 }
 
 module.exports = {
