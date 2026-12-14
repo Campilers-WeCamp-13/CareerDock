@@ -54,10 +54,161 @@ function validateIdParam(rawId) {
   }
   return result.value;
 }
+function validateApplicationBody(body, { partial = false } = {}) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid application body');
+  }
+
+  const data = {};
+  const errors = [];
+  const addError = (field, message) => errors.push({ field, message });
+
+  const textFields = {
+    companyName: { max: 150, required: true },
+    jobTitle: { max: 150, required: true },
+    platformOtherName: { max: 80 },
+    jobUrl: { max: 2048 },
+    location: { max: 120 },
+    notes: { max: 2000 },
+  };
+
+  for (const [field, { max, required }] of Object.entries(textFields)) {
+    const value = body[field];
+
+    if (value === undefined && (partial || !required)) continue;
+
+    if (!required && value === null) {
+      data[field] = null;
+      continue;
+    }
+
+    if (typeof value !== 'string') {
+      addError(field, 'Enter a text value.');
+      continue;
+    }
+
+    const text = value.trim();
+    if (text.length > max || (required && !text)) {
+      const message = required
+        ? `Enter between 1 and ${max} characters.`
+        : `Enter at most ${max} characters.`;
+      addError(field, message);
+      continue;
+    }
+
+    data[field] = text || null;
+  }
+
+  if (!partial || body.platform !== undefined) {
+    if (PLATFORMS.includes(body.platform)) {
+      data.platform = body.platform;
+    } else {
+      addError('platform', 'Select a valid platform.');
+    }
+  }
+
+  if (body.status !== undefined) {
+    if (STATUSES.includes(body.status)) {
+      data.status = body.status;
+    } else {
+      addError('status', 'Select a valid status.');
+    }
+  }
+
+  if (!partial || body.appliedDate !== undefined) {
+    const value = body.appliedDate;
+    const date = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? new Date(`${value}T00:00:00.000Z`)
+      : new Date(NaN);
+    const today = new Date().toLocaleDateString('sv-SE', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+    });
+
+    if (
+      Number.isNaN(date.getTime()) ||
+      date.toISOString().slice(0, 10) !== value ||
+      value.startsWith('0000-') ||
+      value > today
+    ) {
+      addError('appliedDate', 'Enter a valid applied date on or before today.');
+    } else {
+      data.appliedDate = date;
+    }
+  }
+
+  if (data.jobUrl) {
+    try {
+      const url = new URL(data.jobUrl);
+      if (!/^https?:\/\//i.test(data.jobUrl) || !url.hostname) {
+        addError('jobUrl', 'Enter a valid http:// or https:// URL.');
+      }
+    } catch {
+      addError('jobUrl', 'Enter a valid http:// or https:// URL.');
+    }
+  }
+
+  if (body.salary !== undefined) {
+    const value = body.salary;
+    if (
+      value === null ||
+      (typeof value === 'number' && /^\d{1,12}(?:\.\d{1,2})?$/.test(String(value)))
+    ) {
+      data.salary = value;
+    } else {
+      addError('salary', 'Enter a non-negative salary with up to 2 decimal places.');
+    }
+  }
+
+  if (body.salaryCurrency !== undefined) {
+    const value = typeof body.salaryCurrency === 'string'
+      ? body.salaryCurrency.trim().toUpperCase()
+      : body.salaryCurrency;
+
+    if (value === null || (typeof value === 'string' && /^[A-Z]{3}$/.test(value))) {
+      data.salaryCurrency = value;
+    } else {
+      addError('salaryCurrency', 'Enter a three-letter currency code.');
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid application body', errors);
+  }
+
+  if (partial && Object.keys(data).length === 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Send at least one application field');
+  }
+
+  return data;
+}
+
+function validateApplicationFieldDependencies({ platform, platformOtherName, salary, salaryCurrency }) {
+  const errors = [];
+
+  if (platform === 'OTHER' && !platformOtherName?.trim()) {
+    errors.push({
+      field: 'platformOtherName',
+      message: 'Enter the platform name when platform is Other.',
+    });
+  }
+
+  if (salary !== null && salary !== undefined && !salaryCurrency?.trim()) {
+    errors.push({
+      field: 'salaryCurrency',
+      message: 'Select a currency when salary is provided.',
+    });
+  }
+
+  if (errors.length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid application body', errors);
+  }
+}
 
 module.exports = {
   STATUSES,
   PLATFORMS,
   validateListQuery,
   validateIdParam,
+  validateApplicationBody,
+  validateApplicationFieldDependencies,
 };

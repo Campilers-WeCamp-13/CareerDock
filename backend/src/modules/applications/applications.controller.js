@@ -14,13 +14,15 @@ async function getById(req, res) {
 }
 
 async function create(req, res) {
-  const application = await applicationsService.createApplication(req.user.id, req.body);
+  const input = applicationsValidation.validateApplicationBody(req.body);
+  const application = await applicationsService.createApplication(req.user.id, input);
   res.status(201).json(application);
 }
 
 async function update(req, res) {
   const id = applicationsValidation.validateIdParam(req.params.id);
-  const application = await applicationsService.updateApplication(req.user.id, id, req.body);
+  const input = applicationsValidation.validateApplicationBody(req.body, { partial: true });
+  const application = await applicationsService.updateApplication(req.user.id, id, input);
   res.status(200).json(application);
 }
 

@@ -1,8 +1,8 @@
 const AppError = require('../utils/AppError');
+const { verifyAccessToken } = require('../utils/jwt');
 
 /**
- * Extract Bearer token from Authorization header and verify session.
- * TODO(auth): Verify JWT signature/expiry with jsonwebtoken and attach { id } to req.user.
+ * Extract Bearer token from Authorization header and verify JWT session.
  */
 module.exports = (req, _res, next) => {
   const header = req.headers.authorization;
@@ -15,7 +15,11 @@ module.exports = (req, _res, next) => {
     return next(new AppError(401, 'INVALID_TOKEN', 'Invalid access token'));
   }
 
-  return next(
-    new AppError(501, 'NOT_IMPLEMENTED', 'JWT verification is not implemented yet')
-  );
+  try {
+    const userId = verifyAccessToken(token);
+    req.user = { id: userId };
+    return next();
+  } catch (err) {
+    return next(err);
+  }
 };

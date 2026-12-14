@@ -1,37 +1,217 @@
-import { Plus } from 'lucide-react'
+import { Plus, Layers, Clock, MessagesSquare, Award } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { listApplications, updateApplication } from '../services/applicationService'
+
+import {
+  listApplications,
+  updateApplication,
+} from '../services/applicationService'
+
 import ApplicationBoard from '../components/ApplicationBoard'
 import ApplicationFormDialog from '../components/ApplicationFormDialog'
 import ApplicationTable from '../components/ApplicationTable'
 import DeleteApplicationDialog from '../components/DeleteApplicationDialog'
+import ApplicationFilterBar from '../components/ApplicationFilterBar'
+import ApplicationPagination from '../components/ApplicationPagination'
+
+import {
+  INITIAL_FILTERS,
+  normalizeKeyword,
+  hasActiveFilters,
+  validateFilters,
+  filterByDateRange,
+  paginateApplications,
+} from '../utils/applicationFilters'
+
 import '../styles/applications.css'
 
-// `board` shows the Kanban board instead of the table.
+const SEARCH_DELAY = 300
+
+function ApplicationSummary({ applications }) {
+  const cards = [
+    { label: 'Total applications', value: applications.length, Icon: Layers, kind: 'total' },
+    { label: 'In progress', value: applications.filter((item) => item.status === 'IN_PROGRESS').length, Icon: Clock, kind: 'progress' },
+    { label: 'Interviews', value: applications.filter((item) => item.status === 'INTERVIEW').length, Icon: MessagesSquare, kind: 'interview' },
+    { label: 'Offers', value: applications.filter((item) => item.status === 'OFFER').length, Icon: Award, kind: 'offer' },
+  ]
+
+  return (
+    <section className="application-summary" aria-label="Application summary">
+      {cards.map(({ label, value, Icon, kind }) => (
+        <div className="card summary-card" key={kind}>
+          <div className="summary-card-head">
+            <p className="subtitle">{label}</p>
+            <span className="summary-icon" data-kind={kind}>
+              <Icon size={18} aria-hidden="true" />
+            </span>
+          </div>
+          <h2>{value}</h2>
+        </div>
+      ))}
+    </section>
+  )
+}
+
 export default function ApplicationsPage({ board = false }) {
-  const View = board ? ApplicationBoard : ApplicationTable
   const { showToast } = useOutletContext()
+
+  // Application data.
   const [applications, setApplications] = useState(null)
+  const [searchResult, setSearchResult] = useState(null)
   const [loadFailed, setLoadFailed] = useState(false)
-  const [form, setForm] = useState(null) // null | { application? }
+  const [reloadKey, setReloadKey] = useState(0)
+
+  // Existing CRUD dialogs.
+  const [form, setForm] = useState(null)
   const [deleting, setDeleting] = useState(null)
 
-  // Reload after each change so the order always comes from the API.
-  function load() {
-    return listApplications().then(
+  // Search, filter and pagination state.
+  const [filters, setFilters] = useState({
+    ...INITIAL_FILTERS,
+  })
+
+  const [page, setPage] = useState(1)
+
+  // Derived values.
+  const errors = validateFilters(filters)
+  const hasErrors = Object.keys(errors).length > 0
+
+  const keyword = board
+    ? ''
+    : normalizeKeyword(filters.keyword)
+
+  const status = board ? '' : filters.status
+
+  const hasServerFilters = Boolean(keyword || status)
+
+  // Load the complete application list.
+  // Used by the unfiltered list and the Kanban board.
+  useEffect(() => {
+    let active = true
+
+    listApplications().then(
       (records) => {
+        if (!active) return
+
         setApplications(records)
         setLoadFailed(false)
       },
-      () => setLoadFailed(true),
+      () => {
+        if (active) setLoadFailed(true)
+      }
     )
+
+    return () => {
+      active = false
+    }
+  }, [reloadKey])
+
+  // Search and status filtering through the API.
+  useEffect(() => {
+    if (board || !hasServerFilters || errors.keyword) {
+      return
+    }
+
+    let active = true
+
+    const timer = setTimeout(async () => {
+      try {
+        const records = await listApplications({
+          keyword,
+          status,
+        })
+
+        if (!active) return
+
+        setSearchResult({
+          keyword,
+          status,
+          reloadKey,
+          records,
+          failed: false,
+        })
+      } catch {
+        if (!active) return
+
+        setSearchResult({
+          keyword,
+          status,
+          reloadKey,
+          records: [],
+          failed: true,
+        })
+      }
+    }, SEARCH_DELAY)
+
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [
+    board,
+    keyword,
+    status,
+    hasServerFilters,
+    errors.keyword,
+    reloadKey,
+  ])
+
+  // Only use results matching the current query.
+  const isCurrentResult =
+    searchResult !== null &&
+    searchResult.keyword === keyword &&
+    searchResult.status === status &&
+    searchResult.reloadKey === reloadKey
+
+  const isSearching =
+    hasServerFilters && !isCurrentResult
+
+  const searchFailed =
+    hasServerFilters &&
+    isCurrentResult &&
+    searchResult.failed
+
+  const sourceRecords = hasServerFilters
+    ? isCurrentResult
+      ? searchResult.records
+      : []
+    : applications ?? []
+
+  // Temporary client-side date filtering.
+  const filteredApplications = hasErrors
+    ? []
+    : filterByDateRange(
+        sourceRecords,
+        filters.appliedFrom,
+        filters.appliedTo
+      )
+
+  // Pagination is applied after all filters.
+  const pagination = paginateApplications(
+    filteredApplications,
+    page
+  )
+
+  function load() {
+    setLoadFailed(false)
+    setReloadKey((current) => current + 1)
   }
 
-  useEffect(() => {
-    load()
-  }, [])
+  function changeFilter(field, value) {
+    setFilters((current) => ({
+      ...current,
+      [field]: value,
+    }))
 
+    setPage(1)
+  }
+
+  function resetFilters() {
+    setFilters({ ...INITIAL_FILTERS })
+    setPage(1)
+  }
+
+  // Reload after successful CRUD operations.
   function finish(message) {
     setForm(null)
     setDeleting(null)
@@ -39,33 +219,82 @@ export default function ApplicationsPage({ board = false }) {
     load()
   }
 
-  async function changeStatus(application, status) {
-    // Move it on screen straight away; a failed save reloads the real data.
+  async function changeStatus(application, nextStatus) {
+    const updateRecords = (records) =>
+      records.map((record) =>
+        record.id === application.id
+          ? { ...record, status: nextStatus }
+          : record
+      )
+
+    // Preserve existing optimistic UI behavior.
     setApplications((current) =>
-      current.map((record) => (record.id === application.id ? { ...record, status } : record)),
+      current ? updateRecords(current) : current
     )
+
+    setSearchResult((current) => {
+      if (!current) return current
+
+      const records = updateRecords(current.records)
+
+      return {
+        ...current,
+        records: current.status
+          ? records.filter(
+              (record) =>
+                record.status === current.status
+            )
+          : records,
+      }
+    })
+
     try {
-      await updateApplication(application.id, { status })
+      await updateApplication(application.id, {
+        status: nextStatus,
+      })
+
       finish('Application status updated.')
     } catch {
-      showToast('We could not update the status. Please try again.')
+      showToast(
+        'We could not update the status. Please try again.'
+      )
+
       load()
     }
+  }
+
+  const viewProps = {
+    onStatusChange: changeStatus,
+    onEdit: (application) => setForm({ application }),
+    onDelete: setDeleting,
   }
 
   return (
     <>
       <div className="page-head">
         <div>
-          <p className="eyebrow">Your career workspace</p>
-          <h1>{board ? 'Kanban board' : 'Application tracker'}</h1>
+          <p className="eyebrow">
+            Your career workspace
+          </p>
+
+          <h1>
+            {board
+              ? 'Kanban board'
+              : 'Application tracker'}
+          </h1>
+
           <p className="subtitle">
             {board
               ? 'Drag a card to another column to change its status.'
               : "One clear view of every opportunity you're pursuing."}
           </p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setForm({})}>
+
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => setForm({})}
+        >
           <Plus size={18} aria-hidden="true" />
           Add application
         </button>
@@ -74,41 +303,167 @@ export default function ApplicationsPage({ board = false }) {
       {loadFailed ? (
         <div className="card state" role="alert">
           <h2>We could not load your applications</h2>
-          <button type="button" className="btn btn-secondary" onClick={load}>
+
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={load}
+          >
             Try again
           </button>
         </div>
       ) : applications === null ? (
-        <p className="card state">Loading…</p>
-      ) : applications.length === 0 ? (
-        <div className="card state">
-          <h2>No applications yet</h2>
-          <p>Start by adding the first opportunity you&apos;re pursuing.</p>
-          <button type="button" className="btn btn-primary" onClick={() => setForm({})}>
-            Add your first application
-          </button>
-        </div>
+        <p className="card state" role="status">
+          Loading...
+        </p>
+      ) : board ? (
+        applications.length === 0 ? (
+          <div className="card state">
+            <h2>No applications yet</h2>
+
+            <p>
+              Start by adding the first opportunity
+              you&apos;re pursuing.
+            </p>
+
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setForm({})}
+            >
+              Add your first application
+            </button>
+          </div>
+        ) : (
+          <ApplicationBoard
+            applications={applications}
+            {...viewProps}
+          />
+        )
       ) : (
-        <View
-          applications={applications}
-          onStatusChange={changeStatus}
-          onEdit={(application) => setForm({ application })}
-          onDelete={setDeleting}
-        />
+        <>
+          <ApplicationSummary applications={applications} />
+
+          <section className="card application-list" aria-labelledby="application-list-title">
+            <div className="application-list-head">
+              <div>
+                <h2 id="application-list-title">All applications</h2>
+                <p className="subtitle">Manage your opportunities and keep each next step visible.</p>
+              </div>
+              {!hasErrors && !isSearching && !searchFailed && (
+                <span className="subtitle" aria-live="polite">
+                  {pagination.total} {pagination.total === 1 ? 'record' : 'records'}
+                </span>
+              )}
+            </div>
+            <ApplicationFilterBar
+              filters={filters}
+              errors={errors}
+              onChange={changeFilter}
+              onReset={resetFilters}
+            />
+
+            {hasErrors ? (
+              <div className="card state">
+                <p>
+                  Please correct the filters to continue.
+                </p>
+              </div>
+            ) : isSearching ? (
+              <div className="card state" role="status">
+                Searching applications...
+              </div>
+            ) : searchFailed ? (
+              <div className="card state" role="alert">
+                <h2>
+                  We could not search your applications
+                </h2>
+
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={load}
+                >
+                  Try again
+                </button>
+              </div>
+            ) : pagination.total === 0 ? (
+              <div className="card state">
+                {hasActiveFilters(filters) ? (
+                  <>
+                    <h2>No applications found</h2>
+
+                    <p>
+                      Try changing your search or filters.
+                    </p>
+
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={resetFilters}
+                    >
+                      Reset filters
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <h2>No applications yet</h2>
+
+                    <p>
+                      Start by adding the first opportunity
+                      you&apos;re pursuing.
+                    </p>
+
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => setForm({})}
+                    >
+                      Add your first application
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : (
+              <ApplicationTable
+                applications={pagination.items}
+                {...viewProps}
+              />
+            )}
+
+            {!hasErrors &&
+              !isSearching &&
+              !searchFailed && (
+                <ApplicationPagination
+                  pagination={pagination}
+                  onPageChange={setPage}
+                />
+              )}
+          </section>
+        </>
       )}
 
       {form && (
         <ApplicationFormDialog
           application={form.application}
           onClose={() => setForm(null)}
-          onSaved={() => finish(form.application ? 'Application updated.' : 'Application created.')}
+          onSaved={() =>
+            finish(
+              form.application
+                ? 'Application updated.'
+                : 'Application created.'
+            )
+          }
         />
       )}
+
       {deleting && (
         <DeleteApplicationDialog
           application={deleting}
           onClose={() => setDeleting(null)}
-          onDeleted={() => finish('Application deleted.')}
+          onDeleted={() =>
+            finish('Application deleted.')
+          }
         />
       )}
     </>
