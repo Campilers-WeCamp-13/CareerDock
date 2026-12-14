@@ -6,6 +6,7 @@ const swaggerUi = require('swagger-ui-express');
 const YAML = require('yaml');
 
 const authRoutes = require('./modules/auth/auth.routes');
+const env = require('./shared/config/env');
 const applicationsRoutes = require('./modules/applications/applications.routes');
 const {
   applicationInterviewsRouter,
@@ -16,9 +17,31 @@ const skillsRoutes = require('./modules/skills/skills.routes');
 const requestLogger = require('./shared/middleware/requestLogger');
 const errorHandler = require('./shared/middleware/errorHandler');
 
+const DEFAULT_CORS_ORIGINS = ['http://localhost:5173', 'http://localhost:3000'];
+
+function getAllowedCorsOrigins() {
+  if (!env.corsOrigin) {
+    return DEFAULT_CORS_ORIGINS;
+  }
+  return env.corsOrigin
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+}
+
 const app = express();
 app.use(requestLogger);
-app.use(cors());
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || getAllowedCorsOrigins().includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+    credentials: true,
+  })
+);
 app.use(express.json());
 
 const openapiPath = path.resolve(__dirname, '../../docs/openapi.yaml');
