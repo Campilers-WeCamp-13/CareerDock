@@ -1,6 +1,10 @@
 const bcrypt = require('bcryptjs');
 const prisma = require('../../shared/config/prisma');
 const AppError = require('../../shared/utils/AppError');
+const {
+  ACCESS_TOKEN_EXPIRES_IN_SECONDS,
+  signAccessToken,
+} = require('../../shared/utils/jwt');
 
 const BCRYPT_SALT_ROUNDS = 10;
 
@@ -43,10 +47,33 @@ async function register({ fullName, username, password }) {
 
 /**
  * Verify credentials and issue a 15-minute access token.
- * TODO(auth): Look up user by username, compare password hash, sign JWT.
  */
-async function login(_input) {
-  throw new AppError(501, 'NOT_IMPLEMENTED', 'Auth login is not implemented yet');
+async function login({ username, password }) {
+  const user = await prisma.user.findUnique({
+    where: { username },
+    select: {
+      id: true,
+      passwordHash: true,
+    },
+  });
+
+  if (!user) {
+    throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid username or password');
+  }
+
+  const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+  if (!isPasswordValid) {
+    throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid username or password');
+  }
+
+  const accessToken = signAccessToken(user.id);
+
+  return {
+    message: 'Login successful',
+    accessToken,
+    tokenType: 'Bearer',
+    expiresIn: ACCESS_TOKEN_EXPIRES_IN_SECONDS,
+  };
 }
 
 /**
