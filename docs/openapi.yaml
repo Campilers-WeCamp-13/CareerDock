@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CareerDock API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Draft v0.2 of the API contract, aligned with the BA document
     "Sprint 1 Business Requirements & Acceptance Criteria" (v0.3).
@@ -164,8 +164,15 @@ paths:
   /api/applications:
     get:
       tags: [Applications]
-      summary: List my applications (search, filter, pagination)
-      description: Default order is appliedDate descending, then createdAt descending.
+      summary: List my applications (search, filter by status and applied date range, pagination)
+      description: |
+        Default order is appliedDate descending, then createdAt descending.
+        Filters are optional and combined with AND: keyword AND status AND applied date range. Every result belongs to the logged-in user.
+        Example: `GET /api/applications?keyword=developer&status=APPLIED&appliedFrom=2026-12-01&appliedTo=2026-12-14&page=1&pageSize=10`
+
+        Invalid input returns `400 VALIDATION_ERROR` with the field in `errors`: a bad `keyword`, `status`, `page` or `pageSize`;
+        `appliedFrom` / `appliedTo` that is not a real `YYYY-MM-DD` date or is in the future;
+        or `appliedFrom` later than `appliedTo` (message: "Applied From must be on or before Applied To.").
       parameters:
         - name: keyword
           in: query
@@ -175,6 +182,14 @@ paths:
           in: query
           description: One status. Combined with keyword using AND. An unsupported value returns 400.
           schema: { $ref: '#/components/schemas/Status' }
+        - name: appliedFrom
+          in: query
+          description: Inclusive lower bound, appliedDate >= appliedFrom. Format YYYY-MM-DD. Must be a valid date, not in the future, and not after appliedTo. Optional; can be used without appliedTo.
+          schema: { type: string, format: date, example: '2026-12-01' }
+        - name: appliedTo
+          in: query
+          description: Inclusive upper bound, appliedDate <= appliedTo. Format YYYY-MM-DD. Must be a valid date and not in the future. Optional; can be used without appliedFrom.
+          schema: { type: string, format: date, example: '2026-12-14' }
         - name: page
           in: query
           schema: { type: integer, minimum: 1, default: 1 }
@@ -328,7 +343,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access token from POST /api/auth/login. Valid for 900 seconds (15 minutes). No refresh token in Sprint 1.
+      description: Access token from POST /api/auth/login. Valid for 900 seconds (15 minutes). When it expires, call POST /api/auth/refresh (HttpOnly refreshToken cookie) to get a new one.
 
   parameters:
     Id:
@@ -351,7 +366,7 @@ components:
     Unauthorized:
       description: |
         Not logged in. `code` is one of AUTHENTICATION_REQUIRED (no token), INVALID_TOKEN (malformed or bad signature),
-        TOKEN_EXPIRED (past exp). The frontend clears the stored token and goes to the login page.
+        TOKEN_EXPIRED (past exp). The frontend tries POST /api/auth/refresh once; if that also returns 401 it clears the stored token and goes to the login page.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

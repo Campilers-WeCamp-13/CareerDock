@@ -23,7 +23,7 @@ The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.y
 | POST /api/auth/refresh | rotate HttpOnly refreshToken cookie and return new accessToken |
 | POST /api/auth/logout | revoke refreshToken and clear HttpOnly cookie |
 | GET /api/auth/me | the logged-in user |
-| GET /api/applications | list my applications (query: keyword, status, page, pageSize) |
+| GET /api/applications | list my applications (query: keyword, status, appliedFrom, appliedTo, page, pageSize) |
 | POST /api/applications | create |
 | GET /api/applications/:id | one application |
 | PATCH /api/applications/:id | update some fields (also status only) |
