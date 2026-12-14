@@ -51,11 +51,12 @@ function validateRegisterBody(body) {
 /**
  * Validate POST /api/auth/login payload.
  */
-function validateLoginBody(body = {}) {
+function validateLoginBody(body) {
+  const payload = normalizeBody(body);
   const errors = [];
   const username =
-    typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
-  const password = typeof body.password === 'string' ? body.password : '';
+    typeof payload.username === 'string' ? payload.username.trim().toLowerCase() : '';
+  const password = typeof payload.password === 'string' ? payload.password : '';
 
   if (!username) {
     errors.push({ field: 'username', message: 'Username is required' });
