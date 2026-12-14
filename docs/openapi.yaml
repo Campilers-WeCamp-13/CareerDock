@@ -7,7 +7,7 @@ info:
     "Sprint 1 Business Requirements & Acceptance Criteria" (v0.3).
     This file is the single source of truth: the frontend builds against it and the backend implements it.
 
-    **Sprint 1 scope:** Auth (register, login, me), Applications (CRUD), Search and filter.
+    **Sprint 1 scope:** Auth (register, login, refresh, logout, me), Applications (CRUD), Search and filter.
 
     **NOTE: do not build anything tagged "Planned (Sprint 2)" yet.** The Interviews and Dashboard endpoints below
     are only a first draft, kept so the data model stays consistent. Their fields and responses are NOT agreed:
@@ -15,7 +15,7 @@ info:
     When they are scheduled, they will be reviewed and updated here before anyone builds them.
 
     Conventions: JSON only, camelCase fields, dates as YYYY-MM-DD, timestamps as ISO 8601.
-    Auth: log in to get an access token (valid 15 minutes), then send `Authorization: Bearer <token>` on every protected request.
+    Auth: log in to get an access token (valid 15 minutes) and an `HttpOnly` refresh token cookie (default 7 days, scoped to `/api/auth`), then send `Authorization: Bearer <token>` on every protected request. Use `/api/auth/refresh` to rotate the refresh token and obtain a new access token, and `/api/auth/logout` to revoke it.
     The server takes the user from the verified token and never trusts a userId sent by the client.
     Each user only sees their own data.
 servers:
@@ -81,7 +81,13 @@ paths:
             schema: { $ref: '#/components/schemas/LoginInput' }
       responses:
         '200':
-          description: Logged in
+          description: Logged in. Returns the short-lived accessToken in JSON and sets an HttpOnly refreshToken cookie scoped to `/api/auth`.
+          headers:
+            Set-Cookie:
+              description: HttpOnly refresh token cookie (`refreshToken=<token>; Path=/api/auth; HttpOnly; SameSite=Lax`, plus `Secure` in production).
+              schema:
+                type: string
+                example: refreshToken=opaque-token; Path=/api/auth; HttpOnly; SameSite=Lax
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LoginResponse' }
@@ -92,6 +98,55 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { code: INVALID_CREDENTIALS, message: Invalid username or password }
+
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate the HttpOnly refreshToken cookie and issue a new accessToken
+      security: []
+      parameters:
+        - name: refreshToken
+          in: cookie
+          required: true
+          description: HttpOnly refresh token issued by `/api/auth/login` or a previous `/api/auth/refresh`.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Session refreshed. Returns a new accessToken and rotates the HttpOnly refreshToken cookie.
+          headers:
+            Set-Cookie:
+              description: Rotated HttpOnly refresh token cookie.
+              schema:
+                type: string
+                example: refreshToken=new-opaque-token; Path=/api/auth; HttpOnly; SameSite=Lax
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current HttpOnly refreshToken cookie (idempotent)
+      security: []
+      parameters:
+        - name: refreshToken
+          in: cookie
+          required: false
+          description: HttpOnly refresh token cookie to revoke, if present.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Logged out and refreshToken cookie cleared.
+          headers:
+            Set-Cookie:
+              description: Clears the `refreshToken` cookie.
+              schema:
+                type: string
+                example: refreshToken=; Path=/api/auth; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageResponse' }
 
   /api/auth/me:
     get:
@@ -104,6 +159,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /api/applications:
     get:
@@ -365,6 +421,10 @@ components:
         accessToken: { type: string, description: 'Signed JWT. Claims: sub (user id), iat, exp (iat + 900 seconds)' }
         tokenType: { type: string, example: Bearer }
         expiresIn: { type: integer, example: 900 }
+    MessageResponse:
+      type: object
+      properties:
+        message: { type: string, example: Logout successful }
 
     Application:
       type: object

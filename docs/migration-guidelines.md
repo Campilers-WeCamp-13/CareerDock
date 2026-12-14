@@ -22,6 +22,10 @@ npm run db:deploy
 **After editing `schema.prisma` locally:**
 ```powershell
 cd backend
+npx prisma migrate dev --create-only --name tmp
+```
+Rename the generated folder under `backend/prisma/migrations/` to a **12-digit local timestamp** (`YYYYMMDDHHmm`, e.g., `202612141125`, no suffix), then apply it:
+```powershell
 npm run db:migrate
 ```
 Check the generated `migration.sql`, update [erd-and-schema.md](erd-and-schema.md) if needed, run `npm run lint` and `npm test`, then commit `schema.prisma` and the new folder in `prisma/migrations/`.
@@ -39,7 +43,7 @@ Other scripts: `npm run db:status`, `npm run db:seed`, `npm run db:studio`, `npm
 
 ## 3. Rules
 
-- **Folder names:** Timestamp-only names (like `202612121556` or Prisma's auto-generated `YYYYMMDDHHmmss_`) are fine as long as folders stay in time order. Short suffixes like `_init` are optional.
+- **Folder names:** Must use a **12-digit local timestamp without suffix** (`YYYYMMDDHHmm`, e.g., `202612121556`, `202612141125`), kept in chronological order. Do **not** keep Prisma's default `YYYYMMDDHHmmss_<name>` suffix format; use `--create-only` and rename to `YYYYMMDDHHmm` before applying.
 - **Keep names consistent:** PostgreSQL tables/columns use `snake_case` (`@@map` / `@map`); JS and API JSON use `camelCase`.
 - **Never edit merged migrations:** If a migration is already in `main`, create a new migration to change it.
 - **Never** edit tables by hand in pgAdmin or the Supabase SQL Editor.
@@ -48,7 +52,7 @@ Other scripts: `npm run db:status`, `npm run db:seed`, `npm run db:studio`, `npm
 
 ## 4. PR checklist
 
-- [ ] New migration folder in `backend/prisma/migrations/` matches `schema.prisma`
+- [ ] New migration folder in `backend/prisma/migrations/` uses `YYYYMMDDHHmm` (12-digit timestamp, no suffix) and matches `schema.prisma`
 - [ ] `npm run db:migrate` / `npm run db:deploy` runs cleanly on local PostgreSQL
 - [ ] [erd-and-schema.md](erd-and-schema.md) is updated if tables changed
 - [ ] `npm run lint` and `npm test` pass in `backend/`

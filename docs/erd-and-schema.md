@@ -7,12 +7,21 @@ Source of truth for business rules: "CareerDock BA Acceptance Criteria and Logic
 ```mermaid
 erDiagram
     USERS ||--o{ APPLICATIONS : owns
+    USERS ||--o{ REFRESH_TOKENS : holds
 
     USERS {
         int id PK
         text full_name
         text username UK
         text password_hash
+        timestamptz created_at
+    }
+    REFRESH_TOKENS {
+        int id PK
+        int user_id FK
+        text token_hash UK
+        timestamptz expires_at
+        timestamptz revoked_at
         timestamptz created_at
     }
     APPLICATIONS {
@@ -79,6 +88,15 @@ Table users {
   full_name varchar(100) [not null]
   username varchar(30) [not null, unique, note: 'lowercase, 3-30 chars, a-z 0-9 _']
   password_hash varchar(255) [not null, note: 'bcrypt or argon2 hash, never the plain password']
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table refresh_tokens {
+  id int [pk, increment]
+  user_id int [not null, ref: > users.id]
+  token_hash varchar(64) [not null, unique, note: 'SHA-256 hex digest of opaque refresh token']
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
   created_at timestamptz [not null, default: `now()`]
 }
 

@@ -52,4 +52,21 @@ describe('App core routes & middleware', () => {
     expect(res.body.code).toBe('VALIDATION_ERROR');
     expect(res.body.message).toBeTruthy();
   });
+
+  it('enables credentialed CORS for allowed origins and blocks unknown origins', async () => {
+    const allowedRes = await request(app)
+      .get('/api/health')
+      .set('Origin', 'http://localhost:5173');
+
+    expect(allowedRes.status).toBe(200);
+    expect(allowedRes.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+    expect(allowedRes.headers['access-control-allow-credentials']).toBe('true');
+
+    const blockedRes = await request(app)
+      .get('/api/health')
+      .set('Origin', 'https://evil.example.com');
+
+    expect(blockedRes.status).toBe(200);
+    expect(blockedRes.headers['access-control-allow-origin']).toBeUndefined();
+  });
 });
