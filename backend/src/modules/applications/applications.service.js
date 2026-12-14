@@ -29,13 +29,23 @@ function formatApplication(row) {
 }
 
 /**
- * List applications owned by the authenticated user with search, status filter, and pagination.
+ * List applications owned by the authenticated user with search, status filter, applied date range, and pagination.
  */
-async function listApplications(userId, { keyword, status, page, pageSize }) {
+async function listApplications(userId, { keyword, status, appliedFrom, appliedTo, page, pageSize }) {
   const where = { userId };
 
   if (status) {
     where.status = status;
+  }
+
+  if (appliedFrom || appliedTo) {
+    where.appliedDate = {};
+    if (appliedFrom) {
+      where.appliedDate.gte = appliedFrom;
+    }
+    if (appliedTo) {
+      where.appliedDate.lte = appliedTo;
+    }
   }
 
   if (keyword) {

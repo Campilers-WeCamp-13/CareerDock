@@ -5,7 +5,28 @@ const STATUSES = ['APPLIED', 'IN_PROGRESS', 'INTERVIEW', 'REJECTED', 'OFFER'];
 const PLATFORMS = ['LINKEDIN', 'TOPCV', 'ITVIEC', 'OTHER'];
 
 /**
- * Validate GET /api/applications query params (keyword, status, page, pageSize).
+ * Parse a YYYY-MM-DD string into a UTC midnight Date, ensuring it is a real calendar date
+ * and not after today in Asia/Ho_Chi_Minh. Returns null when invalid.
+ */
+function parsePastOrTodayDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) {
+    return null;
+  }
+
+  const date = new Date(`${value}T00:00:00.000Z`);
+  const today = new Date().toLocaleDateString('sv-SE', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+  });
+
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value || value > today) {
+    return null;
+  }
+
+  return date;
+}
+
+/**
+ * Validate GET /api/applications query params (keyword, status, appliedFrom, appliedTo, page, pageSize).
  */
 function validateListQuery(query = {}) {
   const errors = [];
@@ -27,6 +48,39 @@ function validateListQuery(query = {}) {
     }
   }
 
+  let appliedFrom;
+  if (query.appliedFrom !== undefined && query.appliedFrom !== '') {
+    const parsed = parsePastOrTodayDate(query.appliedFrom);
+    if (!parsed) {
+      errors.push({
+        field: 'appliedFrom',
+        message: 'Applied From must be a valid YYYY-MM-DD date on or before today.',
+      });
+    } else {
+      appliedFrom = parsed;
+    }
+  }
+
+  let appliedTo;
+  if (query.appliedTo !== undefined && query.appliedTo !== '') {
+    const parsed = parsePastOrTodayDate(query.appliedTo);
+    if (!parsed) {
+      errors.push({
+        field: 'appliedTo',
+        message: 'Applied To must be a valid YYYY-MM-DD date on or before today.',
+      });
+    } else {
+      appliedTo = parsed;
+    }
+  }
+
+  if (appliedFrom && appliedTo && appliedFrom > appliedTo) {
+    errors.push({
+      field: 'appliedFrom',
+      message: 'Applied From must be on or before Applied To.',
+    });
+  }
+
   const pagination = parsePagination(query, { defaultPageSize: 10, maxPageSize: 50 });
   errors.push(...pagination.errors);
 
@@ -37,6 +91,8 @@ function validateListQuery(query = {}) {
   return {
     keyword,
     status,
+    appliedFrom,
+    appliedTo,
     page: pagination.page,
     pageSize: pagination.pageSize,
   };
@@ -116,20 +172,8 @@ function validateApplicationBody(body, { partial = false } = {}) {
   }
 
   if (!partial || body.appliedDate !== undefined) {
-    const value = body.appliedDate;
-    const date = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
-      ? new Date(`${value}T00:00:00.000Z`)
-      : new Date(NaN);
-    const today = new Date().toLocaleDateString('sv-SE', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-    });
-
-    if (
-      Number.isNaN(date.getTime()) ||
-      date.toISOString().slice(0, 10) !== value ||
-      value.startsWith('0000-') ||
-      value > today
-    ) {
+    const date = parsePastOrTodayDate(body.appliedDate);
+    if (!date) {
       addError('appliedDate', 'Enter a valid applied date on or before today.');
     } else {
       data.appliedDate = date;

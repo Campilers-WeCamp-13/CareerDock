@@ -409,3 +409,316 @@ describe('application writes', () => {
     }
   });
 });
+
+describe('applied date range filter (CDK-41)', () => {
+  const testApp = express();
+  testApp.use(express.json(), (req, _res, next) => {
+    req.user = { id: 7 };
+    next();
+  });
+  testApp.get('/api/applications', controller.list);
+  testApp.use(errorHandler);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe('validateListQuery date validation', () => {
+    it('parses appliedFrom only, appliedTo only, and both inclusive boundaries', () => {
+      expect(
+        applicationsValidation.validateListQuery({ appliedFrom: '2026-12-01' }),
+      ).toMatchObject({
+        appliedFrom: new Date('2026-12-01T00:00:00.000Z'),
+        appliedTo: undefined,
+      });
+
+      expect(
+        applicationsValidation.validateListQuery({ appliedTo: '2026-12-14' }),
+      ).toMatchObject({
+        appliedFrom: undefined,
+        appliedTo: new Date('2026-12-14T00:00:00.000Z'),
+      });
+
+      expect(
+        applicationsValidation.validateListQuery({
+          appliedFrom: '2026-12-01',
+          appliedTo: '2026-12-01',
+        }),
+      ).toMatchObject({
+        appliedFrom: new Date('2026-12-01T00:00:00.000Z'),
+        appliedTo: new Date('2026-12-01T00:00:00.000Z'),
+      });
+    });
+
+    it.each([
+      ['invalid format appliedFrom', { appliedFrom: '2026/12/01' }, 'appliedFrom'],
+      ['invalid format appliedTo', { appliedTo: '14-12-2026' }, 'appliedTo'],
+      ['impossible calendar appliedFrom', { appliedFrom: '2026-02-30' }, 'appliedFrom'],
+      ['impossible calendar appliedTo', { appliedTo: '2026-04-31' }, 'appliedTo'],
+      ['zero-year appliedFrom', { appliedFrom: '0000-01-01' }, 'appliedFrom'],
+      ['future appliedFrom', { appliedFrom: '9999-12-31' }, 'appliedFrom'],
+      ['future appliedTo', { appliedTo: '9999-12-31' }, 'appliedTo'],
+      ['duplicate appliedFrom array', { appliedFrom: ['2026-12-01', '2026-12-02'] }, 'appliedFrom'],
+      ['duplicate appliedTo array', { appliedTo: ['2026-12-01', '2026-12-02'] }, 'appliedTo'],
+    ])('rejects %s with 400 VALIDATION_ERROR', (_label, query, field) => {
+      try {
+        applicationsValidation.validateListQuery(query);
+        expect.unreachable('Expected validation error');
+      } catch (err) {
+        expect(err.status).toBe(400);
+        expect(err.code).toBe('VALIDATION_ERROR');
+        expect(err.errors).toEqual(
+          expect.arrayContaining([expect.objectContaining({ field })]),
+        );
+      }
+    });
+
+    it('rejects appliedFrom > appliedTo with exact contract message', () => {
+      try {
+        applicationsValidation.validateListQuery({
+          appliedFrom: '2026-12-10',
+          appliedTo: '2026-12-01',
+        });
+        expect.unreachable('Expected validation error');
+      } catch (err) {
+        expect(err.status).toBe(400);
+        expect(err.code).toBe('VALIDATION_ERROR');
+        expect(err.errors).toEqual([
+          {
+            field: 'appliedFrom',
+            message: 'Applied From must be on or before Applied To.',
+          },
+        ]);
+      }
+    });
+  });
+
+  describe('GET /api/applications date range filtering', () => {
+    it('DATE-01: applies only gte when appliedFrom is provided without appliedTo', async () => {
+      const findMany = vi.spyOn(prisma.application, 'findMany').mockResolvedValueOnce([]);
+      const count = vi.spyOn(prisma.application, 'count').mockResolvedValueOnce(0);
+
+      const res = await request(testApp).get('/api/applications?appliedFrom=2026-12-01');
+
+      expect(res.status).toBe(200);
+      const expectedWhere = {
+        userId: 7,
+        appliedDate: { gte: new Date('2026-12-01T00:00:00.000Z') },
+      };
+      expect(findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expectedWhere,
+          orderBy: [{ appliedDate: 'desc' }, { createdAt: 'desc' }],
+          skip: 0,
+          take: 10,
+        }),
+      );
+      expect(count).toHaveBeenCalledWith({ where: expectedWhere });
+    });
+
+    it('DATE-02: applies only lte when appliedTo is provided without appliedFrom', async () => {
+      const findMany = vi.spyOn(prisma.application, 'findMany').mockResolvedValueOnce([]);
+      const count = vi.spyOn(prisma.application, 'count').mockResolvedValueOnce(0);
+
+      const res = await request(testApp).get('/api/applications?appliedTo=2026-12-14');
+
+      expect(res.status).toBe(200);
+      const expectedWhere = {
+        userId: 7,
+        appliedDate: { lte: new Date('2026-12-14T00:00:00.000Z') },
+      };
+      expect(findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expectedWhere }),
+      );
+      expect(count).toHaveBeenCalledWith({ where: expectedWhere });
+    });
+
+    it('DATE-03: applies inclusive gte and lte boundaries and returns matching boundary records', async () => {
+      const boundaryRows = [
+        {
+          id: 2,
+          userId: 7,
+          companyName: 'Upper Boundary Co',
+          jobTitle: 'QA Engineer',
+          platform: 'LINKEDIN',
+          platformOtherName: null,
+          jobUrl: null,
+          appliedDate: new Date('2026-12-14T00:00:00.000Z'),
+          status: 'APPLIED',
+          location: null,
+          salary: null,
+          salaryCurrency: null,
+          notes: null,
+          createdAt: new Date('2026-12-14T08:00:00.000Z'),
+          updatedAt: new Date('2026-12-14T08:00:00.000Z'),
+        },
+        {
+          id: 1,
+          userId: 7,
+          companyName: 'Lower Boundary Co',
+          jobTitle: 'Backend Dev',
+          platform: 'TOPCV',
+          platformOtherName: null,
+          jobUrl: null,
+          appliedDate: new Date('2026-12-01T00:00:00.000Z'),
+          status: 'APPLIED',
+          location: null,
+          salary: null,
+          salaryCurrency: null,
+          notes: null,
+          createdAt: new Date('2026-12-01T08:00:00.000Z'),
+          updatedAt: new Date('2026-12-01T08:00:00.000Z'),
+        },
+      ];
+      const findMany = vi.spyOn(prisma.application, 'findMany').mockResolvedValueOnce(boundaryRows);
+      const count = vi.spyOn(prisma.application, 'count').mockResolvedValueOnce(2);
+
+      const res = await request(testApp).get(
+        '/api/applications?appliedFrom=2026-12-01&appliedTo=2026-12-14',
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.body.total).toBe(2);
+      expect(res.body.items.map((item) => item.appliedDate)).toEqual([
+        '2026-12-14',
+        '2026-12-01',
+      ]);
+      const expectedWhere = {
+        userId: 7,
+        appliedDate: {
+          gte: new Date('2026-12-01T00:00:00.000Z'),
+          lte: new Date('2026-12-14T00:00:00.000Z'),
+        },
+      };
+      expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expectedWhere }));
+      expect(count).toHaveBeenCalledWith({ where: expectedWhere });
+    });
+
+    it('DATE-04: returns 400 VALIDATION_ERROR without querying Prisma when appliedFrom > appliedTo', async () => {
+      const findMany = vi.spyOn(prisma.application, 'findMany');
+      const count = vi.spyOn(prisma.application, 'count');
+
+      const res = await request(testApp).get(
+        '/api/applications?appliedFrom=2026-12-14&appliedTo=2026-12-01',
+      );
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid query parameters',
+        errors: [
+          {
+            field: 'appliedFrom',
+            message: 'Applied From must be on or before Applied To.',
+          },
+        ],
+      });
+      expect(findMany).not.toHaveBeenCalled();
+      expect(count).not.toHaveBeenCalled();
+    });
+
+    it('DATE-05: combines keyword OR, status, date range, and userId with AND semantics', async () => {
+      const findMany = vi.spyOn(prisma.application, 'findMany').mockResolvedValueOnce([]);
+      const count = vi.spyOn(prisma.application, 'count').mockResolvedValueOnce(0);
+
+      const res = await request(testApp).get(
+        '/api/applications?keyword=%20developer%20&status=INTERVIEW&appliedFrom=2026-12-01&appliedTo=2026-12-14&page=2&pageSize=5&userId=999',
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ items: [], page: 2, pageSize: 5, total: 0 });
+      const expectedWhere = {
+        userId: 7,
+        status: 'INTERVIEW',
+        appliedDate: {
+          gte: new Date('2026-12-01T00:00:00.000Z'),
+          lte: new Date('2026-12-14T00:00:00.000Z'),
+        },
+        OR: [
+          { companyName: { contains: 'developer', mode: 'insensitive' } },
+          { jobTitle: { contains: 'developer', mode: 'insensitive' } },
+        ],
+      };
+      expect(findMany).toHaveBeenCalledWith({
+        where: expectedWhere,
+        orderBy: [{ appliedDate: 'desc' }, { createdAt: 'desc' }],
+        skip: 5,
+        take: 5,
+      });
+      expect(count).toHaveBeenCalledWith({ where: expectedWhere });
+    });
+
+    it('DATE-06: clearing date filters preserves keyword and status without adding appliedDate', async () => {
+      const findMany = vi.spyOn(prisma.application, 'findMany').mockResolvedValueOnce([]);
+      const count = vi.spyOn(prisma.application, 'count').mockResolvedValueOnce(0);
+
+      const res = await request(testApp).get(
+        '/api/applications?keyword=acme&status=APPLIED&appliedFrom=&appliedTo=',
+      );
+
+      expect(res.status).toBe(200);
+      const expectedWhere = {
+        userId: 7,
+        status: 'APPLIED',
+        OR: [
+          { companyName: { contains: 'acme', mode: 'insensitive' } },
+          { jobTitle: { contains: 'acme', mode: 'insensitive' } },
+        ],
+      };
+      expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expectedWhere }));
+      expect(count).toHaveBeenCalledWith({ where: expectedWhere });
+    });
+
+    it('combines keyword + date without status and status + date without keyword', async () => {
+      const findMany = vi.spyOn(prisma.application, 'findMany').mockResolvedValue([]);
+      const count = vi.spyOn(prisma.application, 'count').mockResolvedValue(0);
+
+      const kwRes = await request(testApp).get(
+        '/api/applications?keyword=backend&appliedFrom=2026-12-01',
+      );
+      expect(kwRes.status).toBe(200);
+      const kwWhere = {
+        userId: 7,
+        appliedDate: { gte: new Date('2026-12-01T00:00:00.000Z') },
+        OR: [
+          { companyName: { contains: 'backend', mode: 'insensitive' } },
+          { jobTitle: { contains: 'backend', mode: 'insensitive' } },
+        ],
+      };
+      expect(findMany).toHaveBeenNthCalledWith(1, expect.objectContaining({ where: kwWhere }));
+      expect(count).toHaveBeenNthCalledWith(1, { where: kwWhere });
+
+      const statusRes = await request(testApp).get(
+        '/api/applications?status=OFFER&appliedTo=2026-12-14',
+      );
+      expect(statusRes.status).toBe(200);
+      const statusWhere = {
+        userId: 7,
+        status: 'OFFER',
+        appliedDate: { lte: new Date('2026-12-14T00:00:00.000Z') },
+      };
+      expect(findMany).toHaveBeenNthCalledWith(2, expect.objectContaining({ where: statusWhere }));
+      expect(count).toHaveBeenNthCalledWith(2, { where: statusWhere });
+    });
+
+    it.each([
+      ['invalid format', 'appliedFrom=2026/12/01', 'appliedFrom'],
+      ['impossible calendar date', 'appliedTo=2026-02-30', 'appliedTo'],
+      ['future date', 'appliedFrom=9999-12-31', 'appliedFrom'],
+    ])('returns 400 VALIDATION_ERROR for %s without calling Prisma', async (_label, qs, field) => {
+      const findMany = vi.spyOn(prisma.application, 'findMany');
+      const count = vi.spyOn(prisma.application, 'count');
+
+      const res = await request(testApp).get(`/api/applications?${qs}`);
+
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid query parameters',
+        errors: expect.arrayContaining([expect.objectContaining({ field })]),
+      });
+      expect(findMany).not.toHaveBeenCalled();
+      expect(count).not.toHaveBeenCalled();
+    });
+  });
+});
