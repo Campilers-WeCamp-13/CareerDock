@@ -1,16 +1,41 @@
-import { BriefcaseBusiness, SquareKanban, X } from 'lucide-react'
+
+import {
+  BriefcaseBusiness,
+  SquareKanban,
+  LogOut,
+  X,
+} from 'lucide-react'
+
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import ThemeSwitch from './ThemeSwitch'
 
-// Pages read showToast with useOutletContext().
+import ThemeSwitch from './ThemeSwitch'
+import { useAuth } from '../../features/auth/hooks/useAuth'
+
+import './dashboard-auth.css'
+
 export default function DashboardLayout() {
   const [toast, setToast] = useState(null)
-  const showToast = (message) => setToast({ message })
+
+  const {
+    user,
+    logout,
+    isLoggingOut,
+    logoutError,
+  } = useAuth()
+
+  function showToast(message) {
+    setToast({ message })
+  }
 
   useEffect(() => {
     if (!toast) return
-    const timer = setTimeout(() => setToast(null), 5000)
+
+    const timer = setTimeout(
+      () => setToast(null),
+      5000
+    )
+
     return () => clearTimeout(timer)
   }, [toast])
 
@@ -21,27 +46,105 @@ export default function DashboardLayout() {
           <img src="/logo-mark.png" alt="" />
           <span>CareerDock</span>
         </div>
+
         <nav aria-label="Main">
-          <NavLink to="/applications" className="nav-link" aria-label="Applications">
-            <BriefcaseBusiness size={18} aria-hidden="true" />
+          <NavLink
+            to="/applications"
+            className="nav-link"
+            aria-label="Applications"
+          >
+            <BriefcaseBusiness
+              size={18}
+              aria-hidden="true"
+            />
             <span>Applications</span>
           </NavLink>
-          <NavLink to="/board" className="nav-link" aria-label="Kanban board">
-            <SquareKanban size={18} aria-hidden="true" />
+
+          <NavLink
+            to="/board"
+            className="nav-link"
+            aria-label="Kanban board"
+          >
+            <SquareKanban
+              size={18}
+              aria-hidden="true"
+            />
             <span>Kanban board</span>
           </NavLink>
         </nav>
+
         <ThemeSwitch />
+
+        <div className="sidebar-account">
+          <div className="sidebar-user">
+            <div
+              className="sidebar-avatar"
+              aria-hidden="true"
+            >
+              {user?.fullName?.charAt(0).toUpperCase()}
+            </div>
+
+            <div className="sidebar-user-info">
+              <span className="sidebar-user-name">
+                {user?.fullName}
+              </span>
+
+              <span className="sidebar-username">
+                @{user?.username}
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-secondary sidebar-logout"
+            onClick={logout}
+            disabled={isLoggingOut}
+            aria-busy={Boolean(isLoggingOut)}
+          >
+            <LogOut size={18} aria-hidden="true" />
+
+            <span>
+              {isLoggingOut
+                ? 'Logging out...'
+                : 'Log out'}
+            </span>
+          </button>
+
+          {logoutError && (
+            <p
+              className="sidebar-logout-error"
+              role="alert"
+            >
+              {logoutError}
+            </p>
+          )}
+        </div>
       </aside>
+
       <main className="content">
-        <Outlet context={{ showToast }} />
+        {isLoggingOut || logoutError ? (
+          <div className="state" role="status">
+            {isLoggingOut
+              ? 'Signing out...'
+              : 'Please retry logout to continue.'}
+          </div>
+        ) : (
+          <Outlet context={{ showToast }} />
+        )}
       </main>
+
       <div className="toast-region" role="status">
         {toast && (
           <div className="toast">
             <span>{toast.message}</span>
-            <button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>
-              <X size={16} aria-hidden="true" />
+
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              onClick={() => setToast(null)}
+            >
+              <X size={16} />
             </button>
           </div>
         )}

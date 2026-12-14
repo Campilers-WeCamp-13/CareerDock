@@ -1,3 +1,5 @@
+import { beforeEach, afterEach, test, expect, vi } from 'vitest'
+import { AuthContext } from '../../auth/context/AuthContext'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import AppRouter from '../../../app/router'
@@ -18,7 +20,26 @@ afterEach(() => {
 })
 
 function open(path = '/applications') {
-  render(<MemoryRouter initialEntries={[path]}><AppRouter /></MemoryRouter>)
+  const auth = {
+    user: {
+      id: 1,
+      fullName: 'Test User',
+      username: 'testuser',
+      createdAt: '2026-12-13T00:00:00Z',
+    },
+    isAuthenticated: true,
+    isLoading: false,
+    login: vi.fn(),
+    logout: vi.fn(),
+  }
+
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <AuthContext.Provider value={auth}>
+        <AppRouter />
+      </AuthContext.Provider>
+    </MemoryRouter>,
+  )
 }
 const filter = () => within(screen.getByRole('region', { name: 'Search and filter applications' }))
 const change = (label, value) => fireEvent.change(filter().getByLabelText(label), { target: { value } })

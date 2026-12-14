@@ -1,0 +1,230 @@
+/* =========================
+   1. Authentication Layout
+   ========================= */
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* =========================
+   2. Branding Panel
+   ========================= */
+
+.auth-brand-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  padding: clamp(32px, 5vw, 80px);
+  background: var(--sidebar);
+  color: #fff;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--heading);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.auth-brand-logo {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.auth-brand-content h2 {
+  color: inherit;
+  font-size: clamp(32px, 4vw, 56px);
+  line-height: 1.2;
+}
+
+.auth-brand-content p {
+  max-width: 420px;
+  font-size: 16px;
+  opacity: 0.8;
+}
+
+.auth-brand-footer {
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+/* =========================
+   3. Authentication Content
+   ========================= */
+
+.auth-content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 32px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.auth-form-container {
+  width: 100%;
+  max-width: 400px;
+}
+
+/* =========================
+   4. Responsive Design
+   ========================= */
+
+@media (max-width: 760px) {
+  .auth-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-brand-panel {
+    display: none;
+  }
+
+  .auth-content {
+    padding: 64px 24px;
+  }
+}
+/* =========================
+   5. Password Input
+   ========================= */
+
+.password-input {
+  position: relative;
+  width: 100%;
+}
+
+.field.password-input input {
+  width: 100%;
+  padding-right: 48px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+
+  display: grid;
+  place-items: center;
+
+  width: 36px;
+  height: 36px;
+
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.password-toggle:hover:not(:disabled) {
+  background: var(--selected);
+  color: var(--link);
+}
+
+.password-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.password-toggle:disabled {
+  color: var(--disabled-text);
+  cursor: not-allowed;
+}
+/* =========================
+   6. Authentication Theme Switch
+   ========================= */
+
+.auth-theme-switch {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+}
+
+.auth-theme-switch .theme-switch {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.auth-theme-switch .theme-switch button {
+  min-width: 80px;
+  padding: 0 12px;
+  color: var(--text-muted);
+}
+
+.auth-theme-switch .theme-switch button:hover {
+  background: var(--selected);
+  color: var(--link);
+}
+
+.auth-theme-switch .theme-switch [aria-pressed='true'] {
+  background: var(--primary);
+  color: #fff;
+}
+
+@media (max-width: 760px) {
+  .auth-theme-switch {
+    top: 16px;
+    right: 16px;
+  }
+
+  .auth-theme-switch .theme-switch button {
+    min-width: 36px;
+    padding: 0 8px;
+  }
+}
+/* =========================
+   7. Authentication Form
+   ========================= */
+
+.auth-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.auth-page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.auth-submit {
+  width: 100%;
+}
+
+.auth-page-footer {
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.auth-page-footer a {
+  color: var(--link);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-page-footer a:hover {
+  text-decoration: underline;
+}
+.auth-success-banner {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--interview-bg);
+  color: var(--interview-text);
+}
