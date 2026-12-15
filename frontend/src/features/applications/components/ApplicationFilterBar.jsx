@@ -1,8 +1,9 @@
-﻿import { Search, X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { STATUSES } from '../constants'
 import {
   MAX_KEYWORD_LENGTH,
   hasActiveFilters,
+  todayInVietnam,
 } from '../utils/applicationFilters'
 
 export default function ApplicationFilterBar({
@@ -91,11 +92,17 @@ export default function ApplicationFilterBar({
           <input
             id="application-applied-from"
             type="date"
+            max={todayInVietnam()}
             value={filters.appliedFrom}
-            onChange={(event) =>
-              onChange('appliedFrom', event.target.value)
-            }
+            onChange={(event) => onChange('appliedFrom', event.target.value)}
+            aria-invalid={Boolean(errors.appliedFrom)}
+            aria-describedby={errors.appliedFrom ? 'application-from-error' : undefined}
           />
+          {errors.appliedFrom && (
+            <span id="application-from-error" className="field-error" role="alert">
+              {errors.appliedFrom}
+            </span>
+          )}
         </div>
 
         {/* End date */}
@@ -107,6 +114,7 @@ export default function ApplicationFilterBar({
           <input
             id="application-applied-to"
             type="date"
+            max={todayInVietnam()}
             value={filters.appliedTo}
             onChange={(event) =>
               onChange('appliedTo', event.target.value)

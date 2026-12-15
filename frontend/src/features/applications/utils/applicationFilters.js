@@ -1,4 +1,3 @@
-
 export const MAX_KEYWORD_LENGTH = 100;
 
 export const APPLICATIONS_PER_PAGE = 5;
@@ -25,45 +24,33 @@ export function hasActiveFilters(filters) {
   );
 }
 
-// Validate filter values.
+export function todayInVietnam() {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+}
+
+function isValidDate(value, today) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value && value <= today;
+}
+
 export function validateFilters(filters) {
   const errors = {};
-
   if (normalizeKeyword(filters.keyword).length > MAX_KEYWORD_LENGTH) {
     errors.keyword = 'Search keyword must not exceed 100 characters.';
   }
-
-  if (
-    filters.appliedFrom &&
-    filters.appliedTo &&
-    filters.appliedFrom > filters.appliedTo
-  ) {
-    errors.appliedTo = 'Applied to must be on or after applied from.';
+  const today = todayInVietnam();
+  const { appliedFrom = '', appliedTo = '' } = filters;
+  if (appliedFrom !== '' && !isValidDate(appliedFrom, today)) {
+    errors.appliedFrom = 'Applied From must be a valid YYYY-MM-DD date on or before today.';
   }
-
+  if (appliedTo !== '' && !isValidDate(appliedTo, today)) {
+    errors.appliedTo = 'Applied To must be a valid YYYY-MM-DD date on or before today.';
+  }
+  if (!errors.appliedFrom && !errors.appliedTo && appliedFrom && appliedTo && appliedFrom > appliedTo) {
+    errors.appliedFrom = 'Applied From must be on or before Applied To.';
+  }
   return errors;
-}
-
-// Temporary client-side date filtering.
-// Date range parameters are not supported by the current API contract.
-export function filterByDateRange(
-  applications,
-  appliedFrom = '',
-  appliedTo = ''
-) {
-  return applications.filter((application) => {
-    const date = application.appliedDate;
-
-    if (appliedFrom && date < appliedFrom) {
-      return false;
-    }
-
-    if (appliedTo && date > appliedTo) {
-      return false;
-    }
-
-    return true;
-  });
 }
 
 // Paginate the filtered records for the table UI.

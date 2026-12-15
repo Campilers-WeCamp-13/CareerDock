@@ -1,6 +1,7 @@
 import {
   MAX_KEYWORD_LENGTH,
   normalizeKeyword,
+  validateFilters,
 } from '../utils/applicationFilters';
 // Temporary in-browser backend that answers like docs/openapi.yaml.
 // Data is kept in localStorage so it survives a reload. Sample data: docs/mock-data.json.
@@ -115,10 +116,13 @@ function list(query) {
   );
 
   const status = query.get('status');
+  const appliedFrom = query.get('appliedFrom') ?? '';
+  const appliedTo = query.get('appliedTo') ?? '';
   const page = Number(query.get('page') ?? 1);
   const pageSize = Number(query.get('pageSize') ?? 10);
 
-  const errors = [];
+  const errors = Object.entries(validateFilters({ appliedFrom, appliedTo }))
+    .map(([field, message]) => ({ field, message }));
 
   // Validate query parameters.
   if (keyword.length > MAX_KEYWORD_LENGTH) {
@@ -180,7 +184,9 @@ function list(query) {
       const matchesStatus =
         !status || application.status === status;
 
-      return matchesKeyword && matchesStatus;
+      return matchesKeyword && matchesStatus &&
+        (!appliedFrom || application.appliedDate >= appliedFrom) &&
+        (!appliedTo || application.appliedDate <= appliedTo);
     })
     .sort(
       (a, b) =>

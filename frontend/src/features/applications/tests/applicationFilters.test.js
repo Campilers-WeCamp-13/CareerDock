@@ -1,3 +1,4 @@
+import { test, expect } from 'vitest'
 import {
   INITIAL_FILTERS,
   MAX_KEYWORD_LENGTH,
@@ -5,7 +6,7 @@ import {
   normalizeKeyword,
   hasActiveFilters,
   validateFilters,
-  filterByDateRange,
+  todayInVietnam,
   paginateApplications,
 } from '../utils/applicationFilters'
 
@@ -13,12 +14,6 @@ const filters = (changes = {}) => ({
   ...INITIAL_FILTERS,
   ...changes,
 })
-
-const applications = [
-  { id: 1, appliedDate: '2026-12-01' },
-  { id: 2, appliedDate: '2026-12-05' },
-  { id: 3, appliedDate: '2026-12-10' },
-]
 
 const records = Array.from(
   { length: 12 },
@@ -87,30 +82,16 @@ test('rejects an inverted date range', () => {
       appliedTo: '2026-12-01',
     })),
   ).toEqual({
-    appliedTo: 'Applied to must be on or after applied from.',
+    appliedFrom: 'Applied From must be on or before Applied To.',
   })
 })
 
-// 4. Date range filtering — 8 cases
-
-test.each([
-  ['no date filters', '', '', [1, 2, 3]],
-  ['start date only', '2026-12-05', '', [2, 3]],
-  ['end date only', '', '2026-12-05', [1, 2]],
-  ['both dates', '2026-12-01', '2026-12-05', [1, 2]],
-  ['same date', '2026-12-05', '2026-12-05', [2]],
-  ['no matching dates', '2026-12-11', '', []],
-  ['inclusive boundaries', '2026-12-01', '2026-12-10', [1, 2, 3]],
-])('filters applications by %s', (_, from, to, expected) => {
-  const result = filterByDateRange(applications, from, to)
-
-  expect(result.map((item) => item.id)).toEqual(expected)
-})
-
-test('returns an empty list when there are no applications', () => {
-  expect(
-    filterByDateRange([], '2026-12-01', '2026-12-10'),
-  ).toEqual([])
+test.each(['appliedFrom', 'appliedTo'])('validates %s', (field) => {
+  for (const value of ['2026-02-30', '2026-2-01', '0000-01-01', '9999-12-31']) {
+    expect(validateFilters(filters({ [field]: value }))[field]).toEqual(expect.any(String))
+  }
+  expect(validateFilters(filters({ [field]: todayInVietnam() }))).toEqual({})
+  expect(validateFilters(filters({ [field]: '2024-02-29' }))).toEqual({})
 })
 
 // 5. Pagination — 8 cases

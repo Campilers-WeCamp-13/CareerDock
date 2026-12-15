@@ -19,7 +19,6 @@ import {
   normalizeKeyword,
   hasActiveFilters,
   validateFilters,
-  filterByDateRange,
   paginateApplications,
 } from '../utils/applicationFilters'
 
@@ -82,7 +81,9 @@ export default function ApplicationsPage({ board = false }) {
 
   const status = board ? '' : filters.status
 
-  const hasServerFilters = Boolean(keyword || status)
+  const appliedFrom = board ? '' : filters.appliedFrom
+  const appliedTo = board ? '' : filters.appliedTo
+  const hasServerFilters = Boolean(keyword || status || appliedFrom || appliedTo)
 
   // Load the complete application list.
   // Used by the unfiltered list and the Kanban board.
@@ -106,9 +107,9 @@ export default function ApplicationsPage({ board = false }) {
     }
   }, [reloadKey])
 
-  // Search and status filtering through the API.
+  // Search, status and date filtering through the API.
   useEffect(() => {
-    if (board || !hasServerFilters || errors.keyword) {
+    if (board || !hasServerFilters || hasErrors) {
       return
     }
 
@@ -119,6 +120,8 @@ export default function ApplicationsPage({ board = false }) {
         const records = await listApplications({
           keyword,
           status,
+          appliedFrom,
+          appliedTo,
         })
 
         if (!active) return
@@ -126,6 +129,8 @@ export default function ApplicationsPage({ board = false }) {
         setSearchResult({
           keyword,
           status,
+          appliedFrom,
+          appliedTo,
           reloadKey,
           records,
           failed: false,
@@ -136,6 +141,8 @@ export default function ApplicationsPage({ board = false }) {
         setSearchResult({
           keyword,
           status,
+          appliedFrom,
+          appliedTo,
           reloadKey,
           records: [],
           failed: true,
@@ -152,7 +159,9 @@ export default function ApplicationsPage({ board = false }) {
     keyword,
     status,
     hasServerFilters,
-    errors.keyword,
+    appliedFrom,
+    appliedTo,
+    hasErrors,
     reloadKey,
   ])
 
@@ -161,6 +170,8 @@ export default function ApplicationsPage({ board = false }) {
     searchResult !== null &&
     searchResult.keyword === keyword &&
     searchResult.status === status &&
+    searchResult.appliedFrom === appliedFrom &&
+    searchResult.appliedTo === appliedTo &&
     searchResult.reloadKey === reloadKey
 
   const isSearching =
@@ -177,16 +188,9 @@ export default function ApplicationsPage({ board = false }) {
       : []
     : applications ?? []
 
-  // Temporary client-side date filtering.
-  const filteredApplications = hasErrors
-    ? []
-    : filterByDateRange(
-        sourceRecords,
-        filters.appliedFrom,
-        filters.appliedTo
-      )
+  const filteredApplications = hasErrors ? [] : sourceRecords
 
-  // Pagination is applied after all filters.
+  // TODO(CDK-42): use API page/pageSize for table pagination instead of fetching all matching pages.
   const pagination = paginateApplications(
     filteredApplications,
     page
