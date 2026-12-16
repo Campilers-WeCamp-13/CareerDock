@@ -23,6 +23,12 @@ You need **Node.js (v22+)** and **PostgreSQL** installed locally.
    ```env
    PORT=3000
    DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/careerdock"
+   JWT_SECRET=any_long_random_string
+   CORS_ORIGIN=http://localhost:5173
+   ```
+   `JWT_SECRET` can be any long random string. Generate one with:
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
 4. Create the tables:
    ```powershell
