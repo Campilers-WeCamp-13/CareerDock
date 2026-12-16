@@ -200,6 +200,8 @@ describe('application CRUD HTTP responses', () => {
     ['salary', -1],
     ['salary', 1.234],
     ['salary', 0, 'salaryCurrency'],
+    ['salaryCurrency', 'XYZ'],
+    ['salaryCurrency', 'EUR'],
   ])('rejects invalid create input %s=%s before calling Prisma', async (field, value, errorField = field) => {
     const create = vi.spyOn(prisma.application, 'create').mockResolvedValue(current);
     const res = await request(testApp).post(path).send({ ...validBody, [field]: value });
@@ -232,6 +234,28 @@ describe('application CRUD HTTP responses', () => {
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('VALIDATION_ERROR');
     expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it.each(['XYZ', 'EUR'])('rejects %s on PATCH before starting a transaction', async (currency) => {
+    const { transaction } = mockTransaction();
+    const res = await request(testApp).patch(`${path}/12`).send({ salaryCurrency: currency });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      errors: [expect.objectContaining({ field: 'salaryCurrency' })],
+    });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it.each(['USD', 'VND'])('accepts and normalizes %s', (currency) => {
+    const input = applicationsValidation.validateApplicationBody({
+      ...validBody,
+      salary: 1000,
+      salaryCurrency: ` ${currency.toLowerCase()} `,
+    });
+
+    expect(input.salaryCurrency).toBe(currency);
   });
 
   it.each([

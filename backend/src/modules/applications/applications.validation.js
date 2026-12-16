@@ -3,6 +3,7 @@ const { parsePositiveInt, parsePagination } = require('../../shared/utils/pagina
 
 const STATUSES = ['APPLIED', 'IN_PROGRESS', 'INTERVIEW', 'REJECTED', 'OFFER'];
 const PLATFORMS = ['LINKEDIN', 'TOPCV', 'ITVIEC', 'OTHER'];
+const SUPPORTED_CURRENCIES = new Set(['USD', 'VND']);
 
 /**
  * Validate GET /api/applications query params (keyword, status, page, pageSize).
@@ -164,10 +165,10 @@ function validateApplicationBody(body, { partial = false } = {}) {
       ? body.salaryCurrency.trim().toUpperCase()
       : body.salaryCurrency;
 
-    if (value === null || (typeof value === 'string' && /^[A-Z]{3}$/.test(value))) {
+    if (value === null || SUPPORTED_CURRENCIES.has(value)) {
       data.salaryCurrency = value;
     } else {
-      addError('salaryCurrency', 'Enter a three-letter currency code.');
+      addError('salaryCurrency', 'Salary currency must be USD or VND.');
     }
   }
 
