@@ -1,5 +1,6 @@
+
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/client';
 import FormField from '../../../shared/components/ui/FormField';
 import PasswordInput from '../components/PasswordInput';
@@ -16,11 +17,12 @@ const INITIAL_VALUES = {
 };
 
 export default function RegistrationPage() {
+  const navigate = useNavigate();
+
   const [values, setValues] = useState(INITIAL_VALUES);
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
-  const [isSuccess, setIsSuccess] = useState(false);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -31,11 +33,14 @@ export default function RegistrationPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (isSubmitting || isSuccess) return;
+
+    if (isSubmitting) return;
 
     setServerError('');
+
     const validationErrors = validateRegistration(values);
     setErrors(validationErrors);
+
     if (Object.keys(validationErrors).length > 0) return;
 
     const payload = normalizeRegistrationInput(values);
@@ -43,8 +48,11 @@ export default function RegistrationPage() {
 
     try {
       await register(payload);
-      setValues({ ...INITIAL_VALUES });
-      setIsSuccess(true);
+
+      navigate('/login', {
+        replace: true,
+        state: { registrationSuccess: true },
+      });
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.status === 409 && error.code === 'USERNAME_TAKEN') {
@@ -61,18 +69,6 @@ export default function RegistrationPage() {
     } finally {
       setIsSubmitting(false);
     }
-  }
-
-  if (isSuccess) {
-    return (
-      <div className="auth-page">
-        <header className="auth-page-header" role="status">
-          <h1>Account created successfully!</h1>
-          <p className="subtitle">Your account is ready. Sign in to get started.</p>
-        </header>
-        <Link to="/login" className="btn btn-primary auth-submit">Sign in</Link>
-      </div>
-    );
   }
 
   return (
@@ -129,7 +125,11 @@ export default function RegistrationPage() {
           )}
         </FormField>
 
-        <button type="submit" className="btn btn-primary auth-submit" disabled={isSubmitting}>
+        <button
+          type="submit"
+          className="btn btn-primary auth-submit"
+          disabled={isSubmitting}
+        >
           {isSubmitting ? 'Creating account...' : 'Create account'}
         </button>
       </form>

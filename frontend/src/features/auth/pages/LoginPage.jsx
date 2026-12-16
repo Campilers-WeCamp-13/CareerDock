@@ -1,6 +1,7 @@
 
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { X } from 'lucide-react';
 
 import { ApiError } from '../../../shared/api/client';
 import FormField from '../../../shared/components/ui/FormField';
@@ -20,11 +21,45 @@ const INITIAL_VALUES = {
 
 export default function LoginPage() {
   const { login } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const [showRegistrationToast, setShowRegistrationToast] = useState(
+    () => location.state?.registrationSuccess === true
+  );
 
   const [values, setValues] = useState(INITIAL_VALUES);
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
+
+  // Consume the one-time navigation signal but keep the visible toast
+  // in component state until it is dismissed.
+  useEffect(() => {
+    if (location.state?.registrationSuccess !== true) return;
+
+    const nextState = { ...location.state };
+    delete nextState.registrationSuccess;
+
+    navigate(
+      { pathname: location.pathname, search: location.search, hash: location.hash },
+      {
+        replace: true,
+        state: Object.keys(nextState).length ? nextState : null,
+      }
+    );
+  }, [location, navigate]);
+
+  useEffect(() => {
+    if (!showRegistrationToast) return;
+
+    const timer = window.setTimeout(
+      () => setShowRegistrationToast(false),
+      5000
+    );
+
+    return () => window.clearTimeout(timer);
+  }, [showRegistrationToast]);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -162,6 +197,21 @@ export default function LoginPage() {
           {isSubmitting ? 'Signing in...' : 'Sign in'}
         </button>
       </form>
+
+      <div className="toast-region" role="status">
+        {showRegistrationToast && (
+          <div className="toast">
+            <span>Account created. Sign in to continue.</span>
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              onClick={() => setShowRegistrationToast(false)}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
 
       <p className="auth-page-footer">
         Don't have an account?{' '}
