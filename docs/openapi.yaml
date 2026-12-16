@@ -254,6 +254,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
     delete:
       tags: [Applications]
       summary: Delete an application (permanent; the UI asks for confirmation first)
@@ -377,6 +378,12 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
           example: { code: NOT_FOUND, message: Application not found }
+    Conflict:
+      description: Another update changed this application at the same moment. Retry the request.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: CONFLICT, message: Application changed during update. Please retry. }
 
   schemas:
     Error:
@@ -454,7 +461,7 @@ components:
         status: { $ref: '#/components/schemas/Status' }
         location: { type: string, nullable: true, example: Ho Chi Minh City }
         salary: { type: number, nullable: true, example: 25000000 }
-        salaryCurrency: { type: string, nullable: true, example: VND }
+        salaryCurrency: { type: string, enum: [VND, USD], nullable: true, example: VND }
         notes: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -471,7 +478,7 @@ components:
         status: { $ref: '#/components/schemas/Status' }
         location: { type: string, maxLength: 120, nullable: true }
         salary: { type: number, minimum: 0, nullable: true, description: Up to 2 decimals }
-        salaryCurrency: { type: string, nullable: true, description: Required if salary is sent. ISO code such as VND or USD, example: VND }
+        salaryCurrency: { type: string, enum: [VND, USD], nullable: true, description: Required if salary is sent. Only VND or USD is accepted, example: VND }
         notes: { type: string, maxLength: 2000, nullable: true }
     ApplicationUpdate:
       description: Same fields as ApplicationInput, but every field is optional. Only the fields you send change.
@@ -486,7 +493,7 @@ components:
         status: { $ref: '#/components/schemas/Status' }
         location: { type: string, maxLength: 120, nullable: true }
         salary: { type: number, minimum: 0, nullable: true }
-        salaryCurrency: { type: string, nullable: true }
+        salaryCurrency: { type: string, enum: [VND, USD], nullable: true }
         notes: { type: string, maxLength: 2000, nullable: true }
     ApplicationPage:
       type: object
