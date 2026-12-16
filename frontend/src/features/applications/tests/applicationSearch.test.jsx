@@ -154,6 +154,51 @@ test('resets pagination when filters change', async () => {
   expect(screen.getByText('Company 1')).toBeInTheDocument()
 })
 
+test('resets pagination to page 1 after creating an application on page 2', async () => {
+  const records = Array.from({ length: 6 }, (_, i) => ({
+    id: i + 1, companyName: `Company ${i + 1}`, jobTitle: 'Developer',
+    appliedDate: '2026-12-01', createdAt: `2026-12-01T0${9 - i}:00:00Z`,
+    platform: 'TOPCV', status: 'APPLIED', location: '',
+  }))
+  localStorage.setItem('careerdock.mock.applications', JSON.stringify(records))
+  open()
+  await screen.findByText('6 records')
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page')
+  expect(screen.getByText('Company 6')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add application' }))
+  const dialog = screen.getByRole('dialog', { name: 'Add application' })
+  fireEvent.change(within(dialog).getByLabelText(/Company name/i), { target: { value: 'Newest Corp' } })
+  fireEvent.change(within(dialog).getByLabelText(/Job title/i), { target: { value: 'Frontend Engineer' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save application' }))
+
+  expect(await screen.findByText('7 records')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page')
+  expect(screen.getByText('Newest Corp')).toBeInTheDocument()
+})
+
+test('stays on page 2 after editing an application on page 2', async () => {
+  const records = Array.from({ length: 6 }, (_, i) => ({
+    id: i + 1, companyName: `Company ${i + 1}`, jobTitle: 'Developer',
+    appliedDate: '2026-12-01', createdAt: `2026-12-01T0${9 - i}:00:00Z`,
+    platform: 'TOPCV', status: 'APPLIED', location: '',
+  }))
+  localStorage.setItem('careerdock.mock.applications', JSON.stringify(records))
+  open()
+  await screen.findByText('6 records')
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page')
+
+  fireEvent.click(screen.getByRole('button', { name: /Edit Company 6/i }))
+  const dialog = screen.getByRole('dialog', { name: 'Edit application' })
+  fireEvent.change(within(dialog).getByLabelText(/Job title/i), { target: { value: 'Senior Developer' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+
+  expect(await screen.findByText('Senior Developer')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page')
+})
+
 test('keeps search controls out of the Kanban board', async () => {
   open('/board')
   expect(await screen.findByText('Acme Vietnam')).toBeInTheDocument()
