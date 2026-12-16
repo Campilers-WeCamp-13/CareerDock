@@ -216,9 +216,10 @@ export default function ApplicationsPage({ board = false }) {
   }
 
   // Reload after successful CRUD operations.
-  function finish(message) {
+  function finish(message, { resetPage = false } = {}) {
     setForm(null)
     setDeleting(null)
+    if (resetPage) setPage(1)
     showToast(message)
     load()
   }
@@ -455,7 +456,8 @@ export default function ApplicationsPage({ board = false }) {
             finish(
               form.application
                 ? 'Application updated.'
-                : 'Application created.'
+                : 'Application created.',
+              { resetPage: !form.application }
             )
           }
         />
