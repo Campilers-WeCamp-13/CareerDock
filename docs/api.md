@@ -1,6 +1,6 @@
 # API contract
 
-The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.yaml)**. It is the single source of truth. If the API changes, change that file in the same pull request. Business rules and acceptance criteria come from the BA document (Sprint 1 Business Requirements, v0.3).
+The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.yaml)**. It is the single source of truth. If the API changes, change that file in the same pull request. Business rules and acceptance criteria come from the CareerDock PRD (v2.1, Sprint 1 and Sprint 2).
 
 ## How to view it as a nice page
 - **Local backend running:** open http://localhost:3000/api/docs
@@ -9,10 +9,10 @@ The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.y
 
 ## Conventions
 - Base URL (local): `http://localhost:3000`, all routes start with `/api`
-- JSON only, field names in `camelCase`, dates `YYYY-MM-DD`
+- JSON only, field names in `camelCase`, dates `YYYY-MM-DD`, times `HH:mm` (24-hour). "Today" and "in the past" use the Vietnam time zone (Asia/Ho_Chi_Minh).
 - **Auth:** log in with username and password to get an access token (valid 15 minutes) in the JSON response and an `HttpOnly` refresh token cookie (default 7 days, `SameSite=Lax`, scoped to `/api/auth`). Send `Authorization: Bearer <token>` on every other request. The server takes the user from the token and ignores any userId sent by the client. Use `POST /api/auth/refresh` to rotate the cookie and issue a new access token, and `POST /api/auth/logout` to revoke the refresh token and clear the cookie.
-- **Errors** look like `{ "code": "VALIDATION_ERROR", "message": "...", "errors": [{ "field": "...", "message": "..." }] }`. Status codes: `400` bad input, `401` not logged in (`AUTHENTICATION_REQUIRED`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `INVALID_CREDENTIALS`), `404` not found (also used for another user's record), `409` duplicate username (register) or an update conflict (`CONFLICT`, retry), `500` server error.
-- Fixed value lists: status = `APPLIED`, `IN_PROGRESS`, `INTERVIEW`, `REJECTED`, `OFFER`; platform = `LINKEDIN`, `TOPCV`, `ITVIEC`, `OTHER`.
+- **Errors** look like `{ "code": "VALIDATION_ERROR", "message": "...", "errors": [{ "field": "...", "message": "..." }] }`. Status codes: `400` bad input, `401` not logged in (`AUTHENTICATION_REQUIRED`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `INVALID_CREDENTIALS`), `404` not found (also used for another user's record, or `USER_NOT_FOUND` on forgot password), `NO_CHANGES` (400) when account settings change nothing, `409` duplicate username (register) or an update conflict (`CONFLICT`, retry), `500` server error.
+- Fixed value lists: status = `APPLIED`, `IN_PROGRESS`, `INTERVIEW`, `REJECTED`, `OFFER`; platform = `LINKEDIN`, `TOPCV`, `ITVIEC`, `OTHER`; currency = `VND`, `USD`; interview type = `ONLINE`, `ONSITE`, `PHONE`; interview status = `SCHEDULED`, `COMPLETED`, `CANCELLED`; calendar color = `BLUE`, `GREEN`, `RED`, `PURPLE`, `ORANGE`, `TEAL`, `GRAY`; follow-up status = `PENDING`, `COMPLETED`, `CANCELLED`.
 - Sample requests and responses for frontend mocks: [mock-data.json](mock-data.json)
 
 ## Sprint 1 endpoints
@@ -30,11 +30,31 @@ The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.y
 | DELETE /api/applications/:id | delete |
 | GET /api/health | health check |
 
-## Planned (Sprint 2, not in Sprint 1)
+## Sprint 2 endpoints (agreed in this draft, built next)
+| Method + URL | Purpose |
+|---|---|
+| POST /api/auth/forgot-password | reset a forgotten password (username, newPassword, confirmPassword). No login needed. |
+| PATCH /api/auth/me | account settings: change fullName and/or password (newPassword + confirmPassword) |
+| PATCH /api/applications/:id | now also accepts the timeline dates `inProgressDate`, `interviewDate`, `offerDate` (date or null) |
+| GET /api/interviews | list interviews (query: keyword, status, applicationId, from, to, upcoming) |
+| GET /api/interviews/summary | counts for the cards: total, upcoming, completed, applications |
+| POST /api/interviews | create an interview (applicationId in the body) |
+| GET /api/interviews/:id | one interview |
+| PATCH /api/interviews/:id | edit or reschedule |
+| DELETE /api/interviews/:id | delete |
+| GET /api/follow-ups | list follow-ups (query: keyword, status, applicationId, from, to, overdue) |
+| GET /api/follow-ups/summary | counts for the cards: open, overdue, inPeriod, completed (query: from, to) |
+| POST /api/follow-ups | create a follow-up (applicationId in the body) |
+| GET /api/follow-ups/:id | one follow-up |
+| PATCH /api/follow-ups/:id | edit, complete or cancel |
+| DELETE /api/follow-ups/:id | delete |
 
-> **Do not build these yet.** They are only a first draft and are **not agreed**.
+Notes for the frontend: interviews and follow-ups come with a short `application` object (`id`, `companyName`, `jobTitle`), so lists need no extra request. These lists have no pagination, the calendar loads a period with `from` and `to`. Interview overlap, past-time and midnight checks come back as `400 VALIDATION_ERROR` with the field and the message from the PRD.
 
-- **Interviews** per application (add, edit, delete, list).
-- **Dashboard** (planned for later; what it shows is still to be decided with the PO).
+## Planned (Sprint 3, not built yet)
 
-They appear in `openapi.yaml` under the tag "Planned (Sprint 2)" and in the ERD as a forecast, so the data model stays consistent. When they are scheduled, the contract will be reviewed and updated first, then built.
+> **Do not build this yet.** It is a first draft and is **not agreed**.
+
+- **Dashboard** (F07): what it shows is still to be decided with the PO.
+
+It appears in `openapi.yaml` under the tag "Planned (Sprint 3)". When it is scheduled, the contract will be reviewed and updated first, then built.

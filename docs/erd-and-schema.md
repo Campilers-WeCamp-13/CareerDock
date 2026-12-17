@@ -1,13 +1,15 @@
-# CareerDock ERD and schema (draft v2, aligned with the BA document)
+# CareerDock ERD and schema (draft v3, aligned with the PRD v2.1)
 
-Source of truth for business rules: "CareerDock BA Acceptance Criteria and Logical ERD" (v0.3). Sprint 1 has two tables, `users` and `applications`. Everything else is a forecast for later sprints.
+Source of truth for business rules: "CareerDock PRD" (v2.1, Sprint 1 and Sprint 2), which builds on the Sprint 1 BA document (v0.3). Sprint 1 tables: `users`, `refresh_tokens`, `applications`. Sprint 2 adds the milestone dates on `applications` and reshapes `interviews` and `follow_ups`. `status_history` is no longer needed (see below).
 
-## Sprint 1 ERD (Mermaid: paste into mermaid.live, or GitHub draws it in a .md file)
+## ERD after Sprint 2 (Mermaid: paste into mermaid.live, or GitHub draws it in a .md file)
 
 ```mermaid
 erDiagram
     USERS ||--o{ APPLICATIONS : owns
     USERS ||--o{ REFRESH_TOKENS : holds
+    APPLICATIONS ||--o{ INTERVIEWS : has
+    APPLICATIONS ||--o{ FOLLOW_UPS : has
 
     USERS {
         int id PK
@@ -38,47 +40,50 @@ erDiagram
         numeric salary
         text salary_currency
         text notes
+        date in_progress_date "Sprint 2, timeline"
+        date interview_date "Sprint 2, timeline"
+        date offer_date "Sprint 2, timeline"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    INTERVIEWS {
+        int id PK
+        int application_id FK
+        text round
+        text interview_type
+        date interview_date
+        time start_time
+        int duration_minutes
+        text color
+        text location_or_meeting_url
+        text_array skills
+        text notes
+        text lessons_learned
+        text status
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    FOLLOW_UPS {
+        int id PK
+        int application_id FK
+        text title
+        text description
+        date due_date
+        text status
         timestamptz created_at
         timestamptz updated_at
     }
 ```
 
-## Forecast (Sprint 2, from the BA document, not built yet)
+Child tables must follow the same ownership rule: they are only reachable through an application that belongs to the logged-in user (ON DELETE CASCADE from the application).
 
-```mermaid
-erDiagram
-    APPLICATIONS ||--o{ STATUS_HISTORY : has
-    APPLICATIONS ||--o{ INTERVIEWS : has
-    APPLICATIONS ||--o{ FOLLOW_UPS : has
-
-    STATUS_HISTORY {
-        int id PK
-        int application_id FK
-        text previous_status
-        text new_status
-        timestamptz changed_at
-        text note
-    }
-    INTERVIEWS {
-        int id PK
-        int application_id FK
-        text interview_type
-        timestamptz interview_date_time
-        text location_or_meeting_url
-        text notes
-        text result
-    }
-    FOLLOW_UPS {
-        int id PK
-        int application_id FK
-        timestamptz follow_up_date_time
-        text description
-        text status
-        timestamptz created_at
-    }
-```
-
-Child tables must follow the same ownership rule: they are only reachable through an application that belongs to the logged-in user.
+### What changes compared with Sprint 1 (migration to write)
+- **`applications`:** add three nullable dates, `in_progress_date`, `interview_date`, `offer_date`. They are the manual timeline dates (PRD 5.2). Changing the status never touches them.
+- **`status_history`:** not used by the PRD (the timeline is the three dates above). Drop the table in the migration, or leave it empty and unused. Decide with the BE owner.
+- **`interviews`:** replace `interview_date_time` by two columns, `interview_date` (date) and `start_time` (time), plus `duration_minutes`. All times are Vietnam time, so there is no time zone conversion. Add `round`, `color` (default `BLUE`), `skills` (text array, up to 20 items), `lessons_learned`, `status` (default `SCHEDULED`) and `updated_at`. `result` is replaced by `status`. `interview_type` becomes `ONLINE | ONSITE | PHONE`. `location_or_meeting_url` is limited to 500 characters.
+- **`follow_ups`:** replace `follow_up_date_time` by `due_date` (date). Add `title` and `updated_at`. `status` values are `PENDING | COMPLETED | CANCELLED`. "Overdue" is calculated (PENDING and `due_date` before today), never stored.
+- Skills belong to the interview (PRD BR-CI-17), so there is no `skills` table and no many-to-many link. The empty `skills` module and page in the code are leftovers and can be removed.
+- Add CHECK constraints for the value lists, and index `interviews (application_id, interview_date)` and `follow_ups (application_id, due_date)`. The overlap check needs the interviews of the whole user, so also index through the application's `user_id` join.
 
 ## DBML (paste into dbdiagram.io for a drawn ERD)
 
@@ -114,6 +119,38 @@ Table applications {
   salary numeric(14,2)
   salary_currency varchar(3) [note: 'required when salary is set']
   notes varchar(2000)
+  in_progress_date date [note: 'Sprint 2, timeline milestone, null = empty']
+  interview_date date [note: 'Sprint 2, timeline milestone, null = empty']
+  offer_date date [note: 'Sprint 2, timeline milestone, null = empty']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table interviews {
+  id int [pk, increment]
+  application_id int [not null, ref: > applications.id, note: 'ON DELETE CASCADE']
+  round varchar(80) [not null]
+  interview_type varchar(6) [not null, note: 'ONLINE | ONSITE | PHONE']
+  interview_date date [not null]
+  start_time time [not null]
+  duration_minutes int [not null, note: '30 | 45 | 60 | 90 | 120']
+  color varchar(6) [not null, default: 'BLUE', note: 'BLUE | GREEN | RED | PURPLE | ORANGE | TEAL | GRAY']
+  location_or_meeting_url varchar(500) [note: 'required for ONLINE and ONSITE']
+  skills text[] [not null, default: '{}', note: 'max 20 items, each max 60 characters']
+  notes varchar(3000)
+  lessons_learned varchar(3000)
+  status varchar(9) [not null, default: 'SCHEDULED', note: 'SCHEDULED | COMPLETED | CANCELLED']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table follow_ups {
+  id int [pk, increment]
+  application_id int [not null, ref: > applications.id, note: 'ON DELETE CASCADE']
+  title varchar(120) [not null]
+  description varchar(1000)
+  due_date date [not null]
+  status varchar(9) [not null, default: 'PENDING', note: 'PENDING | COMPLETED | CANCELLED']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
 }
@@ -130,11 +167,19 @@ See [backend/prisma/schema.prisma](../backend/prisma/schema.prisma).
 - **password:** 8 to 72 characters, never trimmed, stored only as a hash.
 - **companyName, jobTitle:** trimmed, 1 to 150 characters.
 - **platform:** `LINKEDIN`, `TOPCV`, `ITVIEC` or `OTHER`. `OTHER` requires `platformOtherName` (1 to 80 characters).
-- **status:** `APPLIED` (default), `IN_PROGRESS`, `INTERVIEW`, `REJECTED`, `OFFER`. Only the current status is stored, no history in Sprint 1.
+- **status:** `APPLIED` (default), `IN_PROGRESS`, `INTERVIEW`, `REJECTED`, `OFFER`. Only the current status is stored. There is no status history table: the timeline uses the three manual milestone dates.
 - **appliedDate:** `YYYY-MM-DD`, not in the future.
 - **jobUrl:** optional, valid http or https URL.
 - **salary:** optional, 0 or more, 2 decimals; when set, `salaryCurrency` is required.
 - **notes:** up to 2,000 characters.
+
+## Field rules added in Sprint 2 (from the PRD)
+- **Timeline dates (`in_progress_date`, `interview_date`, `offer_date`):** optional valid dates, can be cleared. The Applied step uses `applied_date`. Rejected is shown apart from the timeline. No ordering rule is defined in the PRD.
+- **Interview:** `round` 2 to 80 characters; type `ONLINE`, `ONSITE` or `PHONE`; duration 30, 45, 60, 90 or 120 minutes; color optional (default `BLUE`); link or location up to 500 characters, required for `ONLINE` (valid http or https URL) and `ONSITE`; up to 20 skills of at most 60 characters; notes and lessons learned up to 3,000 characters each; status `SCHEDULED` (default), `COMPLETED` or `CANCELLED`.
+- **Interview schedule rules:** a `SCHEDULED` interview must not start in the past; it must not end after midnight; it must not overlap another non-cancelled interview of the same user (even for another application). On update these checks run only when the date, start time, duration or status changes.
+- **Follow-up:** `title` 3 to 120 characters; `description` up to 1,000; `due_date` required (a past date is allowed); status `PENDING` (default), `COMPLETED`, `CANCELLED`. Overdue = `PENDING` and due before today.
+- **Account:** full name 2 to 100 characters. Forgot password takes username, new password and confirmation only (no email), see the security note in `openapi.yaml`.
+- The PRD excludes email, SMS, push notifications and calendar integrations, so there are no reminder fields.
 
 ## Rules every developer must follow
 - **Ownership:** every query on applications filters by the logged-in user's id, taken from the verified token (`sub`), never from the request body or query string. A request for another user's application looks the same as "not found".
@@ -149,5 +194,10 @@ See [backend/prisma/schema.prisma](../backend/prisma/schema.prisma).
 - Are `userId`s plain integers or prefixed strings like `usr_1001`? This draft uses integers (`SERIAL`). The BA examples use prefixed strings, but only as examples.
 - Is pagination mandatory (D-08)? The contract includes `page` and `pageSize` (default 10).
 
-## Team ideas not in the BA document yet
-- **Skills tags** on applications (many-to-many: `skills` and `application_skills`). Not part of Sprint 1 or the BA forecast. If the team wants it, the PO should add it to the backlog first.
+## Open questions for the BA and PO (Sprint 2)
+- Forgot password with only a username lets anyone reset any account (no email or other proof). Accept for the capstone, or add a small safeguard?
+- Should the three timeline dates be allowed in any order, or must they follow Applied, In Progress, Interview, Offer?
+- Is the interview overlap checked across all applications (as written here) or only inside one application?
+
+## Team ideas not in the PRD
+- **Skills tags** on applications (many-to-many). Not part of the PRD. Skills are stored on the interview instead.
