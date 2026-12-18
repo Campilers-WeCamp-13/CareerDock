@@ -1,31 +1,31 @@
 openapi: 3.0.3
 info:
   title: CareerDock API
-  version: 0.3.0
+  version: 0.4.0
   description: |
-    Draft v0.2 of the API contract, aligned with the BA document
-    "Sprint 1 Business Requirements & Acceptance Criteria" (v0.3).
+    Draft v0.4 of the API contract, aligned with the "CareerDock PRD" (v2.1, Sprint 1 and Sprint 2).
     This file is the single source of truth: the frontend builds against it and the backend implements it.
 
-    **Sprint 1 scope:** Auth (register, login, refresh, logout, me), Applications (CRUD), Search and filter.
+    **Sprint 1 (built):** Auth (register, login, refresh, logout, me), Applications (CRUD), Search and filter.
 
-    **NOTE: do not build anything tagged "Planned (Sprint 2)" yet.** The Interviews and Dashboard endpoints below
-    are only a first draft, kept so the data model stays consistent. Their fields and responses are NOT agreed:
-    the Dashboard is planned for later and its content is still to be decided with the PO.
-    When they are scheduled, they will be reviewed and updated here before anyone builds them.
+    **Sprint 2 (this draft):** Forgot password and account settings (F01), status timeline milestone dates (F04),
+    Interviews (F05) and Follow-ups (F06). The dashboard (F07) stays under "Planned (Sprint 3)": do not build it yet.
 
-    Conventions: JSON only, camelCase fields, dates as YYYY-MM-DD, timestamps as ISO 8601.
+    Conventions: JSON only, camelCase fields, dates as YYYY-MM-DD, times as HH:mm (24-hour), timestamps as ISO 8601.
+    All "today", "now" and "in the past" checks use the Asia/Ho_Chi_Minh time zone.
     Auth: log in to get an access token (valid 15 minutes) and an `HttpOnly` refresh token cookie (default 7 days, scoped to `/api/auth`), then send `Authorization: Bearer <token>` on every protected request. Use `/api/auth/refresh` to rotate the refresh token and obtain a new access token, and `/api/auth/logout` to revoke it.
     The server takes the user from the verified token and never trusts a userId sent by the client.
-    Each user only sees their own data.
+    Each user only sees their own data. Interviews and follow-ups are only reachable through an application that belongs to the logged-in user.
 servers:
   - url: http://localhost:3000
     description: Local backend
 tags:
   - name: Auth
   - name: Applications
-  - name: Planned (Sprint 2)
-    description: 'NOT IN SPRINT 1: do not build yet. Draft only (interviews and dashboard). Not agreed, will be reviewed before Sprint 2.'
+  - name: Interviews
+  - name: Follow-ups
+  - name: Planned (Sprint 3)
+    description: 'NOT IN SPRINT 2: do not build yet. Draft only (dashboard, F07). Not agreed, will be reviewed before Sprint 3.'
 
 security:
   - bearerAuth: []
@@ -160,6 +160,62 @@ paths:
               schema: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Auth]
+      summary: Account settings. Change the full name and/or the password (PRD 2.5)
+      description: |
+        Send `fullName`, or `newPassword` with `confirmPassword`, or both. Fields that are not sent stay unchanged.
+        If nothing is sent (or the full name is the same and no new password is sent) the API answers 400 with code `NO_CHANGES`.
+        The PRD does not ask for the current password. On a password change the backend should revoke the user's other refresh tokens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountUpdate' }
+      responses:
+        '200':
+          description: Updated. The frontend shows "Account information updated."
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400':
+          description: |
+            Invalid input (`VALIDATION_ERROR`, with `errors` per field) or nothing to change (`NO_CHANGES`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: NO_CHANGES, message: No changes to save. Update your name or enter a new password. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Reset a forgotten password (PRD 2.4)
+      description: |
+        **Security note (from the PRD):** the PRD resets the password with only a username, new password and confirmation.
+        There is no email or other proof of identity, so anyone who knows a username can reset that account's password.
+        This is built as written. It is flagged to the BA and PO as an open risk.
+        Recommended: on success, revoke all refresh tokens of that user.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ForgotPasswordInput' }
+      responses:
+        '200':
+          description: Password updated. The frontend goes to the login page.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageResponse' }
+              example: { message: Password reset successfully. Please sign in. }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404':
+          description: No account has this username (compared after trimming and lowercasing). No password is changed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: USER_NOT_FOUND, message: No account was found with this username. }
 
   /api/applications:
     get:
@@ -239,7 +295,9 @@ paths:
     patch:
       tags: [Applications]
       summary: Update some fields of an application (also used to change only the status)
-      description: Fields that are not sent stay unchanged. To clear an optional field, send it as null.
+      description: |
+        Fields that are not sent stay unchanged. To clear an optional field, send it as null.
+        Changing the status can also fill a timeline date, see the `MilestoneDate` schema.
       requestBody:
         required: true
         content:
@@ -264,25 +322,36 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  /api/applications/{id}/interviews:
-    parameters:
-      - $ref: '#/components/parameters/Id'
+  /api/interviews:
     get:
-      tags: [Planned (Sprint 2)]
-      summary: List interviews of one application
+      tags: [Interviews]
+      summary: List interviews for the schedule page, the upcoming panel and the calendar (PRD 6.1, 6.5)
+      description: |
+        Returns every matching interview sorted by `interviewDate` then `startTime` (ascending). There is no pagination:
+        the calendar needs all interviews of the period.
+        Filters are combined with AND.
+        `keyword` is a case-insensitive partial match on interview round, company name, job title, interview type or any skill.
+        `from` and `to` (inclusive) select the calendar period by `interviewDate`.
+        `upcoming=true` returns only SCHEDULED interviews that have not started yet (the "Upcoming interviews" panel).
+        The page shows the same search and status filter on the panel and on the calendar, so the frontend sends the same `keyword` and `status` to both.
+      parameters:
+        - { name: keyword, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/InterviewStatus' } }
+        - { name: applicationId, in: query, schema: { type: integer }, description: Only the interviews of one application (application detail page) }
+        - { name: from, in: query, schema: { type: string, format: date }, description: 'First day to include, YYYY-MM-DD' }
+        - { name: to, in: query, schema: { type: string, format: date }, description: 'Last day to include, YYYY-MM-DD. Must not be before from.' }
+        - { name: upcoming, in: query, schema: { type: boolean, default: false } }
       responses:
         '200':
-          description: List of interviews
+          description: Matching interviews (empty list when nothing matches)
           content:
             application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/Interview' }
+              schema: { $ref: '#/components/schemas/InterviewList' }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/NotFound' }
     post:
-      tags: [Planned (Sprint 2)]
-      summary: Add an interview to an application
+      tags: [Interviews]
+      summary: Create an interview (PRD 6.2). Frontend shows "Interview created."
       requestBody:
         required: true
         content:
@@ -298,17 +367,45 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/interviews/summary:
+    get:
+      tags: [Interviews]
+      summary: Counts for the summary cards on the interview page (PRD AC-IM-03 to AC-IM-06)
+      description: Counts all interviews of the user, regardless of search or filters. Declare this route before `/api/interviews/{id}`.
+      responses:
+        '200':
+          description: Counts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /api/interviews/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Interviews]
+      summary: One interview (detail page, PRD 6.3)
+      responses:
+        '200':
+          description: The interview
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Interview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
     patch:
-      tags: [Planned (Sprint 2)]
-      summary: Edit an interview
+      tags: [Interviews]
+      summary: Edit or reschedule an interview (PRD 6.4). Frontend shows "Interview updated." or "Interview rescheduled."
+      description: |
+        Fields that are not sent stay unchanged. The "not in the past" and "no overlap" checks run when the date, start time,
+        duration or status is part of the request (so editing only the notes of an interview that already happened is allowed).
+        The interview being edited is excluded from the overlap check.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/InterviewInput' }
+            schema: { $ref: '#/components/schemas/InterviewUpdate' }
       responses:
         '200':
           description: Updated
@@ -319,8 +416,111 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
     delete:
-      tags: [Planned (Sprint 2)]
-      summary: Delete an interview
+      tags: [Interviews]
+      summary: Delete an interview permanently (the UI asks for confirmation first). Frontend shows "Interview deleted."
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/follow-ups:
+    get:
+      tags: [Follow-ups]
+      summary: List follow-up tasks for the task list, Needs Attention and the calendar (PRD 7.1)
+      description: |
+        Returns every matching follow-up sorted by `dueDate` (ascending), then `id`. No pagination.
+        Filters are combined with AND.
+        `keyword` is a case-insensitive partial match on task title, description, company name or job title.
+        `from` and `to` (inclusive) select the period by `dueDate`. Use `overdue=true` for the "Needs Attention" section.
+        Each item has a calculated `overdue` flag: it is true when the status is PENDING and `dueDate` is before today.
+      parameters:
+        - { name: keyword, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/FollowUpStatus' } }
+        - { name: applicationId, in: query, schema: { type: integer } }
+        - { name: from, in: query, schema: { type: string, format: date }, description: 'First due date to include, YYYY-MM-DD' }
+        - { name: to, in: query, schema: { type: string, format: date }, description: 'Last due date to include, YYYY-MM-DD. Must not be before from.' }
+        - { name: overdue, in: query, schema: { type: boolean, default: false }, description: 'true returns only overdue tasks (PENDING and due before today)' }
+      responses:
+        '200':
+          description: Matching follow-ups (empty list when nothing matches)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FollowUpList' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Follow-ups]
+      summary: Create a follow-up task (PRD 7.2). Frontend shows "Follow-up created."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FollowUpInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FollowUp' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/follow-ups/summary:
+    get:
+      tags: [Follow-ups]
+      summary: Counts for the summary cards on the follow-up page (PRD AC-VF-04 to AC-VF-08)
+      description: |
+        `open` = PENDING tasks (including overdue). `overdue` = PENDING tasks due before today. `completed` = COMPLETED tasks.
+        `inPeriod` = tasks whose due date is between `from` and `to` (all statuses). `keyword` and `status` are not applied to the cards.
+        Declare this route before `/api/follow-ups/{id}`.
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date }, description: 'Start of the selected period (YYYY-MM-DD)' }
+        - { name: to, in: query, schema: { type: string, format: date }, description: 'End of the selected period (YYYY-MM-DD)' }
+      responses:
+        '200':
+          description: Counts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FollowUpSummary' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/follow-ups/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Follow-ups]
+      summary: One follow-up task
+      responses:
+        '200':
+          description: The follow-up
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FollowUp' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Follow-ups]
+      summary: Edit a follow-up, or mark it Completed or Cancelled (PRD 7.3). Frontend shows "Follow-up updated."
+      description: 'Fields that are not sent stay unchanged. To complete a task, send {"status": "COMPLETED"}.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FollowUpUpdate' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FollowUp' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Follow-ups]
+      summary: Delete a follow-up permanently (the UI asks for confirmation first)
       responses:
         '204': { description: Deleted }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -328,7 +528,7 @@ paths:
 
   /api/dashboard:
     get:
-      tags: [Planned (Sprint 2)]
+      tags: [Planned (Sprint 3)]
       summary: Numbers for the dashboard (the brief requires a dashboard/report)
       responses:
         '200':
@@ -447,6 +647,20 @@ components:
       type: object
       properties:
         message: { type: string, example: Logout successful }
+    AccountUpdate:
+      description: At least one change is required (else 400 NO_CHANGES). Password rules are the same as for register.
+      type: object
+      properties:
+        fullName: { type: string, minLength: 2, maxLength: 100, description: 'Trimmed. Message: Full name must be between 2 and 100 characters.' }
+        newPassword: { type: string, minLength: 8, maxLength: 72, description: '8 to 72 characters with an uppercase letter, a lowercase letter, a number and a special character' }
+        confirmPassword: { type: string, description: 'Required with newPassword. Messages: Please confirm your new password. / Passwords do not match.' }
+    ForgotPasswordInput:
+      type: object
+      required: [username, newPassword, confirmPassword]
+      properties:
+        username: { type: string, description: 'Messages: Username is required.' }
+        newPassword: { type: string, minLength: 8, maxLength: 72, description: 'Same password policy as register' }
+        confirmPassword: { type: string, description: 'Messages: Please confirm your new password. / Passwords do not match.' }
 
     Application:
       type: object
@@ -463,6 +677,9 @@ components:
         salary: { type: number, nullable: true, example: 25000000 }
         salaryCurrency: { type: string, enum: [VND, USD], nullable: true, example: VND }
         notes: { type: string, nullable: true }
+        inProgressDate: { type: string, format: date, nullable: true, description: 'Timeline date of the In Progress stage. See MilestoneDate. null = empty.' }
+        interviewDate: { type: string, format: date, nullable: true, description: 'Timeline date of the Interview stage (not the date of an interview meeting, that is `interviewDate` on an Interview). See MilestoneDate. null = empty.' }
+        offerDate: { type: string, format: date, nullable: true, description: 'Timeline date of the Offer stage. See MilestoneDate. null = empty.' }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     ApplicationInput:
@@ -480,6 +697,9 @@ components:
         salary: { type: number, minimum: 0, nullable: true, description: Up to 2 decimals }
         salaryCurrency: { type: string, enum: [VND, USD], nullable: true, description: Required if salary is sent. Only VND or USD is accepted, example: VND }
         notes: { type: string, maxLength: 2000, nullable: true }
+        inProgressDate: { $ref: '#/components/schemas/MilestoneDate' }
+        interviewDate: { $ref: '#/components/schemas/MilestoneDate' }
+        offerDate: { $ref: '#/components/schemas/MilestoneDate' }
     ApplicationUpdate:
       description: Same fields as ApplicationInput, but every field is optional. Only the fields you send change.
       type: object
@@ -495,6 +715,21 @@ components:
         salary: { type: number, minimum: 0, nullable: true }
         salaryCurrency: { type: string, enum: [VND, USD], nullable: true }
         notes: { type: string, maxLength: 2000, nullable: true }
+        inProgressDate: { $ref: '#/components/schemas/MilestoneDate' }
+        interviewDate: { $ref: '#/components/schemas/MilestoneDate' }
+        offerDate: { $ref: '#/components/schemas/MilestoneDate' }
+    MilestoneDate:
+      type: string
+      format: date
+      nullable: true
+      description: |
+        Status timeline date (PRD 5.2). A valid YYYY-MM-DD date, or null to clear it. The Applied stage uses `appliedDate`.
+
+        **Auto-fill (team decision, 18 Dec; replaces PRD rule BR-TL-07, which kept these dates manual):**
+        when an application's status changes to IN_PROGRESS, INTERVIEW or OFFER (from the Kanban board, the status dropdown or the
+        form), the backend sets that stage's date to today (Vietnam time) **only if it is empty**. The dates of the other stages
+        are not touched. Nothing is filled for APPLIED or REJECTED. If the same request sends that date, the sent value is used.
+        The user can still edit or clear any date, and saving a date never changes the status.
     ApplicationPage:
       type: object
       properties:
@@ -505,29 +740,161 @@ components:
         pageSize: { type: integer, example: 10 }
         total: { type: integer, description: Number of applications matching the filters (all pages), example: 3 }
 
+    InterviewType:
+      type: string
+      description: 'ONLINE, ONSITE, PHONE. Labels: Online, On-site, Phone.'
+      enum: [ONLINE, ONSITE, PHONE]
+    InterviewStatus:
+      type: string
+      description: 'SCHEDULED (default), COMPLETED, CANCELLED. Labels: Scheduled, Completed, Cancelled.'
+      enum: [SCHEDULED, COMPLETED, CANCELLED]
+    ReminderMinutes:
+      type: integer
+      enum: [0, 5, 10, 15, 30, 60, 1440, 2880]
+      default: 15
+      description: |
+        How long before the interview starts the user wants to be reminded (PRD 6.2). 0 = No reminder, 5, 10, 15, 30 minutes,
+        60 = 1 hour, 1440 = 1 day, 2880 = 2 days. Default 15. It is only a saved preference: the backend does not send anything.
+        The frontend shows the on-screen toast (no email, push or WebSocket).
+      example: 15
+    CalendarColor:
+      type: string
+      description: 'Default BLUE. Labels: Blue, Green, Red, Purple, Orange, Teal, Gray.'
+      enum: [BLUE, GREEN, RED, PURPLE, ORANGE, TEAL, GRAY]
+    ApplicationSummary:
+      description: Short info about the linked application, so lists need no second request.
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        companyName: { type: string, example: Acme Vietnam }
+        jobTitle: { type: string, example: Junior Business Analyst }
     Interview:
-      description: Planned (Sprint 2). Fields follow the BA document's forecast Interview entity.
       type: object
       properties:
-        id: { type: integer }
-        applicationId: { type: integer }
-        interviewType: { type: string, example: Technical }
-        interviewDateTime: { type: string, format: date-time }
-        locationOrMeetingUrl: { type: string, nullable: true }
+        id: { type: integer, example: 5 }
+        applicationId: { type: integer, example: 1 }
+        application: { $ref: '#/components/schemas/ApplicationSummary' }
+        round: { type: string, example: HR Interview }
+        interviewType: { $ref: '#/components/schemas/InterviewType' }
+        interviewDate: { type: string, format: date, example: '2026-12-21' }
+        startTime: { type: string, example: '14:30', description: 'HH:mm, 24-hour. The 12-hour display is done by the frontend.' }
+        durationMinutes: { type: integer, enum: [30, 45, 60, 90, 120], example: 60 }
+        endTime: { type: string, example: '15:30', description: Calculated (startTime + duration). Never after 23:59. }
+        reminderMinutes: { $ref: '#/components/schemas/ReminderMinutes' }
+        color: { $ref: '#/components/schemas/CalendarColor' }
+        locationOrMeetingUrl: { type: string, nullable: true, example: 'https://meet.example.com/abc' }
+        skills: { type: array, items: { type: string }, example: [SQL, Communication] }
         notes: { type: string, nullable: true }
-        result: { type: string, nullable: true, description: Values to be agreed in Sprint 2 }
+        lessonsLearned: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/InterviewStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
     InterviewInput:
+      description: |
+        Rules from the PRD (BR-CI-01 to BR-CI-25). Messages are in the PRD, section 6.2.
+        - The interview must not start in the past (only checked when status is SCHEDULED). Message: Interview time cannot be in the past. Choose a future time.
+        - It must not end after midnight (startTime + duration must stay on the same day). Field: durationMinutes.
+        - It must not overlap another non-cancelled interview of the same user (any application). Field: startTime. Message: This time overlaps with "[round]" at [time]. Choose another time.
+        - ONLINE needs a valid http or https URL in locationOrMeetingUrl. ONSITE needs a venue or address. PHONE: optional.
       type: object
-      required: [interviewDateTime]
+      required: [applicationId, round, interviewType, interviewDate, startTime, durationMinutes]
       properties:
-        interviewType: { type: string }
-        interviewDateTime: { type: string, format: date-time }
-        locationOrMeetingUrl: { type: string, nullable: true }
-        notes: { type: string, nullable: true }
-        result: { type: string, nullable: true }
+        applicationId: { type: integer, description: 'Must be one of the user''s applications. Message: Select an existing application for this interview.' }
+        round: { type: string, minLength: 2, maxLength: 80, description: Trimmed }
+        interviewType: { $ref: '#/components/schemas/InterviewType' }
+        interviewDate: { type: string, format: date }
+        startTime: { type: string, description: 'HH:mm, 24-hour' }
+        durationMinutes: { type: integer, enum: [30, 45, 60, 90, 120] }
+        reminderMinutes: { $ref: '#/components/schemas/ReminderMinutes' }
+        color: { $ref: '#/components/schemas/CalendarColor' }
+        locationOrMeetingUrl: { type: string, maxLength: 500, nullable: true, description: Required for ONLINE and ONSITE }
+        skills: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Trimmed, no empty entries. The frontend turns a comma-separated input into this array.' }
+        notes: { type: string, maxLength: 3000, nullable: true }
+        lessonsLearned: { type: string, maxLength: 3000, nullable: true }
+        status: { $ref: '#/components/schemas/InterviewStatus' }
+    InterviewUpdate:
+      description: Same fields as InterviewInput, but every field is optional. Only the fields you send change.
+      type: object
+      properties:
+        applicationId: { type: integer }
+        round: { type: string, minLength: 2, maxLength: 80 }
+        interviewType: { $ref: '#/components/schemas/InterviewType' }
+        interviewDate: { type: string, format: date }
+        startTime: { type: string }
+        durationMinutes: { type: integer, enum: [30, 45, 60, 90, 120] }
+        reminderMinutes: { $ref: '#/components/schemas/ReminderMinutes' }
+        color: { $ref: '#/components/schemas/CalendarColor' }
+        locationOrMeetingUrl: { type: string, maxLength: 500, nullable: true }
+        skills: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 } }
+        notes: { type: string, maxLength: 3000, nullable: true }
+        lessonsLearned: { type: string, maxLength: 3000, nullable: true }
+        status: { $ref: '#/components/schemas/InterviewStatus' }
+    InterviewList:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Interview' }
+    InterviewSummary:
+      type: object
+      properties:
+        total: { type: integer, description: All interviews, example: 6 }
+        upcoming: { type: integer, description: SCHEDULED interviews that have not started yet, example: 3 }
+        completed: { type: integer, description: Interviews with status COMPLETED, example: 2 }
+        applications: { type: integer, description: Number of different applications that have at least one interview, example: 4 }
+
+    FollowUpStatus:
+      type: string
+      description: 'PENDING (default), COMPLETED, CANCELLED. Labels: Pending, Completed, Cancelled. "Overdue" is not a status, see the overdue flag.'
+      enum: [PENDING, COMPLETED, CANCELLED]
+    FollowUp:
+      type: object
+      properties:
+        id: { type: integer, example: 3 }
+        applicationId: { type: integer, example: 1 }
+        application: { $ref: '#/components/schemas/ApplicationSummary' }
+        title: { type: string, example: Follow up with recruiter }
+        description: { type: string, nullable: true }
+        dueDate: { type: string, format: date, example: '2026-12-18' }
+        status: { $ref: '#/components/schemas/FollowUpStatus' }
+        overdue: { type: boolean, description: 'Calculated: status is PENDING and dueDate is before today', example: false }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    FollowUpInput:
+      description: Rules and messages are in the PRD, section 7.2. A past due date is allowed (the task is then overdue).
+      type: object
+      required: [applicationId, title, dueDate]
+      properties:
+        applicationId: { type: integer, description: 'Message: Select an existing application for this follow-up.' }
+        title: { type: string, minLength: 3, maxLength: 120, description: Trimmed }
+        description: { type: string, maxLength: 1000, nullable: true }
+        dueDate: { type: string, format: date }
+        status: { $ref: '#/components/schemas/FollowUpStatus' }
+    FollowUpUpdate:
+      description: Same fields as FollowUpInput, but every field is optional. Only the fields you send change.
+      type: object
+      properties:
+        applicationId: { type: integer }
+        title: { type: string, minLength: 3, maxLength: 120 }
+        description: { type: string, maxLength: 1000, nullable: true }
+        dueDate: { type: string, format: date }
+        status: { $ref: '#/components/schemas/FollowUpStatus' }
+    FollowUpList:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/FollowUp' }
+    FollowUpSummary:
+      type: object
+      properties:
+        open: { type: integer, description: PENDING tasks including overdue ones, example: 5 }
+        overdue: { type: integer, example: 1 }
+        inPeriod: { type: integer, description: Tasks with a due date between from and to (all statuses), example: 4 }
+        completed: { type: integer, example: 2 }
 
     Dashboard:
-      description: Planned (Sprint 2). Exact content is to be agreed. First idea shown here.
+      description: Planned (Sprint 3, F07). Exact content is to be agreed. First idea shown here.
       type: object
       properties:
         total: { type: integer }

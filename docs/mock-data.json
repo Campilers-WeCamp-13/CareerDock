@@ -1,5 +1,5 @@
 {
-  "_note": "Fake data that follows docs/openapi.yaml (Sprint 1). Frontend devs can import it while the backend is not ready. Keys are the request (method + URL). Every request except register and login needs the header Authorization: Bearer <token>. 'Today' in this data is 2026-12-11.",
+  "_note": "Fake data that follows docs/openapi.yaml (Sprint 1 and Sprint 2). Frontend devs can import it while the backend is not ready. Keys are the request (method + URL). Every request except register, login and forgot-password needs the header Authorization: Bearer <token>. 'Today' is 2026-12-11 in the Sprint 1 samples and 2026-12-17 in the Sprint 2 samples (interviews, follow-ups).",
   "POST /api/auth/register (request body)": {
     "fullName": "Nguyen Minh Anh",
     "username": "thao_nguyen",
@@ -219,7 +219,10 @@
     "salaryCurrency": "VND",
     "notes": "Recruiter contacted me through the careers page.",
     "createdAt": "2026-12-09T09:00:00+07:00",
-    "updatedAt": "2026-12-09T09:00:00+07:00"
+    "updatedAt": "2026-12-09T09:00:00+07:00",
+    "inProgressDate": "2026-12-12",
+    "interviewDate": null,
+    "offerDate": null
   },
   "POST /api/applications (request body)": {
     "companyName": "Axon",
@@ -276,5 +279,275 @@
   "error 409 (username taken)": {
     "code": "USERNAME_TAKEN",
     "message": "This username is already registered"
+  },
+  "POST /api/auth/forgot-password (request body)": {
+    "username": "thao_nguyen",
+    "newPassword": "CareerDock#27",
+    "confirmPassword": "CareerDock#27"
+  },
+  "POST /api/auth/forgot-password (response 200)": {
+    "message": "Password reset successfully. Please sign in."
+  },
+  "error 404 (forgot password, username not found)": {
+    "code": "USER_NOT_FOUND",
+    "message": "No account was found with this username."
+  },
+  "PATCH /api/auth/me (request body)": {
+    "fullName": "Nguyen Minh Anh",
+    "newPassword": "CareerDock#28",
+    "confirmPassword": "CareerDock#28"
+  },
+  "error 400 (account settings, nothing changed)": {
+    "code": "NO_CHANGES",
+    "message": "No changes to save. Update your name or enter a new password."
+  },
+  "PATCH /api/applications/1 (request body, timeline dates)": {
+    "inProgressDate": "2026-12-12",
+    "interviewDate": "2026-12-15",
+    "offerDate": null
+  },
+  "GET /api/interviews?upcoming=true": {
+    "items": [
+      {
+        "id": 1,
+        "applicationId": 1,
+        "application": {
+          "id": 1,
+          "companyName": "Acme Vietnam",
+          "jobTitle": "Junior Business Analyst"
+        },
+        "round": "HR Interview",
+        "interviewType": "ONLINE",
+        "interviewDate": "2026-12-21",
+        "startTime": "14:30",
+        "durationMinutes": 60,
+        "endTime": "15:30",
+        "reminderMinutes": 15,
+        "color": "BLUE",
+        "locationOrMeetingUrl": "https://meet.example.com/abc",
+        "skills": [
+          "Communication",
+          "Self introduction"
+        ],
+        "notes": null,
+        "lessonsLearned": null,
+        "status": "SCHEDULED",
+        "createdAt": "2026-12-17T09:00:00+07:00",
+        "updatedAt": "2026-12-17T09:00:00+07:00"
+      },
+      {
+        "id": 2,
+        "applicationId": 2,
+        "application": {
+          "id": 2,
+          "companyName": "Globex",
+          "jobTitle": "QA Engineer"
+        },
+        "round": "Technical Interview",
+        "interviewType": "ONSITE",
+        "interviewDate": "2026-12-23",
+        "startTime": "09:00",
+        "durationMinutes": 90,
+        "endTime": "10:30",
+        "reminderMinutes": 60,
+        "color": "PURPLE",
+        "locationOrMeetingUrl": "12 Nguyen Hue, District 1",
+        "skills": [
+          "SQL",
+          "Requirements analysis"
+        ],
+        "notes": null,
+        "lessonsLearned": null,
+        "status": "SCHEDULED",
+        "createdAt": "2026-12-17T09:00:00+07:00",
+        "updatedAt": "2026-12-17T09:00:00+07:00"
+      }
+    ]
+  },
+  "GET /api/interviews?from=2026-12-01&to=2026-12-31&status=COMPLETED": {
+    "items": [
+      {
+        "id": 3,
+        "applicationId": 1,
+        "application": {
+          "id": 1,
+          "companyName": "Acme Vietnam",
+          "jobTitle": "Junior Business Analyst"
+        },
+        "round": "Screening call",
+        "interviewType": "PHONE",
+        "interviewDate": "2026-12-15",
+        "startTime": "10:00",
+        "durationMinutes": 30,
+        "endTime": "10:30",
+        "reminderMinutes": 0,
+        "color": "GRAY",
+        "locationOrMeetingUrl": null,
+        "skills": [],
+        "notes": null,
+        "lessonsLearned": null,
+        "status": "COMPLETED",
+        "createdAt": "2026-12-17T09:00:00+07:00",
+        "updatedAt": "2026-12-17T09:00:00+07:00"
+      }
+    ]
+  },
+  "GET /api/interviews/summary": {
+    "total": 3,
+    "upcoming": 2,
+    "completed": 1,
+    "applications": 2
+  },
+  "POST /api/interviews (request body)": {
+    "applicationId": 1,
+    "round": "HR Interview",
+    "interviewType": "ONLINE",
+    "interviewDate": "2026-12-21",
+    "startTime": "14:30",
+    "durationMinutes": 60,
+    "reminderMinutes": 15,
+    "color": "BLUE",
+    "locationOrMeetingUrl": "https://meet.example.com/abc",
+    "skills": [
+      "Communication",
+      "Self introduction"
+    ]
+  },
+  "POST /api/interviews (response 201)": {
+    "id": 1,
+    "applicationId": 1,
+    "application": {
+      "id": 1,
+      "companyName": "Acme Vietnam",
+      "jobTitle": "Junior Business Analyst"
+    },
+    "round": "HR Interview",
+    "interviewType": "ONLINE",
+    "interviewDate": "2026-12-21",
+    "startTime": "14:30",
+    "durationMinutes": 60,
+    "endTime": "15:30",
+    "reminderMinutes": 15,
+    "color": "BLUE",
+    "locationOrMeetingUrl": "https://meet.example.com/abc",
+    "skills": [
+      "Communication",
+      "Self introduction"
+    ],
+    "notes": null,
+    "lessonsLearned": null,
+    "status": "SCHEDULED",
+    "createdAt": "2026-12-17T09:00:00+07:00",
+    "updatedAt": "2026-12-17T09:00:00+07:00"
+  },
+  "error 400 (interview overlaps another interview)": {
+    "code": "VALIDATION_ERROR",
+    "message": "Some fields are invalid",
+    "errors": [
+      {
+        "field": "startTime",
+        "message": "This time overlaps with \"HR Interview\" at 14:30. Choose another time."
+      }
+    ]
+  },
+  "error 400 (interview in the past)": {
+    "code": "VALIDATION_ERROR",
+    "message": "Some fields are invalid",
+    "errors": [
+      {
+        "field": "interviewDate",
+        "message": "Interview time cannot be in the past. Choose a future time."
+      }
+    ]
+  },
+  "PATCH /api/interviews/1 (request body, reschedule)": {
+    "interviewDate": "2026-12-22",
+    "startTime": "10:00"
+  },
+  "GET /api/follow-ups?from=2026-12-14&to=2026-12-20": {
+    "items": [
+      {
+        "id": 3,
+        "applicationId": 2,
+        "application": {
+          "id": 2,
+          "companyName": "Globex",
+          "jobTitle": "QA Engineer"
+        },
+        "title": "Update CV",
+        "description": null,
+        "dueDate": "2026-12-14",
+        "status": "COMPLETED",
+        "overdue": false,
+        "createdAt": "2026-12-17T09:00:00+07:00",
+        "updatedAt": "2026-12-17T09:00:00+07:00"
+      },
+      {
+        "id": 1,
+        "applicationId": 1,
+        "application": {
+          "id": 1,
+          "companyName": "Acme Vietnam",
+          "jobTitle": "Junior Business Analyst"
+        },
+        "title": "Follow up with recruiter",
+        "description": null,
+        "dueDate": "2026-12-16",
+        "status": "PENDING",
+        "overdue": true,
+        "createdAt": "2026-12-17T09:00:00+07:00",
+        "updatedAt": "2026-12-17T09:00:00+07:00"
+      },
+      {
+        "id": 2,
+        "applicationId": 1,
+        "application": {
+          "id": 1,
+          "companyName": "Acme Vietnam",
+          "jobTitle": "Junior Business Analyst"
+        },
+        "title": "Send thank-you email",
+        "description": null,
+        "dueDate": "2026-12-18",
+        "status": "PENDING",
+        "overdue": false,
+        "createdAt": "2026-12-17T09:00:00+07:00",
+        "updatedAt": "2026-12-17T09:00:00+07:00"
+      }
+    ]
+  },
+  "GET /api/follow-ups?overdue=true": {
+    "items": [
+      {
+        "id": 1,
+        "applicationId": 1,
+        "application": {
+          "id": 1,
+          "companyName": "Acme Vietnam",
+          "jobTitle": "Junior Business Analyst"
+        },
+        "title": "Follow up with recruiter",
+        "description": null,
+        "dueDate": "2026-12-16",
+        "status": "PENDING",
+        "overdue": true,
+        "createdAt": "2026-12-17T09:00:00+07:00",
+        "updatedAt": "2026-12-17T09:00:00+07:00"
+      }
+    ]
+  },
+  "GET /api/follow-ups/summary?from=2026-12-14&to=2026-12-20": {
+    "open": 2,
+    "overdue": 1,
+    "inPeriod": 3,
+    "completed": 1
+  },
+  "POST /api/follow-ups (request body)": {
+    "applicationId": 1,
+    "title": "Follow up with recruiter",
+    "dueDate": "2026-12-16"
+  },
+  "PATCH /api/follow-ups/1 (request body, complete)": {
+    "status": "COMPLETED"
   }
 }
