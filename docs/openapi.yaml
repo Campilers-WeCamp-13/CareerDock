@@ -295,7 +295,9 @@ paths:
     patch:
       tags: [Applications]
       summary: Update some fields of an application (also used to change only the status)
-      description: Fields that are not sent stay unchanged. To clear an optional field, send it as null.
+      description: |
+        Fields that are not sent stay unchanged. To clear an optional field, send it as null.
+        Changing the status can also fill a timeline date, see the `MilestoneDate` schema.
       requestBody:
         required: true
         content:
@@ -675,9 +677,9 @@ components:
         salary: { type: number, nullable: true, example: 25000000 }
         salaryCurrency: { type: string, enum: [VND, USD], nullable: true, example: VND }
         notes: { type: string, nullable: true }
-        inProgressDate: { type: string, format: date, nullable: true, description: 'Timeline milestone, entered by the user. null = empty.' }
-        interviewDate: { type: string, format: date, nullable: true, description: 'Timeline milestone, entered by the user. null = empty. Not linked to the interviews table.' }
-        offerDate: { type: string, format: date, nullable: true, description: 'Timeline milestone, entered by the user. null = empty.' }
+        inProgressDate: { type: string, format: date, nullable: true, description: 'Timeline date of the In Progress stage. See MilestoneDate. null = empty.' }
+        interviewDate: { type: string, format: date, nullable: true, description: 'Timeline date of the Interview stage (not the date of an interview meeting, that is `interviewDate` on an Interview). See MilestoneDate. null = empty.' }
+        offerDate: { type: string, format: date, nullable: true, description: 'Timeline date of the Offer stage. See MilestoneDate. null = empty.' }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     ApplicationInput:
@@ -721,9 +723,13 @@ components:
       format: date
       nullable: true
       description: |
-        Status timeline date (PRD 5.2). A valid YYYY-MM-DD date, or null to clear it. Saving or clearing a milestone date
-        never changes the application's status, and changing the status never fills or changes these dates.
-        The Applied date of the timeline is `appliedDate`. The PRD sets no ordering rule between the dates.
+        Status timeline date (PRD 5.2). A valid YYYY-MM-DD date, or null to clear it. The Applied stage uses `appliedDate`.
+
+        **Auto-fill (team decision, 18 Dec; replaces PRD rule BR-TL-07, which kept these dates manual):**
+        when an application's status changes to IN_PROGRESS, INTERVIEW or OFFER (from the Kanban board, the status dropdown or the
+        form), the backend sets that stage's date to today (Vietnam time) **only if it is empty**. The dates of the other stages
+        are not touched. Nothing is filled for APPLIED or REJECTED. If the same request sends that date, the sent value is used.
+        The user can still edit or clear any date, and saving a date never changes the status.
     ApplicationPage:
       type: object
       properties:

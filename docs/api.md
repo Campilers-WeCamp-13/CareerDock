@@ -35,7 +35,7 @@ The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.y
 |---|---|
 | POST /api/auth/forgot-password | reset a forgotten password (username, newPassword, confirmPassword). No login needed. |
 | PATCH /api/auth/me | account settings: change fullName and/or password (newPassword + confirmPassword) |
-| PATCH /api/applications/:id | now also accepts the timeline dates `inProgressDate`, `interviewDate`, `offerDate` (date or null) |
+| PATCH /api/applications/:id | now also accepts the timeline dates `inProgressDate`, `interviewDate`, `offerDate` (date or null). Moving the status to In Progress, Interview or Offer fills that stage's date with today if it is empty. |
 | GET /api/interviews | list interviews (query: keyword, status, applicationId, from, to, upcoming) |
 | GET /api/interviews/summary | counts for the cards: total, upcoming, completed, applications |
 | POST /api/interviews | create an interview (applicationId in the body) |

@@ -79,7 +79,7 @@ erDiagram
 Child tables must follow the same ownership rule: they are only reachable through an application that belongs to the logged-in user (ON DELETE CASCADE from the application).
 
 ### What changes compared with Sprint 1 (migration to write)
-- **`applications`:** add three nullable dates, `in_progress_date`, `interview_date`, `offer_date`. They are the manual timeline dates (PRD 5.2). Changing the status never touches them.
+- **`applications`:** add three nullable dates, `in_progress_date`, `interview_date`, `offer_date`. They are the timeline dates (PRD 5.2). The backend fills one automatically when the status moves to that stage (rule in the `MilestoneDate` schema in `openapi.yaml`); the user can edit them.
 - **`status_history`:** not used by the PRD (the timeline is the three dates above). Drop the table in the migration, or leave it empty and unused. Decide with the BE owner.
 - **`interviews`:** replace `interview_date_time` by two columns, `interview_date` (date) and `start_time` (time), plus `duration_minutes`. All times are Vietnam time, so there is no time zone conversion. Add `round`, `reminder_minutes` (default 15), `color` (default `BLUE`), `skills` (text array, up to 20 items), `lessons_learned`, `status` (default `SCHEDULED`) and `updated_at`. `result` is replaced by `status`. `interview_type` becomes `ONLINE | ONSITE | PHONE`. `location_or_meeting_url` is limited to 500 characters.
 - **`follow_ups`:** replace `follow_up_date_time` by `due_date` (date). Add `title` and `updated_at`. `status` values are `PENDING | COMPLETED | CANCELLED`. "Overdue" is calculated (PENDING and `due_date` before today), never stored.
@@ -176,7 +176,7 @@ See [backend/prisma/schema.prisma](../backend/prisma/schema.prisma).
 - **notes:** up to 2,000 characters.
 
 ## Field rules added in Sprint 2 (from the PRD)
-- **Timeline dates (`in_progress_date`, `interview_date`, `offer_date`):** optional valid dates, can be cleared. The Applied step uses `applied_date`. Rejected is shown apart from the timeline. No ordering rule is defined in the PRD.
+- **Timeline dates (`in_progress_date`, `interview_date`, `offer_date`):** optional valid dates, can be edited or cleared. Auto-filled with today (Vietnam time) when the status moves to that stage and the date is empty. The Applied step uses `applied_date`. Rejected is shown apart from the timeline. No ordering rule is defined in the PRD.
 - **Interview:** `round` 2 to 80 characters; type `ONLINE`, `ONSITE` or `PHONE`; duration 30, 45, 60, 90 or 120 minutes; reminder 0, 5, 10, 15 (default), 30, 60, 1440 or 2880 minutes before; color optional (default `BLUE`); link or location up to 500 characters, required for `ONLINE` (valid http or https URL) and `ONSITE`; up to 20 skills of at most 60 characters; notes and lessons learned up to 3,000 characters each; status `SCHEDULED` (default), `COMPLETED` or `CANCELLED`.
 - **Interview schedule rules:** a `SCHEDULED` interview must not start in the past; it must not end after midnight; it must not overlap another non-cancelled interview of the same user (even for another application). On update these checks run only when the date, start time, duration or status changes.
 - **Follow-up:** `title` 3 to 120 characters; `description` up to 1,000; `due_date` required (a past date is allowed); status `PENDING` (default), `COMPLETED`, `CANCELLED`. Overdue = `PENDING` and due before today.
