@@ -49,7 +49,7 @@ The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.y
 | PATCH /api/follow-ups/:id | edit, complete or cancel |
 | DELETE /api/follow-ups/:id | delete |
 
-Notes for the frontend: interviews and follow-ups come with a short `application` object (`id`, `companyName`, `jobTitle`), so lists need no extra request. These lists have no pagination, the calendar loads a period with `from` and `to`. Interview overlap, past-time and midnight checks come back as `400 VALIDATION_ERROR` with the field and the message from the PRD.
+Notes for the frontend: interviews and follow-ups come with a short `application` object (`id`, `companyName`, `jobTitle`), so lists need no extra request. These lists have no pagination, the calendar loads a period with `from` and `to`. Interviews also have `reminderMinutes` (0 = no reminder, default 15): the backend only stores and returns it, and the frontend shows the on-screen toast. Interview overlap, past-time and midnight checks come back as `400 VALIDATION_ERROR` with the field and the message from the PRD.
 
 ## Planned (Sprint 3, not built yet)
 

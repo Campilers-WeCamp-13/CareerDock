@@ -322,6 +322,7 @@
         "startTime": "14:30",
         "durationMinutes": 60,
         "endTime": "15:30",
+        "reminderMinutes": 15,
         "color": "BLUE",
         "locationOrMeetingUrl": "https://meet.example.com/abc",
         "skills": [
@@ -348,6 +349,7 @@
         "startTime": "09:00",
         "durationMinutes": 90,
         "endTime": "10:30",
+        "reminderMinutes": 60,
         "color": "PURPLE",
         "locationOrMeetingUrl": "12 Nguyen Hue, District 1",
         "skills": [
@@ -378,6 +380,7 @@
         "startTime": "10:00",
         "durationMinutes": 30,
         "endTime": "10:30",
+        "reminderMinutes": 0,
         "color": "GRAY",
         "locationOrMeetingUrl": null,
         "skills": [],
@@ -402,6 +405,7 @@
     "interviewDate": "2026-12-21",
     "startTime": "14:30",
     "durationMinutes": 60,
+    "reminderMinutes": 15,
     "color": "BLUE",
     "locationOrMeetingUrl": "https://meet.example.com/abc",
     "skills": [
@@ -423,6 +427,7 @@
     "startTime": "14:30",
     "durationMinutes": 60,
     "endTime": "15:30",
+    "reminderMinutes": 15,
     "color": "BLUE",
     "locationOrMeetingUrl": "https://meet.example.com/abc",
     "skills": [

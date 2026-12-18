@@ -54,6 +54,7 @@ erDiagram
         date interview_date
         time start_time
         int duration_minutes
+        int reminder_minutes
         text color
         text location_or_meeting_url
         text_array skills
@@ -80,7 +81,7 @@ Child tables must follow the same ownership rule: they are only reachable throug
 ### What changes compared with Sprint 1 (migration to write)
 - **`applications`:** add three nullable dates, `in_progress_date`, `interview_date`, `offer_date`. They are the manual timeline dates (PRD 5.2). Changing the status never touches them.
 - **`status_history`:** not used by the PRD (the timeline is the three dates above). Drop the table in the migration, or leave it empty and unused. Decide with the BE owner.
-- **`interviews`:** replace `interview_date_time` by two columns, `interview_date` (date) and `start_time` (time), plus `duration_minutes`. All times are Vietnam time, so there is no time zone conversion. Add `round`, `color` (default `BLUE`), `skills` (text array, up to 20 items), `lessons_learned`, `status` (default `SCHEDULED`) and `updated_at`. `result` is replaced by `status`. `interview_type` becomes `ONLINE | ONSITE | PHONE`. `location_or_meeting_url` is limited to 500 characters.
+- **`interviews`:** replace `interview_date_time` by two columns, `interview_date` (date) and `start_time` (time), plus `duration_minutes`. All times are Vietnam time, so there is no time zone conversion. Add `round`, `reminder_minutes` (default 15), `color` (default `BLUE`), `skills` (text array, up to 20 items), `lessons_learned`, `status` (default `SCHEDULED`) and `updated_at`. `result` is replaced by `status`. `interview_type` becomes `ONLINE | ONSITE | PHONE`. `location_or_meeting_url` is limited to 500 characters.
 - **`follow_ups`:** replace `follow_up_date_time` by `due_date` (date). Add `title` and `updated_at`. `status` values are `PENDING | COMPLETED | CANCELLED`. "Overdue" is calculated (PENDING and `due_date` before today), never stored.
 - Skills belong to the interview (PRD BR-CI-17), so there is no `skills` table and no many-to-many link. The empty `skills` module and page in the code are leftovers and can be removed.
 - Add CHECK constraints for the value lists, and index `interviews (application_id, interview_date)` and `follow_ups (application_id, due_date)`. The overlap check needs the interviews of the whole user, so also index through the application's `user_id` join.
@@ -134,6 +135,7 @@ Table interviews {
   interview_date date [not null]
   start_time time [not null]
   duration_minutes int [not null, note: '30 | 45 | 60 | 90 | 120']
+  reminder_minutes int [not null, default: 15, note: '0 = no reminder | 5 | 10 | 15 | 30 | 60 | 1440 | 2880']
   color varchar(6) [not null, default: 'BLUE', note: 'BLUE | GREEN | RED | PURPLE | ORANGE | TEAL | GRAY']
   location_or_meeting_url varchar(500) [note: 'required for ONLINE and ONSITE']
   skills text[] [not null, default: '{}', note: 'max 20 items, each max 60 characters']
@@ -175,11 +177,11 @@ See [backend/prisma/schema.prisma](../backend/prisma/schema.prisma).
 
 ## Field rules added in Sprint 2 (from the PRD)
 - **Timeline dates (`in_progress_date`, `interview_date`, `offer_date`):** optional valid dates, can be cleared. The Applied step uses `applied_date`. Rejected is shown apart from the timeline. No ordering rule is defined in the PRD.
-- **Interview:** `round` 2 to 80 characters; type `ONLINE`, `ONSITE` or `PHONE`; duration 30, 45, 60, 90 or 120 minutes; color optional (default `BLUE`); link or location up to 500 characters, required for `ONLINE` (valid http or https URL) and `ONSITE`; up to 20 skills of at most 60 characters; notes and lessons learned up to 3,000 characters each; status `SCHEDULED` (default), `COMPLETED` or `CANCELLED`.
+- **Interview:** `round` 2 to 80 characters; type `ONLINE`, `ONSITE` or `PHONE`; duration 30, 45, 60, 90 or 120 minutes; reminder 0, 5, 10, 15 (default), 30, 60, 1440 or 2880 minutes before; color optional (default `BLUE`); link or location up to 500 characters, required for `ONLINE` (valid http or https URL) and `ONSITE`; up to 20 skills of at most 60 characters; notes and lessons learned up to 3,000 characters each; status `SCHEDULED` (default), `COMPLETED` or `CANCELLED`.
 - **Interview schedule rules:** a `SCHEDULED` interview must not start in the past; it must not end after midnight; it must not overlap another non-cancelled interview of the same user (even for another application). On update these checks run only when the date, start time, duration or status changes.
 - **Follow-up:** `title` 3 to 120 characters; `description` up to 1,000; `due_date` required (a past date is allowed); status `PENDING` (default), `COMPLETED`, `CANCELLED`. Overdue = `PENDING` and due before today.
 - **Account:** full name 2 to 100 characters. Forgot password takes username, new password and confirmation only (no email), see the security note in `openapi.yaml`.
-- The PRD excludes email, SMS, push notifications and calendar integrations, so there are no reminder fields.
+- **Reminder (interviews only):** `reminder_minutes` is one of 0 (no reminder), 5, 10, 15, 30, 60, 1440 or 2880, default 15. It is only a saved preference. The PRD excludes email, SMS, push notifications and calendar integrations, so the backend sends nothing; the frontend shows an on-screen toast. Follow-ups have no reminder.
 
 ## Rules every developer must follow
 - **Ownership:** every query on applications filters by the logged-in user's id, taken from the verified token (`sub`), never from the request body or query string. A request for another user's application looks the same as "not found".

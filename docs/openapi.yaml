@@ -742,6 +742,15 @@ components:
       type: string
       description: 'SCHEDULED (default), COMPLETED, CANCELLED. Labels: Scheduled, Completed, Cancelled.'
       enum: [SCHEDULED, COMPLETED, CANCELLED]
+    ReminderMinutes:
+      type: integer
+      enum: [0, 5, 10, 15, 30, 60, 1440, 2880]
+      default: 15
+      description: |
+        How long before the interview starts the user wants to be reminded (PRD 6.2). 0 = No reminder, 5, 10, 15, 30 minutes,
+        60 = 1 hour, 1440 = 1 day, 2880 = 2 days. Default 15. It is only a saved preference: the backend does not send anything.
+        The frontend shows the on-screen toast (no email, push or WebSocket).
+      example: 15
     CalendarColor:
       type: string
       description: 'Default BLUE. Labels: Blue, Green, Red, Purple, Orange, Teal, Gray.'
@@ -765,6 +774,7 @@ components:
         startTime: { type: string, example: '14:30', description: 'HH:mm, 24-hour. The 12-hour display is done by the frontend.' }
         durationMinutes: { type: integer, enum: [30, 45, 60, 90, 120], example: 60 }
         endTime: { type: string, example: '15:30', description: Calculated (startTime + duration). Never after 23:59. }
+        reminderMinutes: { $ref: '#/components/schemas/ReminderMinutes' }
         color: { $ref: '#/components/schemas/CalendarColor' }
         locationOrMeetingUrl: { type: string, nullable: true, example: 'https://meet.example.com/abc' }
         skills: { type: array, items: { type: string }, example: [SQL, Communication] }
@@ -789,6 +799,7 @@ components:
         interviewDate: { type: string, format: date }
         startTime: { type: string, description: 'HH:mm, 24-hour' }
         durationMinutes: { type: integer, enum: [30, 45, 60, 90, 120] }
+        reminderMinutes: { $ref: '#/components/schemas/ReminderMinutes' }
         color: { $ref: '#/components/schemas/CalendarColor' }
         locationOrMeetingUrl: { type: string, maxLength: 500, nullable: true, description: Required for ONLINE and ONSITE }
         skills: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Trimmed, no empty entries. The frontend turns a comma-separated input into this array.' }
@@ -805,6 +816,7 @@ components:
         interviewDate: { type: string, format: date }
         startTime: { type: string }
         durationMinutes: { type: integer, enum: [30, 45, 60, 90, 120] }
+        reminderMinutes: { $ref: '#/components/schemas/ReminderMinutes' }
         color: { $ref: '#/components/schemas/CalendarColor' }
         locationOrMeetingUrl: { type: string, maxLength: 500, nullable: true }
         skills: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 } }
