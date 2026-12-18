@@ -1,0 +1,24 @@
+.interview-detail-section > h2 { margin-bottom: 16px; }
+.interview-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.interview-detail-grid dt { color: var(--text-muted); font-size: 12px; }
+.interview-detail-grid dd { font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
+.interview-detail-color { display: flex; align-items: center; gap: 8px; }
+.interview-meeting-link { overflow-wrap: anywhere; }
+.interview-meeting-link svg { display: inline-block; vertical-align: middle; margin-left: 2px; }
+.interview-detail-status { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--selected); }
+.interview-detail-status[data-status='SCHEDULED'] { background: var(--interview-bg); color: var(--interview-text); }
+.interview-detail-status[data-status='COMPLETED'] { background: var(--offer-bg); color: var(--offer-text); }
+.interview-detail-status[data-status='CANCELLED'] { background: var(--rejected-bg); color: var(--rejected-text); }
+.interview-skill-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.interview-skill-list li { padding: 4px 10px; border-radius: 999px; background: var(--selected); color: var(--link); overflow-wrap: anywhere; max-width: 100%; }
+.interview-detail-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.interview-linked-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 16px; }
+.interview-linked-list { margin: 0; padding: 0; list-style: none; }
+.interview-linked-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.interview-linked-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.interview-linked-list li > a { flex-shrink: 0; font-size: 13px; font-weight: 600; }
+.interview-linked-error { display: grid; justify-items: start; gap: 8px; color: var(--error-text); }
+@media (max-width: 640px) {
+  .interview-detail-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .interview-linked-list li { align-items: flex-start; flex-wrap: wrap; }
+}
