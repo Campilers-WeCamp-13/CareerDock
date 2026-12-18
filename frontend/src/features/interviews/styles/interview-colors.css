@@ -1,0 +1,16 @@
+/* Fixed record colors are intentional data markers, not theme overrides. */
+:is(.interview-calendar, .interview-upcoming, .interview-form, .interview-detail-section) [data-color='blue'] { --event-color: #2563eb; }
+:is(.interview-calendar, .interview-upcoming, .interview-form, .interview-detail-section) [data-color='green'] { --event-color: #15803d; }
+:is(.interview-calendar, .interview-upcoming, .interview-form, .interview-detail-section) [data-color='red'] { --event-color: #dc2626; }
+:is(.interview-calendar, .interview-upcoming, .interview-form, .interview-detail-section) [data-color='purple'] { --event-color: #7c3aed; }
+:is(.interview-calendar, .interview-upcoming, .interview-form, .interview-detail-section) [data-color='orange'] { --event-color: #b45309; }
+:is(.interview-calendar, .interview-upcoming, .interview-form, .interview-detail-section) [data-color='teal'] { --event-color: #0f766e; }
+:is(.interview-calendar, .interview-upcoming, .interview-form, .interview-detail-section) [data-color='gray'] { --event-color: #64748b; }
+
+.interview-color-swatch {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--event-color);
+}

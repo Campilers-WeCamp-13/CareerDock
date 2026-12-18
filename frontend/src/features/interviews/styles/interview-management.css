@@ -1,0 +1,108 @@
+.interview-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.interview-summary .interview-summary-card {
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+}
+
+.interview-summary-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.interview-summary-label svg { color: var(--link); flex: none; }
+.interview-summary-card h2 { margin: 8px 0 0; }
+
+.interview-no-applications { margin-bottom: 16px; }
+.interview-form .interview-form-delete { margin-right: auto; }
+
+@media (max-width: 1100px) {
+  .interview-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 520px) {
+  .interview-summary { grid-template-columns: minmax(0, 1fr); }
+  .interview-form .dialog-foot { flex-wrap: wrap; padding: 12px; }
+}
+
+.interview-workspace {
+  display: grid;
+  grid-template-columns: minmax(290px, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+.interview-workspace > .card { min-width: 0; }
+.interview-upcoming-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+}
+.interview-upcoming-head > span { flex-shrink: 0; font-size: 12px; }
+.interview-filters {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.interview-upcoming-list {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 16px;
+}
+.interview-upcoming-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--event-color, var(--line));
+  border-radius: 8px;
+  padding: 10px;
+}
+.interview-upcoming-date {
+  display: grid;
+  flex: none;
+  min-width: 40px;
+  padding: 6px;
+  border-radius: 8px;
+  text-align: center;
+  color: var(--text);
+  background: color-mix(in srgb, var(--event-color, var(--link)) 20%, var(--surface));
+}
+.interview-upcoming-date strong { font-size: 18px; }
+.interview-upcoming-date span { font-size: 12px; }
+.interview-upcoming-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.interview-upcoming-info .sub { margin-top: 4px; }
+.interview-upcoming-actions { display: flex; flex-direction: column; flex: none; }
+.interview-upcoming-actions .icon-btn { width: 32px; height: 32px; }
+.interview-upcoming-empty { padding: 40px 16px; }
+
+@media (max-width: 1080px) {
+  .interview-workspace { grid-template-columns: minmax(0, 1fr); }
+}
+
+.interview-upcoming-link {
+  display: flex;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: 6px;
+}
+.interview-upcoming-link:hover .interview-upcoming-info > strong {
+  color: var(--link);
+  text-decoration: underline;
+}

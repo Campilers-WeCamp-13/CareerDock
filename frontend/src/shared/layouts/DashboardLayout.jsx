@@ -1,16 +1,17 @@
-
 import {
   BriefcaseBusiness,
   SquareKanban,
+  CalendarDays,
   LogOut,
   X,
 } from 'lucide-react'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
 import ThemeSwitch from './ThemeSwitch'
 import { useAuth } from '../../features/auth/hooks/useAuth'
+import { useInterviewReminders } from '../../features/interviews/hooks/useInterviewReminders'
 
 import './dashboard-auth.css'
 
@@ -19,14 +20,22 @@ export default function DashboardLayout() {
 
   const {
     user,
+    isAuthenticated,
     logout,
     isLoggingOut,
     logoutError,
   } = useAuth()
 
-  function showToast(message) {
+  const showToast = useCallback(message => {
     setToast({ message })
-  }
+  }, [])
+
+  useInterviewReminders({
+    user,
+    enabled: isAuthenticated && !isLoggingOut && !logoutError,
+    paused: Boolean(toast),
+    showToast,
+  })
 
   useEffect(() => {
     if (!toast) return
@@ -70,6 +79,18 @@ export default function DashboardLayout() {
               aria-hidden="true"
             />
             <span>Kanban board</span>
+          </NavLink>
+
+          <NavLink
+            to="/interviews"
+            className="nav-link"
+            aria-label="Interviews"
+          >
+            <CalendarDays
+              size={18}
+              aria-hidden="true"
+            />
+            <span>Interviews</span>
           </NavLink>
         </nav>
 

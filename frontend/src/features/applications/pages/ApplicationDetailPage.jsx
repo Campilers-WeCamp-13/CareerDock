@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'rea
 import { getApplication } from '../services/applicationService'
 import ApplicationFormDialog from '../components/ApplicationFormDialog'
 import DeleteApplicationDialog from '../components/DeleteApplicationDialog'
+import ApplicationInterviewsSection from '../../interviews/components/ApplicationInterviewsSection'
 import { STATUSES, labelOf } from '../constants'
 import { formatDate, formatDateTime } from '../../../shared/utils/formatDate'
 import { platformText } from '../utils/platform'
@@ -103,6 +104,7 @@ export default function ApplicationDetailPage() {
           ))}
         </dl>
       </section>
+      <ApplicationInterviewsSection applicationId={application.id} />
       <section className="card card-body">
         <h2>Notes</h2>
         <p className="notes">{application.notes || 'No notes added.'}</p>
