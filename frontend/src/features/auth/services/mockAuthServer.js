@@ -1,6 +1,7 @@
 
 import { ApiError } from '../../../shared/api/client';
 import { getAccessToken } from '../utils/authSession';
+import { validateForgotPassword, normalizeForgotPasswordInput } from '../utils/forgotPasswordValidation';
 
 import {
   validateRegistration,
@@ -214,6 +215,21 @@ function getCurrentUser() {
   return { ...session.user };
 }
 
+// Demo credentials exist only in this module's memory; never call a network API.
+function resetDemoAccount(body) {
+  if (!import.meta.env.DEV || import.meta.env.VITE_USE_MOCK !== 'true') {
+    throw new ApiError(403, 'RECOVERY_UNAVAILABLE');
+  }
+  checkValidation(validateForgotPassword(body));
+  const { username, newPassword } = normalizeForgotPasswordInput(body);
+  if (!credentials.has(username)) {
+    throw new ApiError(404, 'USER_NOT_FOUND');
+  }
+  credentials.set(username, newPassword);
+  if (readMockSession()?.user?.username === username) clearMockSession();
+  return { message: 'Password reset successfully. Please sign in.' };
+}
+
 export async function mockAuthRequest(
   method,
   path,
@@ -225,6 +241,10 @@ export async function mockAuthRequest(
 
   if (method === 'POST' && path === '/auth/register') {
     return registerUser(body);
+  }
+
+  if (method === 'POST' && path === '/auth/forgot-password') {
+    return resetDemoAccount(body);
   }
 
   if (method === 'POST' && path === '/auth/login') {
