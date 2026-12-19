@@ -3,6 +3,9 @@ const AppError = require('../../shared/utils/AppError');
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OTP_PATTERN = /^\d{6}$/;
 const MAX_EMAIL_LENGTH = 254;
+const PASSWORD_COMPLEXITY_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).+$/;
+const PASSWORD_POLICY_MESSAGE =
+  'Password must be 8-72 characters and include an uppercase letter, a lowercase letter, a number, and a special character';
 
 /**
  * Ensure request body is a plain object so null/array payloads trigger 400 instead of TypeError.
@@ -32,6 +35,41 @@ function validateEmailField(email, errors) {
 }
 
 /**
+ * Push a field error when a new password fails length (8-72) or complexity rules.
+ */
+function validatePasswordField(password, field, errors) {
+  if (
+    password.length < 8 ||
+    password.length > 72 ||
+    !PASSWORD_COMPLEXITY_PATTERN.test(password)
+  ) {
+    errors.push({
+      field,
+      message: PASSWORD_POLICY_MESSAGE,
+    });
+  }
+}
+
+/**
+ * Validate newPassword + confirmPassword pair against the shared password policy.
+ */
+function validateNewPasswordPair(newPassword, confirmPassword, errors) {
+  validatePasswordField(newPassword, 'newPassword', errors);
+
+  if (!confirmPassword) {
+    errors.push({
+      field: 'confirmPassword',
+      message: 'Please confirm your new password',
+    });
+  } else if (confirmPassword !== newPassword) {
+    errors.push({
+      field: 'confirmPassword',
+      message: 'Passwords do not match',
+    });
+  }
+}
+
+/**
  * Validate and normalize POST /api/auth/register payload.
  */
 function validateRegisterBody(body) {
@@ -50,12 +88,7 @@ function validateRegisterBody(body) {
 
   validateEmailField(email, errors);
 
-  if (password.length < 8 || password.length > 72) {
-    errors.push({
-      field: 'password',
-      message: 'Password must be between 8 and 72 characters',
-    });
-  }
+  validatePasswordField(password, 'password', errors);
 
   if (errors.length > 0) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Some fields are invalid', errors);
@@ -146,30 +179,68 @@ function validateResetPasswordBody(body) {
     errors.push({ field: 'resetToken', message: 'Reset token is required' });
   }
 
-  if (newPassword.length < 8 || newPassword.length > 72) {
-    errors.push({
-      field: 'newPassword',
-      message: 'Password must be between 8 and 72 characters',
-    });
-  }
-
-  if (!confirmPassword) {
-    errors.push({
-      field: 'confirmPassword',
-      message: 'Please confirm your new password',
-    });
-  } else if (confirmPassword !== newPassword) {
-    errors.push({
-      field: 'confirmPassword',
-      message: 'Passwords do not match',
-    });
-  }
+  validateNewPasswordPair(newPassword, confirmPassword, errors);
 
   if (errors.length > 0) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Some fields are invalid', errors);
   }
 
   return { resetToken, newPassword, confirmPassword };
+}
+
+/**
+ * Validate and normalize PATCH /api/auth/me payload for account settings.
+ */
+function validateUpdateMeBody(body) {
+  const payload = normalizeBody(body);
+  const hasFullName = payload.fullName !== undefined;
+  const fullName = typeof payload.fullName === 'string' ? payload.fullName.trim() : '';
+  const currentPassword =
+    typeof payload.currentPassword === 'string' ? payload.currentPassword : '';
+  const newPassword = typeof payload.newPassword === 'string' ? payload.newPassword : '';
+  const confirmPassword =
+    typeof payload.confirmPassword === 'string' ? payload.confirmPassword : '';
+  const wantsPasswordChange = Boolean(currentPassword || newPassword || confirmPassword);
+
+  if (!hasFullName && !wantsPasswordChange) {
+    throw new AppError(
+      400,
+      'NO_CHANGES',
+      'No changes to save. Update your name or enter a new password.'
+    );
+  }
+
+  const errors = [];
+
+  if (hasFullName && (fullName.length < 2 || fullName.length > 100)) {
+    errors.push({
+      field: 'fullName',
+      message: 'Full name must be between 2 and 100 characters',
+    });
+  }
+
+  if (wantsPasswordChange) {
+    if (!currentPassword) {
+      errors.push({ field: 'currentPassword', message: 'Current password is required' });
+    }
+    validateNewPasswordPair(newPassword, confirmPassword, errors);
+  }
+
+  if (errors.length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Some fields are invalid', errors);
+  }
+
+  const result = {};
+  if (hasFullName) {
+    result.fullName = fullName;
+  }
+  if (wantsPasswordChange) {
+    result.currentPassword = currentPassword;
+    result.newPassword = newPassword;
+    result.confirmPassword = confirmPassword;
+  }
+
+  return result;
 }
 
 /**
@@ -201,5 +272,6 @@ module.exports = {
   validateForgotPasswordBody,
   validateVerifyResetOtpBody,
   validateResetPasswordBody,
+  validateUpdateMeBody,
   validateLoginBody,
 };

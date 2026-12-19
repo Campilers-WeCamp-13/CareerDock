@@ -125,6 +125,12 @@ async function me(req, res) {
   res.status(200).json(user);
 }
 
+async function updateMe(req, res) {
+  const input = authValidation.validateUpdateMeBody(req.body);
+  const user = await authService.updateCurrentUser(req.user.id, input);
+  res.status(200).json(user);
+}
+
 module.exports = {
   register,
   verifyEmail,
@@ -136,4 +142,5 @@ module.exports = {
   refresh,
   logout,
   me,
+  updateMe,
 };

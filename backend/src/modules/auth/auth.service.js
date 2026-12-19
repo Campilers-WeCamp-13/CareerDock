@@ -626,6 +626,70 @@ async function getCurrentUser(userId) {
   return user;
 }
 
+/**
+ * Update the authenticated user's full name and/or password without revoking sessions.
+ */
+async function updateCurrentUser(userId, { fullName, currentPassword, newPassword }) {
+  const wantsPasswordChange = Boolean(newPassword);
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      fullName: true,
+      passwordHash: true,
+    },
+  });
+
+  if (!user) {
+    throw new AppError(404, 'NOT_FOUND', 'User not found');
+  }
+
+  const fullNameChanged = fullName !== undefined && fullName !== user.fullName;
+  if (!fullNameChanged && !wantsPasswordChange) {
+    throw new AppError(
+      400,
+      'NO_CHANGES',
+      'No changes to save. Update your name or enter a new password.'
+    );
+  }
+
+  const data = {};
+  if (fullNameChanged) {
+    data.fullName = fullName;
+  }
+
+  if (wantsPasswordChange) {
+    const isCurrentPasswordValid = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!isCurrentPasswordValid) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Current password is incorrect', [
+        { field: 'currentPassword', message: 'Current password is incorrect' },
+      ]);
+    }
+
+    if (newPassword === currentPassword) {
+      throw new AppError(
+        400,
+        'VALIDATION_ERROR',
+        'New password must be different from your current password',
+        [
+          {
+            field: 'newPassword',
+            message: 'New password must be different from your current password',
+          },
+        ]
+      );
+    }
+
+    data.passwordHash = await bcrypt.hash(newPassword, BCRYPT_SALT_ROUNDS);
+  }
+
+  return prisma.user.update({
+    where: { id: userId },
+    data,
+    select: USER_PUBLIC_SELECT,
+  });
+}
+
 module.exports = {
   register,
   verifyEmail,
@@ -637,6 +701,7 @@ module.exports = {
   refreshSession,
   logout,
   getCurrentUser,
+  updateCurrentUser,
   hashRefreshToken,
   hashVerificationCode,
   hashResetCode,

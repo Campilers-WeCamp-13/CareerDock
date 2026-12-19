@@ -8,7 +8,7 @@ info:
 
     **Sprint 1 (built):** Auth (register, login, refresh, logout, me), Applications (CRUD), Search and filter.
 
-    **Sprint 2 (this draft):** 3-step email OTP forgot password (built, F01), account settings (F01), status timeline milestone dates (F04),
+    **Sprint 2 (this draft):** 3-step email OTP forgot password (built, F01), account settings (built, F01), status timeline milestone dates (F04),
     Interviews (F05) and Follow-ups (F06). The dashboard (F07) stays under "Planned (Sprint 3)": do not build it yet.
 
     Conventions: JSON only, camelCase fields, dates as YYYY-MM-DD, times as HH:mm (24-hour), timestamps as ISO 8601.
@@ -266,11 +266,12 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [Auth]
-      summary: Account settings. Change the full name and/or the password (PRD 2.5)
+      summary: Account settings. Change the full name and/or the password
       description: |
-        Send `fullName`, or `newPassword` with `confirmPassword`, or both. Fields that are not sent stay unchanged.
-        If nothing is sent (or the full name is the same and no new password is sent) the API answers 400 with code `NO_CHANGES`.
-        The PRD does not ask for the current password. On a password change the backend should revoke the user's other refresh tokens.
+        Send `fullName`, or `currentPassword` + `newPassword` + `confirmPassword`, or both. Fields that are not sent stay unchanged.
+        If nothing is sent (or the full name is unchanged and no password change is requested) the API answers 400 with code `NO_CHANGES`.
+        When changing password, `currentPassword` must match the stored hash and `newPassword` must differ from `currentPassword`.
+        Existing refresh tokens are not revoked. `email` cannot be changed and is ignored if sent.
       requestBody:
         required: true
         content:
@@ -284,12 +285,31 @@ paths:
               schema: { $ref: '#/components/schemas/User' }
         '400':
           description: |
-            Invalid input (`VALIDATION_ERROR`, with `errors` per field) or nothing to change (`NO_CHANGES`).
+            Invalid input (`VALIDATION_ERROR`, with `errors` per field — including wrong `currentPassword`
+            or `newPassword` matching `currentPassword`) or nothing to change (`NO_CHANGES`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { code: NO_CHANGES, message: No changes to save. Update your name or enter a new password. }
+              examples:
+                noChanges:
+                  summary: No changes to save
+                  value: { code: NO_CHANGES, message: No changes to save. Update your name or enter a new password. }
+                wrongCurrentPassword:
+                  summary: Wrong current password
+                  value:
+                    code: VALIDATION_ERROR
+                    message: Current password is incorrect
+                    errors:
+                      - { field: currentPassword, message: Current password is incorrect }
+                samePassword:
+                  summary: New password matches current password
+                  value:
+                    code: VALIDATION_ERROR
+                    message: New password must be different from your current password
+                    errors:
+                      - { field: newPassword, message: New password must be different from your current password }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /api/auth/forgot-password:
     post:
@@ -821,7 +841,7 @@ components:
           maxLength: 254
           description: Trimmed and stored in lowercase, unique ignoring case.
           example: anh@example.com
-        password: { type: string, minLength: 8, maxLength: 72, description: Not trimmed. Stored only as a hash., example: CareerDock#26 }
+        password: { type: string, minLength: 8, maxLength: 72, description: 'Not trimmed. 8-72 characters with an uppercase letter, a lowercase letter, a number, and a special character (excluding whitespace). Stored only as a hash.', example: CareerDock#26 }
     VerifyEmailInput:
       type: object
       required: [email, code]
@@ -858,12 +878,13 @@ components:
       properties:
         message: { type: string, example: Logout successful }
     AccountUpdate:
-      description: At least one change is required (else 400 NO_CHANGES). Password rules are the same as for register.
+      description: At least one change is required (else 400 NO_CHANGES). Password rules are the same as for register and forgot-password/reset.
       type: object
       properties:
-        fullName: { type: string, minLength: 2, maxLength: 100, description: 'Trimmed. Message: Full name must be between 2 and 100 characters.' }
-        newPassword: { type: string, minLength: 8, maxLength: 72, description: '8 to 72 characters with an uppercase letter, a lowercase letter, a number and a special character' }
-        confirmPassword: { type: string, description: 'Required with newPassword. Messages: Please confirm your new password. / Passwords do not match.' }
+        fullName: { type: string, minLength: 2, maxLength: 100, description: 'Trimmed. Message: Full name must be between 2 and 100 characters' }
+        currentPassword: { type: string, description: 'Not trimmed. Required when changing password. Messages: Current password is required / Current password is incorrect' }
+        newPassword: { type: string, minLength: 8, maxLength: 72, description: 'Not trimmed. 8-72 characters with an uppercase letter, a lowercase letter, a number, and a special character (excluding whitespace). Must differ from currentPassword.' }
+        confirmPassword: { type: string, description: 'Not trimmed. Required when changing password. Messages: Please confirm your new password / Passwords do not match' }
     ForgotPasswordInput:
       type: object
       required: [email]
@@ -900,7 +921,7 @@ components:
       required: [resetToken, newPassword, confirmPassword]
       properties:
         resetToken: { type: string, description: 'Trimmed. Message: Reset token is required' }
-        newPassword: { type: string, minLength: 8, maxLength: 72, description: 'Not trimmed. Same length rule as register. Message: Password must be between 8 and 72 characters' }
+        newPassword: { type: string, minLength: 8, maxLength: 72, description: 'Not trimmed. 8-72 characters with an uppercase letter, a lowercase letter, a number, and a special character (excluding whitespace). Message: Password must be 8-72 characters and include an uppercase letter, a lowercase letter, a number, and a special character' }
         confirmPassword: { type: string, description: 'Not trimmed. Messages: Please confirm your new password / Passwords do not match' }
 
     Application:

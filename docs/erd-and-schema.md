@@ -216,7 +216,7 @@ See [backend/prisma/schema.prisma](../backend/prisma/schema.prisma).
 ## Field rules (from the BA document)
 - **email:** trimmed, stored in lowercase, valid email format, max 254 characters, unique (so `Anh@Example.COM` and `anh@example.com` are the same). Replaces `username`; migration `202612191959` drops `username` and runs `TRUNCATE TABLE "users" CASCADE;` (no backfill).
 - **email verification OTP (`pending_registrations`):** 6-digit numeric code, stored only as SHA-256 hash of `email:otp`, expires after 10 minutes, max 5 failed attempts, 60-second resend cooldown. The `users` row is created only after successful verification.
-- **password:** 8 to 72 characters, never trimmed, stored only as a hash.
+- **password:** 8 to 72 characters, never trimmed, must include an uppercase letter, a lowercase letter, a number, and a special character (excluding whitespace), stored only as a hash.
 - **companyName, jobTitle:** trimmed, 1 to 150 characters.
 - **platform:** `LINKEDIN`, `TOPCV`, `ITVIEC` or `OTHER`. `OTHER` requires `platformOtherName` (1 to 80 characters).
 - **status:** `APPLIED` (default), `IN_PROGRESS`, `INTERVIEW`, `REJECTED`, `OFFER`. Only the current status is stored. There is no status history table: the timeline uses the three manual milestone dates.

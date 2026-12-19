@@ -363,12 +363,33 @@
   },
   "PATCH /api/auth/me (request body)": {
     "fullName": "Nguyen Minh Anh",
+    "currentPassword": "CareerDock#26",
     "newPassword": "CareerDock#28",
     "confirmPassword": "CareerDock#28"
   },
   "error 400 (account settings, nothing changed)": {
     "code": "NO_CHANGES",
     "message": "No changes to save. Update your name or enter a new password."
+  },
+  "error 400 (account settings, wrong current password)": {
+    "code": "VALIDATION_ERROR",
+    "message": "Current password is incorrect",
+    "errors": [
+      {
+        "field": "currentPassword",
+        "message": "Current password is incorrect"
+      }
+    ]
+  },
+  "error 400 (account settings, same password)": {
+    "code": "VALIDATION_ERROR",
+    "message": "New password must be different from your current password",
+    "errors": [
+      {
+        "field": "newPassword",
+        "message": "New password must be different from your current password"
+      }
+    ]
   },
   "PATCH /api/applications/1 (request body, timeline dates)": {
     "inProgressDate": "2026-12-12",

@@ -141,6 +141,84 @@ describe('auth.validation', () => {
     }
   });
 
+  it('throws 400 VALIDATION_ERROR when register password fails complexity policy', () => {
+    for (const weakPassword of [
+      'alllowercase1!',
+      'ALLUPPERCASE1!',
+      'NoNumbersHere!',
+      'NoSpecialChar1',
+      'SpaceIsNotSpec1 ',
+    ]) {
+      try {
+        authValidation.validateRegisterBody({
+          fullName: 'Nguyen Minh Anh',
+          email: 'anh@example.com',
+          password: weakPassword,
+        });
+        expect.unreachable('Expected validation to throw');
+      } catch (err) {
+        expect(err.status).toBe(400);
+        expect(err.code).toBe('VALIDATION_ERROR');
+        expect(err.errors.map((item) => item.field)).toEqual(['password']);
+      }
+    }
+  });
+
+  it('validates update-me payloads for fullName, password rules, and NO_CHANGES', () => {
+    for (const emptyBody of [null, [], {}, { fullName: undefined, newPassword: '' }]) {
+      try {
+        authValidation.validateUpdateMeBody(emptyBody);
+        expect.unreachable('Expected validation to throw');
+      } catch (err) {
+        expect(err.status).toBe(400);
+        expect(err.code).toBe('NO_CHANGES');
+      }
+    }
+
+    expect(
+      authValidation.validateUpdateMeBody({
+        fullName: '  Tran Gia Bao  ',
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      })
+    ).toEqual({
+      fullName: 'Tran Gia Bao',
+    });
+
+    expect(
+      authValidation.validateUpdateMeBody({
+        fullName: '  Tran Gia Bao  ',
+        currentPassword: '  OldPass#26  ',
+        newPassword: '  NewPass#27  ',
+        confirmPassword: '  NewPass#27  ',
+      })
+    ).toEqual({
+      fullName: 'Tran Gia Bao',
+      currentPassword: '  OldPass#26  ',
+      newPassword: '  NewPass#27  ',
+      confirmPassword: '  NewPass#27  ',
+    });
+
+    try {
+      authValidation.validateUpdateMeBody({
+        fullName: 'A',
+        newPassword: 'weak',
+        confirmPassword: 'other',
+      });
+      expect.unreachable('Expected validation to throw');
+    } catch (err) {
+      expect(err.status).toBe(400);
+      expect(err.code).toBe('VALIDATION_ERROR');
+      expect(err.errors.map((item) => item.field)).toEqual([
+        'fullName',
+        'currentPassword',
+        'newPassword',
+        'confirmPassword',
+      ]);
+    }
+  });
+
   it('normalizes login email and throws 400 VALIDATION_ERROR for null or missing fields', () => {
     expect(
       authValidation.validateLoginBody({
@@ -1320,6 +1398,174 @@ describe('auth routes & service', () => {
 
     expect(deleteManySpy).toHaveBeenCalledTimes(2);
     expect(userUpdateSpy).not.toHaveBeenCalled();
+    expect(revokeSpy).not.toHaveBeenCalled();
+  });
+
+  it('PATCH /api/auth/me returns 401 when Authorization header is missing', async () => {
+    const res = await request(app).patch('/api/auth/me').send({ fullName: 'Updated Name' });
+
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe('AUTHENTICATION_REQUIRED');
+  });
+
+  it('PATCH /api/auth/me returns 400 NO_CHANGES for empty body or unchanged fullName', async () => {
+    const token = jwt.sign({ sub: 7 }, env.jwtSecret, { expiresIn: 900 });
+    const updateSpy = vi.spyOn(prisma.user, 'update');
+
+    const emptyRes = await request(app)
+      .patch('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({});
+
+    expect(emptyRes.status).toBe(400);
+    expect(emptyRes.body.code).toBe('NO_CHANGES');
+
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce({
+      id: 7,
+      fullName: 'Nguyen Minh Anh',
+      passwordHash: 'hashed-password',
+    });
+
+    const unchangedRes = await request(app)
+      .patch('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ fullName: '  Nguyen Minh Anh  ' });
+
+    expect(unchangedRes.status).toBe(400);
+    expect(unchangedRes.body.code).toBe('NO_CHANGES');
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('PATCH /api/auth/me returns 404 when authenticated user does not exist', async () => {
+    const token = jwt.sign({ sub: 999 }, env.jwtSecret, { expiresIn: 900 });
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce(null);
+
+    const res = await request(app)
+      .patch('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ fullName: 'Updated Name' });
+
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe('NOT_FOUND');
+  });
+
+  it('PATCH /api/auth/me updates fullName only and ignores email', async () => {
+    const token = jwt.sign({ sub: 7 }, env.jwtSecret, { expiresIn: 900 });
+    const createdAt = new Date('2026-12-11T02:00:00.000Z');
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce({
+      id: 7,
+      fullName: 'Nguyen Minh Anh',
+      passwordHash: 'hashed-password',
+    });
+    const updateSpy = vi.spyOn(prisma.user, 'update').mockResolvedValueOnce({
+      id: 7,
+      fullName: 'Tran Gia Bao',
+      email: 'anh@example.com',
+      createdAt,
+    });
+    const revokeSpy = vi.spyOn(prisma.refreshToken, 'updateMany');
+
+    const res = await request(app)
+      .patch('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ fullName: '  Tran Gia Bao  ', email: 'hacker@example.com' });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      id: 7,
+      fullName: 'Tran Gia Bao',
+      email: 'anh@example.com',
+      createdAt: createdAt.toISOString(),
+    });
+    expect(updateSpy).toHaveBeenCalledWith({
+      where: { id: 7 },
+      data: { fullName: 'Tran Gia Bao' },
+      select: { id: true, fullName: true, email: true, createdAt: true },
+    });
+    expect(revokeSpy).not.toHaveBeenCalled();
+  });
+
+  it('PATCH /api/auth/me rejects wrong currentPassword and identical newPassword', async () => {
+    const token = jwt.sign({ sub: 7 }, env.jwtSecret, { expiresIn: 900 });
+    const passwordHash = await bcrypt.hash('CareerDock#26', 10);
+    vi.spyOn(prisma.user, 'findUnique')
+      .mockResolvedValueOnce({ id: 7, fullName: 'Nguyen Minh Anh', passwordHash })
+      .mockResolvedValueOnce({ id: 7, fullName: 'Nguyen Minh Anh', passwordHash });
+    const updateSpy = vi.spyOn(prisma.user, 'update');
+
+    const wrongCurrentRes = await request(app)
+      .patch('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        currentPassword: 'WrongPassword#99',
+        newPassword: 'NewPassword#27',
+        confirmPassword: 'NewPassword#27',
+      });
+
+    expect(wrongCurrentRes.status).toBe(400);
+    expect(wrongCurrentRes.body).toEqual({
+      code: 'VALIDATION_ERROR',
+      message: 'Current password is incorrect',
+      errors: [{ field: 'currentPassword', message: 'Current password is incorrect' }],
+    });
+
+    const samePasswordRes = await request(app)
+      .patch('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        currentPassword: 'CareerDock#26',
+        newPassword: 'CareerDock#26',
+        confirmPassword: 'CareerDock#26',
+      });
+
+    expect(samePasswordRes.status).toBe(400);
+    expect(samePasswordRes.body).toEqual({
+      code: 'VALIDATION_ERROR',
+      message: 'New password must be different from your current password',
+      errors: [
+        {
+          field: 'newPassword',
+          message: 'New password must be different from your current password',
+        },
+      ],
+    });
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('PATCH /api/auth/me updates password and fullName without revoking refresh tokens', async () => {
+    const token = jwt.sign({ sub: 7 }, env.jwtSecret, { expiresIn: 900 });
+    const currentHash = await bcrypt.hash('CareerDock#26', 10);
+    const createdAt = new Date('2026-12-11T02:00:00.000Z');
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce({
+      id: 7,
+      fullName: 'Nguyen Minh Anh',
+      passwordHash: currentHash,
+    });
+    const updateSpy = vi.spyOn(prisma.user, 'update').mockResolvedValueOnce({
+      id: 7,
+      fullName: 'Tran Gia Bao',
+      email: 'anh@example.com',
+      createdAt,
+    });
+    const revokeSpy = vi.spyOn(prisma.refreshToken, 'updateMany');
+
+    const res = await request(app)
+      .patch('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fullName: 'Tran Gia Bao',
+        currentPassword: 'CareerDock#26',
+        newPassword: 'NewPassword#27',
+        confirmPassword: 'NewPassword#27',
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body).not.toHaveProperty('passwordHash');
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+    const updateData = updateSpy.mock.calls[0][0].data;
+    expect(updateData.fullName).toBe('Tran Gia Bao');
+    expect(updateData.passwordHash).not.toBe('NewPassword#27');
+    expect(await bcrypt.compare('NewPassword#27', updateData.passwordHash)).toBe(true);
     expect(revokeSpy).not.toHaveBeenCalled();
   });
 
