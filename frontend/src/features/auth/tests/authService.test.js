@@ -500,3 +500,36 @@ describe('Auth Service - API Mode Switching', () => {
       .not.toHaveBeenCalled();
   });
 });
+
+describe('CDK-92 account update adapter', () => {
+  it('sends a name-only PATCH to the real API', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'false');
+    const { updateCurrentUser } = await import('../services/authService');
+    request.mockResolvedValueOnce(USER);
+    const payload = { fullName: USER.fullName };
+    await expect(updateCurrentUser(payload)).resolves.toEqual(USER);
+    expect(request).toHaveBeenCalledExactlyOnceWith('PATCH', '/auth/me', payload);
+    expect(mockAuthRequest).not.toHaveBeenCalled();
+  });
+
+  it('does not fall back to mock when the real API fails', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'false');
+    const { updateCurrentUser } = await import('../services/authService');
+    const failure = new Error('Unavailable');
+    request.mockRejectedValueOnce(failure);
+    await expect(updateCurrentUser({ fullName: 'Other Name' })).rejects.toBe(failure);
+    expect(mockAuthRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('CDK-92 password update adapter', () => {
+  it('forwards the password pair unchanged without adding unrelated fields', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'false');
+    const { updateCurrentUser } = await import('../services/authService');
+    request.mockResolvedValueOnce(USER);
+    const payload = { newPassword: ' StrongPass1! ', confirmPassword: ' StrongPass1! ' };
+    await expect(updateCurrentUser(payload)).resolves.toEqual(USER);
+    expect(request).toHaveBeenCalledExactlyOnceWith('PATCH', '/auth/me', payload);
+    expect(mockAuthRequest).not.toHaveBeenCalled();
+  });
+});

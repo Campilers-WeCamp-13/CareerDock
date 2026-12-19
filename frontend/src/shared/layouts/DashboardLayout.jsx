@@ -2,6 +2,7 @@ import {
   BriefcaseBusiness,
   SquareKanban,
   CalendarDays,
+  Settings,
   LogOut,
   X,
 } from 'lucide-react'
@@ -9,7 +10,6 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
-import ThemeSwitch from './ThemeSwitch'
 import { useAuth } from '../../features/auth/hooks/useAuth'
 import { useInterviewReminders } from '../../features/interviews/hooks/useInterviewReminders'
 
@@ -94,9 +94,10 @@ export default function DashboardLayout() {
           </NavLink>
         </nav>
 
-        <ThemeSwitch />
 
-        <div className="sidebar-account">
+
+        <div className="sidebar-account" role="group" aria-label="Account">
+          <p className="sidebar-account-label" aria-hidden="true">Account</p>
           <div className="sidebar-user">
             <div
               className="sidebar-avatar"
@@ -115,6 +116,18 @@ export default function DashboardLayout() {
               </span>
             </div>
           </div>
+
+          <NavLink
+            to="/settings"
+            className="nav-link sidebar-settings"
+            aria-label="Settings"
+          >
+            <Settings
+              size={18}
+              aria-hidden="true"
+            />
+            <span>Settings</span>
+          </NavLink>
 
           <button
             type="button"

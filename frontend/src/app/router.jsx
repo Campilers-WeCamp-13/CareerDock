@@ -4,6 +4,7 @@ import InterviewManagementPage from '../features/interviews/pages/InterviewManag
 import DashboardLayout from '../shared/layouts/DashboardLayout';
 import ApplicationDetailPage from '../features/applications/pages/ApplicationDetailPage';
 import ApplicationsPage from '../features/applications/pages/ApplicationsPage';
+import UserSettingsPage from '../features/settings/pages/UserSettingsPage';
 
 import AuthLayout from '../features/auth/layouts/AuthLayout';
 import RegistrationPage from '../features/auth/pages/RegistrationPage';
@@ -52,6 +53,11 @@ export default function AppRouter() {
           <Route
             path="/applications/:id"
             element={<ApplicationDetailPage />}
+          />
+
+          <Route
+            path="/settings"
+            element={<UserSettingsPage />}
           />
         </Route>
       </Route>

@@ -32,6 +32,7 @@ import ProtectedRoute from '../components/ProtectedRoute'
 import {
   login,
   getCurrentUser,
+  updateCurrentUser,
   refresh,
   logout,
 } from '../services/authService'
@@ -47,6 +48,7 @@ import {
 vi.mock('../services/authService', () => ({
   login: vi.fn(),
   getCurrentUser: vi.fn(),
+  updateCurrentUser: vi.fn(),
   refresh: vi.fn(),
   logout: vi.fn(),
 }))
@@ -110,6 +112,7 @@ function TestDashboard() {
   const {
     user,
     logout: signOut,
+    updateAccount,
     isLoggingOut,
     logoutError,
   } = useAuth()
@@ -119,6 +122,9 @@ function TestDashboard() {
       <h1>Protected dashboard</h1>
 
       <p>{user?.fullName}</p>
+      <button type="button" onClick={() => updateAccount({ fullName: 'Updated User' }).catch(() => {})}>
+        Update account
+      </button>
 
       <button
         type="button"
@@ -694,5 +700,43 @@ describe('AuthProvider integration', () => {
         name: 'Protected dashboard',
       })
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('CDK-92 account synchronization', () => {
+  it('updates the shared user without replacing the token', async () => {
+    saveSession(LOGIN_RESPONSE)
+    vi.mocked(updateCurrentUser).mockResolvedValue({ ...TEST_USER, fullName: 'Updated User' })
+    await renderApp()
+    await clickButton('Update account')
+    expect(screen.getByText('Updated User')).toBeInTheDocument()
+    expect(getSession()?.accessToken).toBe(LOGIN_RESPONSE.accessToken)
+  })
+
+  it('ignores a late account response after logout and login', async () => {
+    saveSession(LOGIN_RESPONSE)
+    const pending = deferred()
+    vi.mocked(updateCurrentUser).mockReturnValue(pending.promise)
+    await renderApp()
+    await clickButton('Update account')
+    await clickButton('Log out')
+    expectLoginPage()
+    await clickButton('Sign in')
+    expectDashboard()
+    await act(async () => pending.resolve({ ...TEST_USER, fullName: 'Updated User' }))
+    expect(screen.getByText('Test User')).toBeInTheDocument()
+    expect(screen.queryByText('Updated User')).not.toBeInTheDocument()
+  })
+
+  it('suppresses concurrent account writes in the same session', async () => {
+    saveSession(LOGIN_RESPONSE)
+    const pending = deferred()
+    vi.mocked(updateCurrentUser).mockReturnValue(pending.promise)
+    await renderApp()
+    await clickButton('Update account')
+    await clickButton('Update account')
+    expect(updateCurrentUser).toHaveBeenCalledTimes(1)
+    await act(async () => pending.resolve({ ...TEST_USER, fullName: 'Updated User' }))
+    expect(screen.getByText('Updated User')).toBeInTheDocument()
   })
 })

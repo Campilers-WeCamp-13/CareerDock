@@ -59,6 +59,14 @@ export function getCurrentUser() {
   return send('GET', '/auth/me');
 }
 
+// Update only the account fields supplied by the settings form.
+export function updateCurrentUser(values) {
+  if (isLogoutPending()) {
+    return Promise.reject(new ApiError(401, 'LOGOUT_IN_PROGRESS'));
+  }
+  return send('PATCH', '/auth/me', values);
+}
+
 // Refresh the access token using single-flight.
 export function refresh() {
   if (isLogoutPending()) {
