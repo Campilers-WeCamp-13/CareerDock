@@ -6,6 +6,7 @@ Source of truth for business rules: "CareerDock PRD" (v2.1, Sprint 1 and Sprint 
 
 ```mermaid
 erDiagram
+    USERS ||--o| PASSWORD_RESETS : requests
     USERS ||--o{ APPLICATIONS : owns
     USERS ||--o{ REFRESH_TOKENS : holds
     APPLICATIONS ||--o{ INTERVIEWS : has
@@ -28,6 +29,17 @@ erDiagram
         timestamptz expires_at
         int attempts
         timestamptz last_sent_at
+        timestamptz created_at
+    }
+    PASSWORD_RESETS {
+        int id PK
+        int user_id FK, UK
+        text code_hash
+        int attempts
+        timestamptz expires_at
+        timestamptz last_sent_at
+        timestamptz verified_at
+        text reset_token_hash UK
         timestamptz created_at
     }
     REFRESH_TOKENS {
@@ -122,6 +134,18 @@ Table pending_registrations {
   created_at timestamptz [not null, default: `now()`]
 }
 
+Table password_resets {
+  id int [pk, increment]
+  user_id int [not null, unique, ref: > users.id, note: 'ON DELETE CASCADE']
+  code_hash varchar(64) [not null, note: 'SHA-256 hex digest of reset:email:otp']
+  attempts int [not null, default: 0, note: 'CHECK attempts >= 0, max 5 attempts']
+  expires_at timestamptz [not null]
+  last_sent_at timestamptz [not null, note: 'enforces 60s resend cooldown']
+  verified_at timestamptz [note: 'set when OTP is verified']
+  reset_token_hash varchar(64) [unique, note: 'SHA-256 hex digest of one-time reset token']
+  created_at timestamptz [not null, default: `now()`]
+}
+
 Table refresh_tokens {
   id int [pk, increment]
   user_id int [not null, ref: > users.id]
@@ -206,7 +230,7 @@ See [backend/prisma/schema.prisma](../backend/prisma/schema.prisma).
 - **Interview:** `round` 2 to 80 characters; type `ONLINE`, `ONSITE` or `PHONE`; duration 30, 45, 60, 90 or 120 minutes; reminder 0, 5, 10, 15 (default), 30, 60, 1440 or 2880 minutes before; color optional (default `BLUE`); link or location up to 500 characters, required for `ONLINE` (valid http or https URL) and `ONSITE`; up to 20 skills of at most 60 characters; notes and lessons learned up to 3,000 characters each; status `SCHEDULED` (default), `COMPLETED` or `CANCELLED`.
 - **Interview schedule rules:** a `SCHEDULED` interview must not start in the past; it must not end after midnight; it must not overlap another non-cancelled interview of the same user (even for another application). On update these checks run only when the date, start time, duration or status changes.
 - **Follow-up:** `title` 3 to 120 characters; `description` up to 1,000; `due_date` required (a past date is allowed); status `PENDING` (default), `COMPLETED`, `CANCELLED`. Overdue = `PENDING` and due before today.
-- **Account:** full name 2 to 100 characters. Forgot password takes username, new password and confirmation only (no email), see the security note in `openapi.yaml`.
+- **Account:** full name 2 to 100 characters. Forgot password uses a 3-step email OTP flow (`password_resets` table, migration `202612192106`): send a 6-digit OTP (SHA-256 hash of `reset:email:otp`, 10-minute TTL, max 5 attempts, 60-second resend cooldown), verify the OTP to receive a one-time `resetToken` (stored only as SHA-256 `reset_token_hash`, 10-minute TTL), then reset the password (`newPassword` 8–72 chars + `confirmPassword`), deleting the reset record and revoking all active refresh tokens.
 - **Reminder (interviews only):** `reminder_minutes` is one of 0 (no reminder), 5, 10, 15, 30, 60, 1440 or 2880, default 15. It is only a saved preference. The PRD excludes email, SMS, push notifications and calendar integrations, so the backend sends nothing; the frontend shows an on-screen toast. Follow-ups have no reminder.
 
 ## Rules every developer must follow
@@ -223,7 +247,7 @@ See [backend/prisma/schema.prisma](../backend/prisma/schema.prisma).
 - Is pagination mandatory (D-08)? The contract includes `page` and `pageSize` (default 10).
 
 ## Open questions for the BA and PO (Sprint 2)
-- Forgot password with only a username lets anyone reset any account (no email or other proof). Accept for the capstone, or add a small safeguard?
+- ~~Forgot password with only a username lets anyone reset any account (no email or other proof).~~ Resolved in `CDK-93` with the 3-step email OTP flow (`password_resets`).
 - Should the three timeline dates be allowed in any order, or must they follow Applied, In Progress, Interview, Offer?
 - Is the interview overlap checked across all applications (as written here) or only inside one application?
 

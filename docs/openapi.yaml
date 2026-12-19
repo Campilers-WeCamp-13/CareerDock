@@ -8,7 +8,7 @@ info:
 
     **Sprint 1 (built):** Auth (register, login, refresh, logout, me), Applications (CRUD), Search and filter.
 
-    **Sprint 2 (this draft):** Forgot password and account settings (F01), status timeline milestone dates (F04),
+    **Sprint 2 (this draft):** 3-step email OTP forgot password (built, F01), account settings (F01), status timeline milestone dates (F04),
     Interviews (F05) and Follow-ups (F06). The dashboard (F07) stays under "Planned (Sprint 3)": do not build it yet.
 
     Conventions: JSON only, camelCase fields, dates as YYYY-MM-DD, times as HH:mm (24-hour), timestamps as ISO 8601.
@@ -294,12 +294,11 @@ paths:
   /api/auth/forgot-password:
     post:
       tags: [Auth]
-      summary: Reset a forgotten password (PRD 2.4)
+      summary: Step 1 of forgot password — send (or resend) a 6-digit password reset OTP email
       description: |
-        **Security note (from the PRD):** the PRD resets the password with only a username, new password and confirmation.
-        There is no email or other proof of identity, so anyone who knows a username can reset that account's password.
-        This is built as written. It is flagged to the BA and PO as an open risk.
-        Recommended: on success, revoke all refresh tokens of that user.
+        Looks up an existing account by `email` (trimmed and lowercased), stores a SHA-256 hashed 6-digit OTP
+        (`reset:<email>:<otp>`) in `password_resets` (resetting `attempts`, `verifiedAt`, and `resetTokenHash`),
+        and sends the code via email (Brevo). Respects the resend cooldown (default 60 seconds).
       security: []
       requestBody:
         required: true
@@ -308,18 +307,108 @@ paths:
             schema: { $ref: '#/components/schemas/ForgotPasswordInput' }
       responses:
         '200':
-          description: Password updated. The frontend goes to the login page.
+          description: Password reset OTP sent to the account's email.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpSentResponse' }
+              example:
+                message: Password reset code sent to your email
+                email: anh@example.com
+                expiresIn: 600
+                resendAfter: 60
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404':
+          description: No account has this email (compared after trimming and lowercasing).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: USER_NOT_FOUND, message: No account was found with this email. }
+        '429':
+          description: Resend cooldown has not elapsed yet (default 60 seconds)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: TOO_MANY_REQUESTS, message: Please wait before requesting another verification code }
+        '502':
+          description: Email provider rejected the request or could not be reached
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: EMAIL_SEND_FAILED, message: Unable to send verification email. Please try again }
+
+  /api/auth/forgot-password/verify-otp:
+    post:
+      tags: [Auth]
+      summary: Step 2 of forgot password — verify the 6-digit OTP and issue a one-time reset token
+      description: |
+        Checks the SHA-256 hash of `reset:<email>:<code>` against `password_resets` in constant time.
+        Each wrong code increments `attempts` (max 5). When valid, marks the record verified,
+        stores only the SHA-256 hash of a fresh one-time `resetToken`, extends `expiresAt` (default 10 minutes),
+        and returns the plain `resetToken` once for step 3.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyResetOtpInput' }
+      responses:
+        '200':
+          description: OTP confirmed. Returns a one-time resetToken for `POST /api/auth/forgot-password/reset`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerifyResetOtpResponse' }
+        '400':
+          description: Validation error, invalid/missing/already-used OTP, expired OTP, or max attempts reached
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalidCode:
+                  summary: Wrong OTP
+                  value: { code: INVALID_VERIFICATION_CODE, message: Invalid verification code }
+                invalidOrExpired:
+                  summary: Missing user, missing reset record, or OTP already verified
+                  value: { code: INVALID_VERIFICATION_CODE, message: Invalid or expired verification code }
+                expired:
+                  summary: OTP expired (after 10 minutes)
+                  value: { code: VERIFICATION_EXPIRED, message: Verification code has expired. Please request a new code }
+                maxAttempts:
+                  summary: Too many invalid attempts (max 5)
+                  value: { code: VERIFICATION_MAX_ATTEMPTS, message: Too many invalid attempts. Please request a new code }
+
+  /api/auth/forgot-password/reset:
+    post:
+      tags: [Auth]
+      summary: Step 3 of forgot password — set a new password using the verified one-time resetToken
+      description: |
+        Verifies the SHA-256 hash of `resetToken` against a verified, unexpired `password_resets` row.
+        Atomically deletes the `password_resets` row, updates `users.password_hash`, and revokes all active
+        refresh tokens of that user.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResetPasswordInput' }
+      responses:
+        '200':
+          description: Password updated and all active refresh tokens revoked. The frontend goes to the login page.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MessageResponse' }
               example: { message: Password reset successfully. Please sign in. }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404':
-          description: No account has this username (compared after trimming and lowercasing). No password is changed.
+        '400':
+          description: Validation error, invalid/already-used resetToken, or expired reset session
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { code: USER_NOT_FOUND, message: No account was found with this username. }
+              examples:
+                invalidResetToken:
+                  summary: Unknown, unverified, or already-used reset token
+                  value: { code: INVALID_RESET_TOKEN, message: Invalid or expired reset token }
+                resetTokenExpired:
+                  summary: Reset session expired (record is deleted)
+                  value: { code: RESET_TOKEN_EXPIRED, message: Your reset session has expired. Please request a new code }
 
   /api/applications:
     get:
@@ -777,11 +866,42 @@ components:
         confirmPassword: { type: string, description: 'Required with newPassword. Messages: Please confirm your new password. / Passwords do not match.' }
     ForgotPasswordInput:
       type: object
-      required: [username, newPassword, confirmPassword]
+      required: [email]
       properties:
-        username: { type: string, description: 'Messages: Username is required.' }
-        newPassword: { type: string, minLength: 8, maxLength: 72, description: 'Same password policy as register' }
-        confirmPassword: { type: string, description: 'Messages: Please confirm your new password. / Passwords do not match.' }
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: 'Trimmed and lowercased. Messages: Email is required / Please enter a valid email address'
+          example: anh@example.com
+    VerifyResetOtpInput:
+      type: object
+      required: [email, code]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: 'Trimmed and lowercased. Messages: Email is required / Please enter a valid email address'
+          example: anh@example.com
+        code:
+          type: string
+          pattern: '^\d{6}$'
+          description: '6-digit numeric OTP sent to the email. Message: Verification code must be a 6-digit number'
+          example: '482913'
+    VerifyResetOtpResponse:
+      type: object
+      properties:
+        message: { type: string, example: Verification code confirmed }
+        resetToken: { type: string, description: Opaque one-time reset token (64 hex characters) for POST /api/auth/forgot-password/reset }
+        expiresIn: { type: integer, description: Reset session lifetime in seconds, example: 600 }
+    ResetPasswordInput:
+      type: object
+      required: [resetToken, newPassword, confirmPassword]
+      properties:
+        resetToken: { type: string, description: 'Trimmed. Message: Reset token is required' }
+        newPassword: { type: string, minLength: 8, maxLength: 72, description: 'Not trimmed. Same length rule as register. Message: Password must be between 8 and 72 characters' }
+        confirmPassword: { type: string, description: 'Not trimmed. Messages: Please confirm your new password / Passwords do not match' }
 
     Application:
       type: object

@@ -324,16 +324,42 @@
     "message": "Unable to send verification email. Please try again"
   },
   "POST /api/auth/forgot-password (request body)": {
-    "username": "thao_nguyen",
+    "email": "anh@example.com"
+  },
+  "POST /api/auth/forgot-password (response 200)": {
+    "message": "Password reset code sent to your email",
+    "email": "anh@example.com",
+    "expiresIn": 600,
+    "resendAfter": 60
+  },
+  "error 404 (forgot password, email not found)": {
+    "code": "USER_NOT_FOUND",
+    "message": "No account was found with this email."
+  },
+  "POST /api/auth/forgot-password/verify-otp (request body)": {
+    "email": "anh@example.com",
+    "code": "482913"
+  },
+  "POST /api/auth/forgot-password/verify-otp (response 200)": {
+    "message": "Verification code confirmed",
+    "resetToken": "<opaque-one-time-reset-token>",
+    "expiresIn": 600
+  },
+  "POST /api/auth/forgot-password/reset (request body)": {
+    "resetToken": "<opaque-one-time-reset-token>",
     "newPassword": "CareerDock#27",
     "confirmPassword": "CareerDock#27"
   },
-  "POST /api/auth/forgot-password (response 200)": {
+  "POST /api/auth/forgot-password/reset (response 200)": {
     "message": "Password reset successfully. Please sign in."
   },
-  "error 404 (forgot password, username not found)": {
-    "code": "USER_NOT_FOUND",
-    "message": "No account was found with this username."
+  "error 400 (invalid reset token)": {
+    "code": "INVALID_RESET_TOKEN",
+    "message": "Invalid or expired reset token"
+  },
+  "error 400 (reset token expired)": {
+    "code": "RESET_TOKEN_EXPIRED",
+    "message": "Your reset session has expired. Please request a new code"
   },
   "PATCH /api/auth/me (request body)": {
     "fullName": "Nguyen Minh Anh",
