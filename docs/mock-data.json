@@ -2,17 +2,36 @@
   "_note": "Fake data that follows docs/openapi.yaml (Sprint 1 and Sprint 2). Frontend devs can import it while the backend is not ready. Keys are the request (method + URL). Every request except register, login and forgot-password needs the header Authorization: Bearer <token>. 'Today' is 2026-12-11 in the Sprint 1 samples and 2026-12-17 in the Sprint 2 samples (interviews, follow-ups).",
   "POST /api/auth/register (request body)": {
     "fullName": "Nguyen Minh Anh",
-    "username": "thao_nguyen",
+    "email": "anh@example.com",
     "password": "CareerDock#26"
   },
-  "POST /api/auth/register (response 201)": {
+  "POST /api/auth/register (response 202)": {
+    "message": "Verification code sent to your email",
+    "email": "anh@example.com",
+    "expiresIn": 600,
+    "resendAfter": 60
+  },
+  "POST /api/auth/verify-email (request body)": {
+    "email": "anh@example.com",
+    "code": "482913"
+  },
+  "POST /api/auth/verify-email (response 201)": {
     "id": 1,
     "fullName": "Nguyen Minh Anh",
-    "username": "thao_nguyen",
+    "email": "anh@example.com",
     "createdAt": "2026-12-11T09:00:00+07:00"
   },
+  "POST /api/auth/resend-verification (request body)": {
+    "email": "anh@example.com"
+  },
+  "POST /api/auth/resend-verification (response 200)": {
+    "message": "Verification code resent to your email",
+    "email": "anh@example.com",
+    "expiresIn": 600,
+    "resendAfter": 60
+  },
   "POST /api/auth/login (request body)": {
-    "username": "thao_nguyen",
+    "email": "anh@example.com",
     "password": "CareerDock#26"
   },
   "POST /api/auth/login (response 200)": {
@@ -24,7 +43,7 @@
   "GET /api/auth/me": {
     "id": 1,
     "fullName": "Nguyen Minh Anh",
-    "username": "thao_nguyen",
+    "email": "anh@example.com",
     "createdAt": "2026-12-11T09:00:00+07:00"
   },
   "GET /api/applications?page=1&pageSize=10": {
@@ -270,15 +289,39 @@
   },
   "error 401 (login failed)": {
     "code": "INVALID_CREDENTIALS",
-    "message": "Invalid username or password"
+    "message": "Invalid email or password"
+  },
+  "error 400 (invalid verification code)": {
+    "code": "INVALID_VERIFICATION_CODE",
+    "message": "Invalid verification code"
+  },
+  "error 400 (verification code expired)": {
+    "code": "VERIFICATION_EXPIRED",
+    "message": "Verification code has expired. Please request a new code"
+  },
+  "error 400 (verification max attempts)": {
+    "code": "VERIFICATION_MAX_ATTEMPTS",
+    "message": "Too many invalid attempts. Please request a new code"
   },
   "error 404": {
     "code": "NOT_FOUND",
     "message": "Application not found"
   },
-  "error 409 (username taken)": {
-    "code": "USERNAME_TAKEN",
-    "message": "This username is already registered"
+  "error 404 (resend verification, no pending record)": {
+    "code": "NOT_FOUND",
+    "message": "No pending registration found for this email"
+  },
+  "error 409 (email taken)": {
+    "code": "EMAIL_TAKEN",
+    "message": "This email is already registered"
+  },
+  "error 429 (resend cooldown)": {
+    "code": "TOO_MANY_REQUESTS",
+    "message": "Please wait before requesting another verification code"
+  },
+  "error 502 (email send failed)": {
+    "code": "EMAIL_SEND_FAILED",
+    "message": "Unable to send verification email. Please try again"
   },
   "POST /api/auth/forgot-password (request body)": {
     "username": "thao_nguyen",

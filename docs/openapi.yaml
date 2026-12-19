@@ -48,7 +48,11 @@ paths:
   /api/auth/register:
     post:
       tags: [Auth]
-      summary: Create an account (no token is returned, the user logs in next)
+      summary: Start registration and send a 6-digit email verification OTP
+      description: |
+        Validates `fullName`, `email`, and `password`, stores a pending registration with a SHA-256 hashed 6-digit OTP
+        (never plain text), and sends the code via email (Brevo). The user account is **not** created until
+        `POST /api/auth/verify-email` succeeds.
       security: []
       requestBody:
         required: true
@@ -56,23 +60,123 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/RegisterInput' }
       responses:
-        '201':
-          description: Account created. passwordHash is never returned.
+        '202':
+          description: Verification code sent to the provided email. No user account exists yet.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/User' }
+              schema: { $ref: '#/components/schemas/OtpSentResponse' }
+              example:
+                message: Verification code sent to your email
+                email: anh@example.com
+                expiresIn: 600
+                resendAfter: 60
         '400': { $ref: '#/components/responses/ValidationError' }
         '409':
-          description: Username already exists (compared after trimming and lowercasing)
+          description: Email already exists in `users` (compared after trimming and lowercasing)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { code: USERNAME_TAKEN, message: This username is already registered }
+              example: { code: EMAIL_TAKEN, message: This email is already registered }
+        '429':
+          description: Resend cooldown has not elapsed yet for a pending registration (default 60 seconds)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: TOO_MANY_REQUESTS, message: Please wait before requesting another verification code }
+        '502':
+          description: Email provider rejected the request or could not be reached
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: EMAIL_SEND_FAILED, message: Unable to send verification email. Please try again }
+
+  /api/auth/verify-email:
+    post:
+      tags: [Auth]
+      summary: Verify the 6-digit email OTP and create the user account
+      description: |
+        Checks the SHA-256 hash of `email:code` against `pending_registrations` in constant time.
+        Each wrong code increments `attempts` (max 5). When valid, atomically deletes the pending record
+        and creates the verified user in `users`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyEmailInput' }
+      responses:
+        '201':
+          description: Email verified and account created. passwordHash is never returned.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400':
+          description: Validation error, invalid/missing OTP, expired OTP, or max attempts reached
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalidCode:
+                  summary: Wrong or missing pending OTP
+                  value: { code: INVALID_VERIFICATION_CODE, message: Invalid verification code }
+                expired:
+                  summary: OTP expired (after 10 minutes)
+                  value: { code: VERIFICATION_EXPIRED, message: Verification code has expired. Please request a new code }
+                maxAttempts:
+                  summary: Too many invalid attempts (max 5)
+                  value: { code: VERIFICATION_MAX_ATTEMPTS, message: Too many invalid attempts. Please request a new code }
+        '409':
+          description: Email was registered concurrently before verification finished
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: EMAIL_TAKEN, message: This email is already registered }
+
+  /api/auth/resend-verification:
+    post:
+      tags: [Auth]
+      summary: Resend a fresh 6-digit OTP for a pending registration
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResendVerificationInput' }
+      responses:
+        '200':
+          description: Fresh verification code sent. Previous code is invalidated and attempts are reset to 0.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpSentResponse' }
+              example:
+                message: Verification code resent to your email
+                email: anh@example.com
+                expiresIn: 600
+                resendAfter: 60
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404':
+          description: No pending registration exists for this email
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: NOT_FOUND, message: No pending registration found for this email }
+        '429':
+          description: Resend cooldown has not elapsed yet (default 60 seconds)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: TOO_MANY_REQUESTS, message: Please wait before requesting another verification code }
+        '502':
+          description: Email provider rejected the request or could not be reached
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: EMAIL_SEND_FAILED, message: Unable to send verification email. Please try again }
 
   /api/auth/login:
     post:
       tags: [Auth]
-      summary: Log in with username and password
+      summary: Log in with email and password
       security: []
       requestBody:
         required: true
@@ -93,11 +197,11 @@ paths:
               schema: { $ref: '#/components/schemas/LoginResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401':
-          description: Wrong username or password (generic message, never says which one is wrong)
+          description: Wrong email or password (generic message, never says which one is wrong)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { code: INVALID_CREDENTIALS, message: Invalid username or password }
+              example: { code: INVALID_CREDENTIALS, message: Invalid email or password }
 
   /api/auth/refresh:
     post:
@@ -615,26 +719,43 @@ components:
       properties:
         id: { type: integer, example: 1 }
         fullName: { type: string, example: Nguyen Minh Anh }
-        username: { type: string, example: thao_nguyen }
+        email: { type: string, format: email, example: anh@example.com }
         createdAt: { type: string, format: date-time }
     RegisterInput:
       type: object
-      required: [fullName, username, password]
+      required: [fullName, email, password]
       properties:
         fullName: { type: string, minLength: 2, maxLength: 100, description: Trimmed, example: Nguyen Minh Anh }
-        username:
+        email:
           type: string
-          minLength: 3
-          maxLength: 30
-          pattern: '^[A-Za-z0-9_]+$'
-          description: Letters, digits and underscore only. Trimmed and stored in lowercase, unique ignoring case.
-          example: thao_nguyen
+          format: email
+          maxLength: 254
+          description: Trimmed and stored in lowercase, unique ignoring case.
+          example: anh@example.com
         password: { type: string, minLength: 8, maxLength: 72, description: Not trimmed. Stored only as a hash., example: CareerDock#26 }
+    VerifyEmailInput:
+      type: object
+      required: [email, code]
+      properties:
+        email: { type: string, format: email, maxLength: 254, example: anh@example.com }
+        code: { type: string, pattern: '^\d{6}$', description: 6-digit numeric OTP sent to the email, example: '482913' }
+    ResendVerificationInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254, example: anh@example.com }
+    OtpSentResponse:
+      type: object
+      properties:
+        message: { type: string, example: Verification code sent to your email }
+        email: { type: string, format: email, example: anh@example.com }
+        expiresIn: { type: integer, description: OTP lifetime in seconds, example: 600 }
+        resendAfter: { type: integer, description: Cooldown before resending in seconds, example: 60 }
     LoginInput:
       type: object
-      required: [username, password]
+      required: [email, password]
       properties:
-        username: { type: string, example: thao_nguyen }
+        email: { type: string, format: email, maxLength: 254, example: anh@example.com }
         password: { type: string }
     LoginResponse:
       type: object
