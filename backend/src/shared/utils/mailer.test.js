@@ -131,4 +131,26 @@ describe('mailer', () => {
       code: 'EMAIL_SEND_FAILED',
     });
   });
+
+  it('sends password reset OTP email via Brevo HTTP API with escaped HTML content', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await mailer.sendPasswordResetOtpEmail({
+      to: 'anh@example.com',
+      fullName: 'Nguyen <Anh>',
+      otp: '654321',
+      expiresInMinutes: 10,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.subject).toBe('Reset your CareerDock password');
+    expect(body.textContent).toContain('654321');
+    expect(body.textContent).toContain('password reset');
+    expect(body.htmlContent).toContain('Nguyen &lt;Anh&gt;');
+  });
 });

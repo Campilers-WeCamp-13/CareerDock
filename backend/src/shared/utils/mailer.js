@@ -97,7 +97,33 @@ async function sendVerificationOtpEmail({ to, fullName, otp, expiresInMinutes })
   await sendEmail({ to, subject, textContent, htmlContent });
 }
 
+/**
+ * Send a 6-digit password reset OTP to an existing user.
+ */
+async function sendPasswordResetOtpEmail({ to, fullName, otp, expiresInMinutes }) {
+  const safeName = escapeHtml(fullName);
+  const subject = 'Reset your CareerDock password';
+  const textContent = [
+    `Hi ${fullName},`,
+    '',
+    `Your CareerDock password reset code is: ${otp}`,
+    '',
+    `This code expires in ${expiresInMinutes} minutes.`,
+    'If you did not request a password reset, you can safely ignore this email.',
+  ].join('\n');
+  const htmlContent = [
+    `<p>Hi ${safeName},</p>`,
+    `<p>Your CareerDock password reset code is:</p>`,
+    `<p style="font-size:24px;font-weight:bold;letter-spacing:4px;">${otp}</p>`,
+    `<p>This code expires in ${expiresInMinutes} minutes.</p>`,
+    `<p>If you did not request a password reset, you can safely ignore this email.</p>`,
+  ].join('');
+
+  await sendEmail({ to, subject, textContent, htmlContent });
+}
+
 module.exports = {
   sendEmail,
   sendVerificationOtpEmail,
+  sendPasswordResetOtpEmail,
 };

@@ -99,6 +99,48 @@ describe('auth.validation', () => {
     }
   });
 
+  it('validates forgot-password, verify-otp, and reset payloads', () => {
+    expect(authValidation.validateForgotPasswordBody({ email: '  Anh@Example.COM ' })).toEqual({
+      email: 'anh@example.com',
+    });
+
+    expect(
+      authValidation.validateVerifyResetOtpBody({ email: '  Anh@Example.COM ', code: ' 654321 ' })
+    ).toEqual({
+      email: 'anh@example.com',
+      code: '654321',
+    });
+
+    expect(
+      authValidation.validateResetPasswordBody({
+        resetToken: '  abc123  ',
+        newPassword: '  NewPass#26  ',
+        confirmPassword: '  NewPass#26  ',
+      })
+    ).toEqual({
+      resetToken: 'abc123',
+      newPassword: '  NewPass#26  ',
+      confirmPassword: '  NewPass#26  ',
+    });
+
+    try {
+      authValidation.validateResetPasswordBody({
+        resetToken: ' ',
+        newPassword: 'short',
+        confirmPassword: 'other',
+      });
+      expect.unreachable('Expected validation to throw');
+    } catch (err) {
+      expect(err.status).toBe(400);
+      expect(err.code).toBe('VALIDATION_ERROR');
+      expect(err.errors.map((item) => item.field)).toEqual([
+        'resetToken',
+        'newPassword',
+        'confirmPassword',
+      ]);
+    }
+  });
+
   it('normalizes login email and throws 400 VALIDATION_ERROR for null or missing fields', () => {
     expect(
       authValidation.validateLoginBody({
@@ -968,6 +1010,317 @@ describe('auth routes & service', () => {
     expect(clearedCookie).toContain('HttpOnly');
     expect(clearedCookie).toContain('Path=/api/auth');
     expect(clearedCookie).toContain('SameSite=Lax');
+  });
+
+  it('POST /api/auth/forgot-password sends OTP, upserts passwordReset, and returns 200', async () => {
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce({
+      id: 7,
+      fullName: 'Nguyen Minh Anh',
+      email: 'anh@example.com',
+    });
+    vi.spyOn(prisma.passwordReset, 'findUnique').mockResolvedValueOnce(null);
+    const sendOtpSpy = vi.spyOn(mailer, 'sendPasswordResetOtpEmail').mockResolvedValueOnce();
+    const upsertSpy = vi.spyOn(prisma.passwordReset, 'upsert').mockResolvedValueOnce({ id: 3 });
+
+    const res = await request(app).post('/api/auth/forgot-password').send({
+      email: '  Anh@Example.COM ',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      message: 'Password reset code sent to your email',
+      email: 'anh@example.com',
+      expiresIn: 600,
+      resendAfter: 60,
+    });
+    expect(sendOtpSpy).toHaveBeenCalledTimes(1);
+    const otp = sendOtpSpy.mock.calls[0][0].otp;
+    expect(otp).toMatch(/^\d{6}$/);
+
+    expect(upsertSpy).toHaveBeenCalledTimes(1);
+    const arg = upsertSpy.mock.calls[0][0];
+    expect(arg.where).toEqual({ userId: 7 });
+    expect(arg.create.codeHash).toBe(authService.hashResetCode('anh@example.com', otp));
+    expect(arg.create.verifiedAt).toBeNull();
+    expect(arg.create.resetTokenHash).toBeNull();
+    expect(arg.update.verifiedAt).toBeNull();
+    expect(arg.update.resetTokenHash).toBeNull();
+  });
+
+  it('POST /api/auth/forgot-password returns 404 USER_NOT_FOUND when email does not exist', async () => {
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce(null);
+    const sendOtpSpy = vi.spyOn(mailer, 'sendPasswordResetOtpEmail');
+
+    const res = await request(app).post('/api/auth/forgot-password').send({
+      email: 'missing@example.com',
+    });
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({
+      code: 'USER_NOT_FOUND',
+      message: 'No account was found with this email.',
+    });
+    expect(sendOtpSpy).not.toHaveBeenCalled();
+  });
+
+  it('POST /api/auth/forgot-password returns 429 inside resend cooldown', async () => {
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce({
+      id: 7,
+      fullName: 'Nguyen Minh Anh',
+      email: 'anh@example.com',
+    });
+    vi.spyOn(prisma.passwordReset, 'findUnique').mockResolvedValueOnce({
+      id: 3,
+      lastSentAt: new Date(Date.now() - 10 * 1000),
+    });
+    const sendOtpSpy = vi.spyOn(mailer, 'sendPasswordResetOtpEmail');
+
+    const res = await request(app).post('/api/auth/forgot-password').send({
+      email: 'anh@example.com',
+    });
+
+    expect(res.status).toBe(429);
+    expect(res.body.code).toBe('TOO_MANY_REQUESTS');
+    expect(sendOtpSpy).not.toHaveBeenCalled();
+  });
+
+  it('POST /api/auth/forgot-password returns 502 and does not upsert when email send fails', async () => {
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce({
+      id: 7,
+      fullName: 'Nguyen Minh Anh',
+      email: 'anh@example.com',
+    });
+    vi.spyOn(prisma.passwordReset, 'findUnique').mockResolvedValueOnce(null);
+    vi.spyOn(mailer, 'sendPasswordResetOtpEmail').mockRejectedValueOnce(
+      new AppError(502, 'EMAIL_SEND_FAILED', 'Unable to send verification email. Please try again')
+    );
+    const upsertSpy = vi.spyOn(prisma.passwordReset, 'upsert');
+
+    const res = await request(app).post('/api/auth/forgot-password').send({
+      email: 'anh@example.com',
+    });
+
+    expect(res.status).toBe(502);
+    expect(res.body.code).toBe('EMAIL_SEND_FAILED');
+    expect(upsertSpy).not.toHaveBeenCalled();
+  });
+
+  it('POST /api/auth/forgot-password/verify-otp confirms OTP and returns one-time resetToken', async () => {
+    const email = 'anh@example.com';
+    const otp = '654321';
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce({ id: 7 });
+    vi.spyOn(prisma.passwordReset, 'findUnique').mockResolvedValueOnce({
+      id: 3,
+      userId: 7,
+      codeHash: authService.hashResetCode(email, otp),
+      attempts: 0,
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+      verifiedAt: null,
+      resetTokenHash: null,
+    });
+    const updateSpy = vi.spyOn(prisma.passwordReset, 'update').mockResolvedValueOnce({ id: 3 });
+
+    const res = await request(app).post('/api/auth/forgot-password/verify-otp').send({
+      email: '  Anh@Example.COM ',
+      code: ' 654321 ',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      message: 'Verification code confirmed',
+      resetToken: expect.stringMatching(/^[a-f0-9]{64}$/),
+      expiresIn: 600,
+    });
+    expect(updateSpy).toHaveBeenCalledWith({
+      where: { id: 3 },
+      data: {
+        verifiedAt: expect.any(Date),
+        resetTokenHash: authService.hashResetToken(res.body.resetToken),
+        expiresAt: expect.any(Date),
+      },
+    });
+  });
+
+  it('POST /api/auth/forgot-password/verify-otp rejects wrong code and increments attempts', async () => {
+    vi.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce({ id: 7 });
+    vi.spyOn(prisma.passwordReset, 'findUnique').mockResolvedValueOnce({
+      id: 3,
+      userId: 7,
+      codeHash: authService.hashResetCode('anh@example.com', '111111'),
+      attempts: 2,
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+      verifiedAt: null,
+    });
+    const updateSpy = vi.spyOn(prisma.passwordReset, 'update').mockResolvedValueOnce({ id: 3 });
+
+    const res = await request(app).post('/api/auth/forgot-password/verify-otp').send({
+      email: 'anh@example.com',
+      code: '999999',
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('INVALID_VERIFICATION_CODE');
+    expect(updateSpy).toHaveBeenCalledWith({
+      where: { id: 3 },
+      data: { attempts: { increment: 1 } },
+    });
+  });
+
+  it('POST /api/auth/forgot-password/verify-otp rejects expired, max-attempt, and already-verified OTP', async () => {
+    vi.spyOn(prisma.user, 'findUnique')
+      .mockResolvedValueOnce({ id: 7 })
+      .mockResolvedValueOnce({ id: 7 })
+      .mockResolvedValueOnce({ id: 7 });
+    vi.spyOn(prisma.passwordReset, 'findUnique')
+      .mockResolvedValueOnce({
+        id: 3,
+        expiresAt: new Date(Date.now() - 1000),
+        attempts: 0,
+        verifiedAt: null,
+      })
+      .mockResolvedValueOnce({
+        id: 3,
+        expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+        attempts: 5,
+        verifiedAt: null,
+      })
+      .mockResolvedValueOnce({
+        id: 3,
+        expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+        attempts: 0,
+        verifiedAt: new Date(),
+      });
+
+    const expiredRes = await request(app)
+      .post('/api/auth/forgot-password/verify-otp')
+      .send({ email: 'anh@example.com', code: '123456' });
+    expect(expiredRes.status).toBe(400);
+    expect(expiredRes.body.code).toBe('VERIFICATION_EXPIRED');
+
+    const maxRes = await request(app)
+      .post('/api/auth/forgot-password/verify-otp')
+      .send({ email: 'anh@example.com', code: '123456' });
+    expect(maxRes.status).toBe(400);
+    expect(maxRes.body.code).toBe('VERIFICATION_MAX_ATTEMPTS');
+
+    const replayedRes = await request(app)
+      .post('/api/auth/forgot-password/verify-otp')
+      .send({ email: 'anh@example.com', code: '123456' });
+    expect(replayedRes.status).toBe(400);
+    expect(replayedRes.body.code).toBe('INVALID_VERIFICATION_CODE');
+  });
+
+  it('POST /api/auth/forgot-password/reset updates password, deletes reset row, and revokes all refresh tokens', async () => {
+    const rawToken = 'f'.repeat(64);
+    const tokenHash = authService.hashResetToken(rawToken);
+    vi.spyOn(prisma.passwordReset, 'findUnique').mockResolvedValueOnce({
+      id: 3,
+      userId: 7,
+      verifiedAt: new Date(),
+      resetTokenHash: tokenHash,
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+    });
+    vi.spyOn(prisma, '$transaction').mockImplementationOnce(async (callback) => callback(prisma));
+    const deleteManySpy = vi
+      .spyOn(prisma.passwordReset, 'deleteMany')
+      .mockResolvedValueOnce({ count: 1 });
+    const userUpdateSpy = vi.spyOn(prisma.user, 'update').mockResolvedValueOnce({ id: 7 });
+    const revokeSpy = vi
+      .spyOn(prisma.refreshToken, 'updateMany')
+      .mockResolvedValueOnce({ count: 2 });
+
+    const res = await request(app).post('/api/auth/forgot-password/reset').send({
+      resetToken: rawToken,
+      newPassword: 'NewPassword#26',
+      confirmPassword: 'NewPassword#26',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      message: 'Password reset successfully. Please sign in.',
+    });
+    expect(deleteManySpy).toHaveBeenCalledWith({
+      where: { id: 3, resetTokenHash: tokenHash },
+    });
+    const updatedHash = userUpdateSpy.mock.calls[0][0].data.passwordHash;
+    expect(updatedHash).not.toBe('NewPassword#26');
+    expect(await bcrypt.compare('NewPassword#26', updatedHash)).toBe(true);
+    expect(revokeSpy).toHaveBeenCalledWith({
+      where: { userId: 7, revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+  });
+
+  it('POST /api/auth/forgot-password/reset rejects invalid, expired, unverified, and raced reset tokens', async () => {
+    const rawToken = 'e'.repeat(64);
+    const tokenHash = authService.hashResetToken(rawToken);
+
+    vi.spyOn(prisma.passwordReset, 'findUnique')
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: 3,
+        userId: 7,
+        verifiedAt: null,
+        resetTokenHash: tokenHash,
+        expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+      })
+      .mockResolvedValueOnce({
+        id: 3,
+        userId: 7,
+        verifiedAt: new Date(),
+        resetTokenHash: tokenHash,
+        expiresAt: new Date(Date.now() - 1000),
+      })
+      .mockResolvedValueOnce({
+        id: 3,
+        userId: 7,
+        verifiedAt: new Date(),
+        resetTokenHash: tokenHash,
+        expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+      });
+    const deleteManySpy = vi
+      .spyOn(prisma.passwordReset, 'deleteMany')
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+    vi.spyOn(prisma, '$transaction').mockImplementationOnce(async (callback) => callback(prisma));
+    const userUpdateSpy = vi.spyOn(prisma.user, 'update');
+    const revokeSpy = vi.spyOn(prisma.refreshToken, 'updateMany');
+
+    const missingRes = await request(app).post('/api/auth/forgot-password/reset').send({
+      resetToken: rawToken,
+      newPassword: 'NewPassword#26',
+      confirmPassword: 'NewPassword#26',
+    });
+    expect(missingRes.status).toBe(400);
+    expect(missingRes.body.code).toBe('INVALID_RESET_TOKEN');
+
+    const unverifiedRes = await request(app).post('/api/auth/forgot-password/reset').send({
+      resetToken: rawToken,
+      newPassword: 'NewPassword#26',
+      confirmPassword: 'NewPassword#26',
+    });
+    expect(unverifiedRes.status).toBe(400);
+    expect(unverifiedRes.body.code).toBe('INVALID_RESET_TOKEN');
+
+    const expiredRes = await request(app).post('/api/auth/forgot-password/reset').send({
+      resetToken: rawToken,
+      newPassword: 'NewPassword#26',
+      confirmPassword: 'NewPassword#26',
+    });
+    expect(expiredRes.status).toBe(400);
+    expect(expiredRes.body.code).toBe('RESET_TOKEN_EXPIRED');
+
+    const raceRes = await request(app).post('/api/auth/forgot-password/reset').send({
+      resetToken: rawToken,
+      newPassword: 'NewPassword#26',
+      confirmPassword: 'NewPassword#26',
+    });
+    expect(raceRes.status).toBe(400);
+    expect(raceRes.body.code).toBe('INVALID_RESET_TOKEN');
+
+    expect(deleteManySpy).toHaveBeenCalledTimes(2);
+    expect(userUpdateSpy).not.toHaveBeenCalled();
+    expect(revokeSpy).not.toHaveBeenCalled();
   });
 
   it('POST /api/auth/logout is idempotent when refreshToken cookie is missing', async () => {

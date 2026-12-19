@@ -67,6 +67,24 @@ async function resendVerification(req, res) {
   res.status(200).json(result);
 }
 
+async function forgotPassword(req, res) {
+  const input = authValidation.validateForgotPasswordBody(req.body);
+  const result = await authService.requestPasswordReset(input);
+  res.status(200).json(result);
+}
+
+async function verifyResetOtp(req, res) {
+  const input = authValidation.validateVerifyResetOtpBody(req.body);
+  const result = await authService.verifyPasswordResetOtp(input);
+  res.status(200).json(result);
+}
+
+async function resetPassword(req, res) {
+  const input = authValidation.validateResetPasswordBody(req.body);
+  const result = await authService.resetPassword(input);
+  res.status(200).json(result);
+}
+
 async function login(req, res) {
   const input = authValidation.validateLoginBody(req.body);
   const result = await authService.login(input);
@@ -111,6 +129,9 @@ module.exports = {
   register,
   verifyEmail,
   resendVerification,
+  forgotPassword,
+  verifyResetOtp,
+  resetPassword,
   login,
   refresh,
   logout,

@@ -19,6 +19,7 @@ model User {
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz
   applications    Application[]
   refreshTokens   RefreshToken[]
+  passwordReset   PasswordReset?
 
   @@map("users")
 }
@@ -36,6 +37,23 @@ model PendingRegistration {
 
   @@index([expiresAt], map: "idx_pending_registrations_expires_at")
   @@map("pending_registrations")
+}
+
+model PasswordReset {
+  id             Int       @id @default(autoincrement())
+  userId         Int       @unique @map("user_id")
+  codeHash       String    @map("code_hash") @db.VarChar(64)
+  attempts       Int       @default(0)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz
+  lastSentAt     DateTime  @map("last_sent_at") @db.Timestamptz
+  verifiedAt     DateTime? @map("verified_at") @db.Timestamptz
+  resetTokenHash String?   @unique @map("reset_token_hash") @db.VarChar(64)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt], map: "idx_password_resets_expires_at")
+  @@map("password_resets")
 }
 
 model RefreshToken {

@@ -107,6 +107,72 @@ function validateResendVerificationBody(body) {
 }
 
 /**
+ * Validate and normalize POST /api/auth/forgot-password payload.
+ */
+function validateForgotPasswordBody(body) {
+  const payload = normalizeBody(body);
+  const errors = [];
+  const email = normalizeEmail(payload.email);
+
+  validateEmailField(email, errors);
+
+  if (errors.length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Some fields are invalid', errors);
+  }
+
+  return { email };
+}
+
+/**
+ * Validate and normalize POST /api/auth/forgot-password/verify-otp payload.
+ */
+function validateVerifyResetOtpBody(body) {
+  return validateVerifyEmailBody(body);
+}
+
+/**
+ * Validate POST /api/auth/forgot-password/reset payload.
+ */
+function validateResetPasswordBody(body) {
+  const payload = normalizeBody(body);
+  const errors = [];
+  const resetToken =
+    typeof payload.resetToken === 'string' ? payload.resetToken.trim() : '';
+  const newPassword = typeof payload.newPassword === 'string' ? payload.newPassword : '';
+  const confirmPassword =
+    typeof payload.confirmPassword === 'string' ? payload.confirmPassword : '';
+
+  if (!resetToken) {
+    errors.push({ field: 'resetToken', message: 'Reset token is required' });
+  }
+
+  if (newPassword.length < 8 || newPassword.length > 72) {
+    errors.push({
+      field: 'newPassword',
+      message: 'Password must be between 8 and 72 characters',
+    });
+  }
+
+  if (!confirmPassword) {
+    errors.push({
+      field: 'confirmPassword',
+      message: 'Please confirm your new password',
+    });
+  } else if (confirmPassword !== newPassword) {
+    errors.push({
+      field: 'confirmPassword',
+      message: 'Passwords do not match',
+    });
+  }
+
+  if (errors.length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Some fields are invalid', errors);
+  }
+
+  return { resetToken, newPassword, confirmPassword };
+}
+
+/**
  * Validate POST /api/auth/login payload.
  */
 function validateLoginBody(body) {
@@ -132,5 +198,8 @@ module.exports = {
   validateRegisterBody,
   validateVerifyEmailBody,
   validateResendVerificationBody,
+  validateForgotPasswordBody,
+  validateVerifyResetOtpBody,
+  validateResetPasswordBody,
   validateLoginBody,
 };

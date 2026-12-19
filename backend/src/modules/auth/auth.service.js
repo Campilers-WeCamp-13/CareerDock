@@ -11,6 +11,7 @@ const {
 
 const BCRYPT_SALT_ROUNDS = 10;
 const REFRESH_TOKEN_BYTES = 48;
+const RESET_TOKEN_BYTES = 32;
 const MS_PER_SECOND = 1000;
 const MS_PER_MINUTE = 60 * MS_PER_SECOND;
 const MS_PER_DAY = 24 * 60 * MS_PER_MINUTE;
@@ -34,6 +35,27 @@ function isUniqueViolation(err) {
  */
 function hashVerificationCode(email, code) {
   return crypto.createHash('sha256').update(`${email}:${code}`).digest('hex');
+}
+
+/**
+ * Hash a 6-digit password reset OTP bound to its target email.
+ */
+function hashResetCode(email, code) {
+  return crypto.createHash('sha256').update(`reset:${email}:${code}`).digest('hex');
+}
+
+/**
+ * Hash a one-time password reset token with SHA-256 so plain tokens are never stored.
+ */
+function hashResetToken(token) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+/**
+ * Generate a cryptographically random opaque password reset token.
+ */
+function generateResetToken() {
+  return crypto.randomBytes(RESET_TOKEN_BYTES).toString('hex');
 }
 
 /**
@@ -252,6 +274,192 @@ async function resendVerification({ email }) {
 }
 
 /**
+ * Step 1: Send (or resend) a 6-digit password reset OTP to an existing user's email.
+ */
+async function requestPasswordReset({ email }) {
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, fullName: true, email: true },
+  });
+
+  if (!user) {
+    throw new AppError(404, 'USER_NOT_FOUND', 'No account was found with this email.');
+  }
+
+  const now = new Date();
+  const existingReset = await prisma.passwordReset.findUnique({
+    where: { userId: user.id },
+    select: { id: true, lastSentAt: true },
+  });
+
+  if (existingReset) {
+    assertResendCooldownElapsed(existingReset.lastSentAt, now);
+  }
+
+  const otp = generateOtpCode();
+  const codeHash = hashResetCode(email, otp);
+  const expiresAt = new Date(now.getTime() + env.emailOtpTtlMinutes * MS_PER_MINUTE);
+
+  await mailer.sendPasswordResetOtpEmail({
+    to: user.email,
+    fullName: user.fullName,
+    otp,
+    expiresInMinutes: env.emailOtpTtlMinutes,
+  });
+
+  await prisma.passwordReset.upsert({
+    where: { userId: user.id },
+    create: {
+      userId: user.id,
+      codeHash,
+      attempts: 0,
+      expiresAt,
+      lastSentAt: now,
+      verifiedAt: null,
+      resetTokenHash: null,
+    },
+    update: {
+      codeHash,
+      attempts: 0,
+      expiresAt,
+      lastSentAt: now,
+      verifiedAt: null,
+      resetTokenHash: null,
+    },
+  });
+
+  return {
+    message: 'Password reset code sent to your email',
+    email: user.email,
+    expiresIn: env.emailOtpTtlMinutes * 60,
+    resendAfter: env.emailResendCooldownSeconds,
+  };
+}
+
+/**
+ * Step 2: Verify the password reset OTP and exchange it for a one-time resetToken.
+ */
+async function verifyPasswordResetOtp({ email, code }) {
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+
+  if (!user) {
+    throw new AppError(
+      400,
+      'INVALID_VERIFICATION_CODE',
+      'Invalid or expired verification code'
+    );
+  }
+
+  const resetRecord = await prisma.passwordReset.findUnique({
+    where: { userId: user.id },
+  });
+
+  if (!resetRecord || resetRecord.verifiedAt) {
+    throw new AppError(
+      400,
+      'INVALID_VERIFICATION_CODE',
+      'Invalid or expired verification code'
+    );
+  }
+
+  const now = new Date();
+  if (resetRecord.expiresAt <= now) {
+    throw new AppError(
+      400,
+      'VERIFICATION_EXPIRED',
+      'Verification code has expired. Please request a new code'
+    );
+  }
+
+  if (resetRecord.attempts >= env.emailOtpMaxAttempts) {
+    throw new AppError(
+      400,
+      'VERIFICATION_MAX_ATTEMPTS',
+      'Too many invalid attempts. Please request a new code'
+    );
+  }
+
+  const providedHash = hashResetCode(email, code);
+  if (!verifyCodeHash(resetRecord.codeHash, providedHash)) {
+    await prisma.passwordReset.update({
+      where: { id: resetRecord.id },
+      data: { attempts: { increment: 1 } },
+    });
+    throw new AppError(400, 'INVALID_VERIFICATION_CODE', 'Invalid verification code');
+  }
+
+  const resetToken = generateResetToken();
+  const resetTokenHash = hashResetToken(resetToken);
+  const expiresAt = new Date(now.getTime() + env.emailOtpTtlMinutes * MS_PER_MINUTE);
+
+  await prisma.passwordReset.update({
+    where: { id: resetRecord.id },
+    data: {
+      verifiedAt: now,
+      resetTokenHash,
+      expiresAt,
+    },
+  });
+
+  return {
+    message: 'Verification code confirmed',
+    resetToken,
+    expiresIn: env.emailOtpTtlMinutes * 60,
+  };
+}
+
+/**
+ * Step 3: Update password using a verified one-time resetToken and revoke all active sessions.
+ */
+async function resetPassword({ resetToken, newPassword }) {
+  const tokenHash = hashResetToken(resetToken);
+  const resetRecord = await prisma.passwordReset.findUnique({
+    where: { resetTokenHash: tokenHash },
+  });
+
+  if (!resetRecord || !resetRecord.verifiedAt) {
+    throw new AppError(400, 'INVALID_RESET_TOKEN', 'Invalid or expired reset token');
+  }
+
+  const now = new Date();
+  if (resetRecord.expiresAt <= now) {
+    await prisma.passwordReset.deleteMany({ where: { id: resetRecord.id } });
+    throw new AppError(
+      400,
+      'RESET_TOKEN_EXPIRED',
+      'Your reset session has expired. Please request a new code'
+    );
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, BCRYPT_SALT_ROUNDS);
+
+  await prisma.$transaction(async (tx) => {
+    const deleted = await tx.passwordReset.deleteMany({
+      where: { id: resetRecord.id, resetTokenHash: tokenHash },
+    });
+
+    if (deleted.count === 0) {
+      throw new AppError(400, 'INVALID_RESET_TOKEN', 'Invalid or expired reset token');
+    }
+
+    await tx.user.update({
+      where: { id: resetRecord.userId },
+      data: { passwordHash },
+    });
+
+    await tx.refreshToken.updateMany({
+      where: { userId: resetRecord.userId, revokedAt: null },
+      data: { revokedAt: now },
+    });
+  });
+
+  return { message: 'Password reset successfully. Please sign in.' };
+}
+
+/**
  * Hash a raw refresh token with SHA-256 so plain tokens are never stored in the database.
  */
 function hashRefreshToken(token) {
@@ -422,10 +630,15 @@ module.exports = {
   register,
   verifyEmail,
   resendVerification,
+  requestPasswordReset,
+  verifyPasswordResetOtp,
+  resetPassword,
   login,
   refreshSession,
   logout,
   getCurrentUser,
   hashRefreshToken,
   hashVerificationCode,
+  hashResetCode,
+  hashResetToken,
 };
