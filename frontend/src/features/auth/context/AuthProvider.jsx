@@ -13,6 +13,7 @@ import {
   logout as logoutRequest,
   refresh as refreshRequest,
   getCurrentUser,
+  updateCurrentUser,
 } from '../services/authService';
 
 import {
@@ -32,6 +33,7 @@ export default function AuthProvider({ children }) {
 
   const operationRef = useRef(0);
   const logoutRef = useRef(false);
+  const accountUpdateRef = useRef(null);
 
   const resetAuthentication = useCallback(() => {
     operationRef.current += 1;
@@ -328,6 +330,36 @@ export default function AuthProvider({ children }) {
     }
   }
 
+  // Commit the server's updated profile only to the same active session.
+  async function updateAccount(values) {
+    if (!user || !session || logoutRef.current || isLogoutPending()) {
+      throw new Error('Session is no longer valid.');
+    }
+
+    const operation = operationRef.current;
+    if (accountUpdateRef.current?.operation === operation) {
+      throw new Error('An account update is already in progress.');
+    }
+
+    const flight = { operation };
+    accountUpdateRef.current = flight;
+    try {
+      const updated = await updateCurrentUser(values);
+
+      if (operation !== operationRef.current || logoutRef.current ||
+          isLogoutPending() || !getSession() ||
+          updated?.id !== user.id || typeof updated.fullName !== 'string' ||
+          updated.username !== user.username) {
+        throw new Error('Unable to update the current session.');
+      }
+
+      setUser(updated);
+      return updated;
+    } finally {
+      if (accountUpdateRef.current === flight) accountUpdateRef.current = null;
+    }
+  }
+
   const isAuthenticated = Boolean(user && session);
 
   return (
@@ -340,6 +372,7 @@ export default function AuthProvider({ children }) {
         logoutError,
         login,
         logout,
+        updateAccount,
       }}
     >
       {children}

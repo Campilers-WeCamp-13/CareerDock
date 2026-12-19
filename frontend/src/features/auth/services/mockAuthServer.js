@@ -1,6 +1,11 @@
 
 import { ApiError } from '../../../shared/api/client';
-import { getAccessToken } from '../utils/authSession';
+import { getAccessToken, getSessionGeneration, isLogoutPending } from '../utils/authSession';
+import {
+  createSettingsValues,
+  validateSettings,
+  SETTINGS_NO_CHANGES,
+} from '../../settings/utils/settingsValidation';
 
 import {
   validateRegistration,
@@ -214,11 +219,46 @@ function getCurrentUser() {
   return { ...session.user };
 }
 
+// Mock AccountUpdate: validate the complete patch before changing either field.
+function updateAccount(body) {
+  const current = getCurrentUser();
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+      Object.entries(body).some(([key, value]) =>
+        !['fullName', 'newPassword', 'confirmPassword'].includes(key) || typeof value !== 'string')) {
+    throw new ApiError(400, 'VALIDATION_ERROR');
+  }
+
+  const values = { ...createSettingsValues(current), ...body };
+  const errors = validateSettings(values, current);
+  if (errors.form) {
+    throw new ApiError(400, 'NO_CHANGES', { message: SETTINGS_NO_CHANGES });
+  }
+  checkValidation(errors);
+
+  const updated = { ...current, fullName: values.fullName.trim() };
+  const storedUser = users.find(user =>
+    user.id === current.id && user.username === current.username && user.createdAt === current.createdAt
+  );
+
+  // Mock credentials only exist in this module's memory. A restored snapshot
+  // cannot be used to create credentials for an account that is no longer here.
+  if (values.newPassword && (!storedUser || !credentials.has(current.username))) {
+    throw new ApiError(400, 'MOCK_ACCOUNT_UNAVAILABLE');
+  }
+
+  const session = readMockSession();
+  sessionStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ ...session, user: updated }));
+  if (storedUser) storedUser.fullName = updated.fullName;
+  if (values.newPassword) credentials.set(current.username, values.newPassword);
+  return updated;
+}
+
 export async function mockAuthRequest(
   method,
   path,
   body = {}
 ) {
+  const generation = getSessionGeneration();
   await new Promise(
     resolve => setTimeout(resolve, 500)
   );
@@ -237,6 +277,13 @@ export async function mockAuthRequest(
 
   if (method === 'POST' && path === '/auth/logout') {
     return logoutUser();
+  }
+
+  if (method === 'PATCH' && path === '/auth/me') {
+    if (generation !== getSessionGeneration() || isLogoutPending()) {
+      throw new ApiError(401, 'SESSION_CHANGED');
+    }
+    return updateAccount(body);
   }
 
   if (method === 'GET' && path === '/auth/me') {
