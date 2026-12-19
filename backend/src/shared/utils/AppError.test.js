@@ -6,7 +6,7 @@ const AppError = require('./AppError');
 
 describe('AppError', () => {
   it('stores status, code, message, and optional field errors', () => {
-    const errors = [{ field: 'username', message: 'Username is required' }];
+    const errors = [{ field: 'email', message: 'Email is required' }];
     const err = new AppError(400, 'VALIDATION_ERROR', 'Validation failed', errors);
 
     expect(err).toBeInstanceOf(Error);

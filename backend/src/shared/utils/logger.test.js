@@ -4,8 +4,10 @@ import logger from './logger';
 describe('logger', () => {
   it('redacts sensitive fields recursively including nested objects and arrays', () => {
     const input = {
-      username: 'thao_nguyen',
+      email: 'anh@example.com',
       password: 'plain-password',
+      apiKey: 'brevo-secret-key',
+      otp: '123456',
       nested: {
         accessToken: 'jwt-secret',
         databaseUrl: 'postgresql://user:pass@host/db',
@@ -16,8 +18,10 @@ describe('logger', () => {
     const result = logger.redact(input);
 
     expect(result).toEqual({
-      username: 'thao_nguyen',
+      email: 'anh@example.com',
       password: '[REDACTED]',
+      apiKey: '[REDACTED]',
+      otp: '[REDACTED]',
       nested: {
         accessToken: '[REDACTED]',
         databaseUrl: '[REDACTED]',

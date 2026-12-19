@@ -43,7 +43,7 @@ describe('errorHandler', () => {
     const res = createMockRes();
     vi.spyOn(logger, 'warn').mockImplementation(() => {});
 
-    const err = Object.assign(new Error('Invalid username or password'), {
+    const err = Object.assign(new Error('Invalid email or password'), {
       status: 401,
       code: 'INVALID_CREDENTIALS',
     });
@@ -53,7 +53,7 @@ describe('errorHandler', () => {
     expect(res.status).toHaveBeenCalledWith(401);
     expect(res.json).toHaveBeenCalledWith({
       code: 'INVALID_CREDENTIALS',
-      message: 'Invalid username or password',
+      message: 'Invalid email or password',
     });
   });
 

@@ -51,8 +51,20 @@ function getCookieValue(req, name) {
 
 async function register(req, res) {
   const input = authValidation.validateRegisterBody(req.body);
-  const user = await authService.register(input);
+  const result = await authService.register(input);
+  res.status(202).json(result);
+}
+
+async function verifyEmail(req, res) {
+  const input = authValidation.validateVerifyEmailBody(req.body);
+  const user = await authService.verifyEmail(input);
   res.status(201).json(user);
+}
+
+async function resendVerification(req, res) {
+  const input = authValidation.validateResendVerificationBody(req.body);
+  const result = await authService.resendVerification(input);
+  res.status(200).json(result);
 }
 
 async function login(req, res) {
@@ -97,6 +109,8 @@ async function me(req, res) {
 
 module.exports = {
   register,
+  verifyEmail,
+  resendVerification,
   login,
   refresh,
   logout,

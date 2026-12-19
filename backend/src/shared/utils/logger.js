@@ -25,7 +25,7 @@ const LEVEL_COLORS = {
 };
 
 const SENSITIVE_KEY_PATTERN =
-  /password|secret|token|authorization|cookie|connectionstring|databaseurl/i;
+  /password|secret|token|authorization|cookie|connectionstring|databaseurl|apikey|api_key|otp/i;
 
 /**
  * Recursively mask sensitive keys before logging objects.
