@@ -24,9 +24,14 @@ export default function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [showRegistrationToast, setShowRegistrationToast] = useState(
-    () => location.state?.registrationSuccess === true
-  );
+  const [successToast, setSuccessToast] = useState(() => {
+    if (location.state?.passwordResetSuccess === true) {
+      return 'Password reset successfully. Please sign in.';
+    }
+    return location.state?.registrationSuccess === true
+      ? 'Account created. Sign in to continue.'
+      : '';
+  });
 
   const [values, setValues] = useState(INITIAL_VALUES);
   const [errors, setErrors] = useState({});
@@ -36,10 +41,12 @@ export default function LoginPage() {
   // Consume the one-time navigation signal but keep the visible toast
   // in component state until it is dismissed.
   useEffect(() => {
-    if (location.state?.registrationSuccess !== true) return;
+    if (location.state?.registrationSuccess !== true
+        && location.state?.passwordResetSuccess !== true) return;
 
     const nextState = { ...location.state };
     delete nextState.registrationSuccess;
+    delete nextState.passwordResetSuccess;
 
     navigate(
       { pathname: location.pathname, search: location.search, hash: location.hash },
@@ -51,15 +58,15 @@ export default function LoginPage() {
   }, [location, navigate]);
 
   useEffect(() => {
-    if (!showRegistrationToast) return;
+    if (!successToast) return;
 
     const timer = window.setTimeout(
-      () => setShowRegistrationToast(false),
+      () => setSuccessToast(''),
       5000
     );
 
     return () => window.clearTimeout(timer);
-  }, [showRegistrationToast]);
+  }, [successToast]);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -189,6 +196,10 @@ export default function LoginPage() {
           )}
         </FormField>
 
+        <p className="auth-page-footer">
+          <Link to="/forgot-password">Forgot password?</Link>
+        </p>
+
         <button
           type="submit"
           className="btn btn-primary auth-submit"
@@ -199,13 +210,13 @@ export default function LoginPage() {
       </form>
 
       <div className="toast-region" role="status">
-        {showRegistrationToast && (
+        {successToast && (
           <div className="toast">
-            <span>Account created. Sign in to continue.</span>
+            <span>{successToast}</span>
             <button
               type="button"
               aria-label="Dismiss notification"
-              onClick={() => setShowRegistrationToast(false)}
+              onClick={() => setSuccessToast('')}
             >
               <X size={16} aria-hidden="true" />
             </button>
