@@ -10,6 +10,11 @@ applicationInterviewsRouter.post('/', asyncHandler(interviewsController.createFo
 
 const interviewsRouter = express.Router();
 interviewsRouter.use(requireAuth);
+
+interviewsRouter.get('/', asyncHandler(interviewsController.list));
+interviewsRouter.post('/', asyncHandler(interviewsController.create));
+interviewsRouter.get('/summary', asyncHandler(interviewsController.summary));
+interviewsRouter.get('/:id', asyncHandler(interviewsController.getById));
 interviewsRouter.patch('/:id', asyncHandler(interviewsController.update));
 interviewsRouter.delete('/:id', asyncHandler(interviewsController.remove));
 
