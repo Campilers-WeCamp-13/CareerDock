@@ -17,6 +17,25 @@ function isCalendarDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+// The four dates the status timeline is built from, in ladder order.
+export const TIMELINE_DATE_FIELDS = ['appliedDate', ...MILESTONE_FIELDS];
+
+// Milestone dates shared by the application form and the "Edit dates" dialog.
+// A milestone before the applied date cannot have happened, so it is rejected;
+// any other past date is fine, because these record what already took place.
+function milestoneDateErrors(values, appliedDate) {
+  const errors = {};
+  MILESTONE_FIELDS.forEach((field) => {
+    const value = values[field]?.trim();
+    if (!value) return;
+    if (!isCalendarDate(value))
+      errors[field] = `Enter a valid ${MILESTONE_LABELS[field].toLowerCase()}.`;
+    else if (appliedDate && isCalendarDate(appliedDate) && value < appliedDate)
+      errors[field] = `${MILESTONE_LABELS[field]} cannot be before the applied date.`;
+  });
+  return errors;
+}
+
 const isOneOf = (options, value) => options.some((option) => option.value === value);
 
 function isHttpUrl(value) {
@@ -86,12 +105,29 @@ export function validateApplication(values) {
 
   if (values.notes.length > 2000) errors.notes = 'Notes must be 2000 characters or fewer.';
 
-  // A past milestone date is allowed: these record what already happened.
-  MILESTONE_FIELDS.forEach((field) => {
-    const value = values[field]?.trim();
-    if (value && !isCalendarDate(value))
-      errors[field] = `Enter a valid ${MILESTONE_LABELS[field].toLowerCase()}.`;
-  });
+  Object.assign(errors, milestoneDateErrors(values, values.appliedDate?.trim()));
 
   return errors;
+}
+
+// The "Edit dates" dialog on the detail page sends only the timeline dates, so
+// it validates only those: the rest of the application is left untouched.
+export function toTimelinePayload(values) {
+  return {
+    appliedDate: values.appliedDate,
+    ...Object.fromEntries(
+      MILESTONE_FIELDS.map((field) => [field, values[field]?.trim() || null])
+    ),
+  };
+}
+
+export function validateTimelineDates(values) {
+  const errors = {};
+  const appliedDate = values.appliedDate?.trim() ?? '';
+
+  if (!appliedDate) errors.appliedDate = 'Applied date is required.';
+  else if (!isCalendarDate(appliedDate)) errors.appliedDate = 'Enter a valid applied date.';
+  else if (appliedDate > todayISO()) errors.appliedDate = 'Applied date cannot be in the future.';
+
+  return Object.assign(errors, milestoneDateErrors(values, appliedDate));
 }

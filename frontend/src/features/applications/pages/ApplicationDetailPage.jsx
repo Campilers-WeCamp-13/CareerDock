@@ -5,6 +5,7 @@ import { getApplication } from '../services/applicationService'
 import ApplicationFormDialog from '../components/ApplicationFormDialog'
 import DeleteApplicationDialog from '../components/DeleteApplicationDialog'
 import StatusTimeline from '../components/StatusTimeline'
+import StatusTimelineDialog from '../components/StatusTimelineDialog'
 import ApplicationInterviewsSection from '../../interviews/components/ApplicationInterviewsSection'
 import ApplicationFollowUpsSection from '../../follow-ups/components/ApplicationFollowUpsSection'
 import { STATUSES, labelOf } from '../constants'
@@ -35,7 +36,7 @@ export default function ApplicationDetailPage() {
   const backTo = useLocation().state?.from ?? '/applications'
   const [application, setApplication] = useState(null)
   const [error, setError] = useState(null)
-  const [dialog, setDialog] = useState(null) // null | 'edit' | 'delete'
+  const [dialog, setDialog] = useState(null) // null | 'edit' | 'timeline' | 'delete'
 
   useEffect(() => {
     let ignore = false
@@ -127,7 +128,7 @@ export default function ApplicationDetailPage() {
             </dl>
           </section>
 
-          <StatusTimeline application={application} />
+          <StatusTimeline application={application} onEditDates={() => setDialog('timeline')} />
 
           <ApplicationInterviewsSection applicationId={application.id} />
           <ApplicationFollowUpsSection applicationId={application.id} />
@@ -186,6 +187,17 @@ export default function ApplicationDetailPage() {
             setApplication(saved)
             setDialog(null)
             showToast('Application updated.')
+          }}
+        />
+      )}
+      {dialog === 'timeline' && (
+        <StatusTimelineDialog
+          application={application}
+          onClose={() => setDialog(null)}
+          onSaved={(saved) => {
+            setApplication(saved)
+            setDialog(null)
+            showToast('Status timeline updated.')
           }}
         />
       )}

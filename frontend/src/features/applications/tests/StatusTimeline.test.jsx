@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import StatusTimeline from '../components/StatusTimeline'
 
 const base = {
@@ -56,5 +57,17 @@ describe('status timeline card', () => {
   it('explains that dates are filled automatically and stay editable', () => {
     renderTimeline()
     expect(screen.getByText(/fills that stage's date with today/)).toBeInTheDocument()
+  })
+
+  it('offers a manual edit when the page handles it', async () => {
+    const onEditDates = vi.fn()
+    render(<StatusTimeline application={base} onEditDates={onEditDates} />)
+    await userEvent.click(screen.getByRole('button', { name: /Edit dates/ }))
+    expect(onEditDates).toHaveBeenCalled()
+  })
+
+  it('stays read-only without an edit handler', () => {
+    renderTimeline()
+    expect(screen.queryByRole('button', { name: /Edit dates/ })).not.toBeInTheDocument()
   })
 })

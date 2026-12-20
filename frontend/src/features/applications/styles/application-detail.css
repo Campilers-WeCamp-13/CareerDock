@@ -68,6 +68,8 @@
 .detail-tip-card h2 { margin: 8px 0; }
 
 /* Status timeline */
+.status-timeline-head { align-items: flex-start; margin-bottom: 8px; }
+
 .status-timeline-track {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -160,6 +162,10 @@
 .timeline-fieldset-hint { display: block; margin: 0 0 12px; }
 .timeline-fieldset .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
+/* The stand-alone "Edit dates" dialog */
+.timeline-dialog-hint { display: block; margin-bottom: 16px; }
+.timeline-dialog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
 @media (max-width: 1000px) {
   .detail-page-grid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -167,6 +173,7 @@
 @media (max-width: 620px) {
   .status-timeline-track { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
   .status-timeline-stage::before { content: none; }
-  .timeline-fieldset .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .timeline-fieldset .form-grid,
+  .timeline-dialog-grid { grid-template-columns: minmax(0, 1fr); }
   .detail-company-name h1 { font-size: 22px; }
 }

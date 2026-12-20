@@ -1,4 +1,4 @@
-import { Check, CircleDot, XCircle } from 'lucide-react'
+import { CalendarCog, Check, CircleDot, XCircle } from 'lucide-react'
 import { formatDate } from '../../../shared/utils/formatDate'
 import { getStatusTimeline, isRejected, timelineProgress } from '../utils/statusTimeline'
 
@@ -14,16 +14,24 @@ function StageIcon({ state }) {
   return null
 }
 
-export default function StatusTimeline({ application }) {
+// `onEditDates` is optional: without it the card is read-only.
+export default function StatusTimeline({ application, onEditDates }) {
   const stages = getStatusTimeline(application)
   const rejected = isRejected(application)
   const { reached, total } = timelineProgress(application)
 
   return (
     <section className="card card-body status-timeline" aria-label="Status timeline">
-      <div className="card-title">
-        <h2>Status timeline</h2>
-        <p className="subtitle">How far this application has progressed.</p>
+      <div className="card-title status-timeline-head">
+        <div>
+          <h2>Status timeline</h2>
+          <p className="subtitle">How far this application has progressed.</p>
+        </div>
+        {onEditDates && (
+          <button type="button" className="btn btn-secondary" onClick={onEditDates}>
+            <CalendarCog size={16} aria-hidden="true" /> Edit dates
+          </button>
+        )}
       </div>
 
       <ol className="status-timeline-track" data-rejected={rejected || undefined}>
@@ -62,7 +70,7 @@ export default function StatusTimeline({ application }) {
 
       <p className="subtitle status-timeline-hint">
         Moving the status to In Progress, Interview or Offer fills that stage&apos;s date with today
-        if it is still empty. You can change or clear any date in Edit application.
+        if it is still empty. Use Edit dates to correct or clear any of them by hand.
       </p>
     </section>
   )
