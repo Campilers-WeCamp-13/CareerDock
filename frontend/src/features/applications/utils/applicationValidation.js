@@ -1,6 +1,21 @@
 import { CURRENCIES, PLATFORM_CHOICES, STATUSES } from '../constants';
 import { todayISO } from '../../../shared/utils/dateHelpers';
 import { toPlatformFields } from './platform';
+import { MILESTONE_FIELDS } from './statusTimeline';
+
+const MILESTONE_LABELS = {
+  inProgressDate: 'In Progress date',
+  interviewDate: 'Interview date',
+  offerDate: 'Offer date',
+};
+
+// A milestone date is optional: '' clears the stage. A value must be a real
+// calendar date (the browser gives YYYY-MM-DD, but a typed value may not be).
+function isCalendarDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 
 const isOneOf = (options, value) => options.some((option) => option.value === value);
 
@@ -24,6 +39,9 @@ export function toApplicationPayload(values) {
     salary: salary === '' ? null : Number(salary),
     salaryCurrency: salary === '' ? null : values.salaryCurrency,
     notes: values.notes || null,
+    ...Object.fromEntries(
+      MILESTONE_FIELDS.map((field) => [field, values[field]?.trim() || null])
+    ),
   };
 }
 
@@ -67,6 +85,13 @@ export function validateApplication(values) {
     errors.salaryCurrency = 'Select a currency when salary is provided.';
 
   if (values.notes.length > 2000) errors.notes = 'Notes must be 2000 characters or fewer.';
+
+  // A past milestone date is allowed: these record what already happened.
+  MILESTONE_FIELDS.forEach((field) => {
+    const value = values[field]?.trim();
+    if (value && !isCalendarDate(value))
+      errors[field] = `Enter a valid ${MILESTONE_LABELS[field].toLowerCase()}.`;
+  });
 
   return errors;
 }

@@ -1,0 +1,69 @@
+import { Check, CircleDot, XCircle } from 'lucide-react'
+import { formatDate } from '../../../shared/utils/formatDate'
+import { getStatusTimeline, isRejected, timelineProgress } from '../utils/statusTimeline'
+
+const STATE_TEXT = {
+  done: 'reached',
+  current: 'current stage',
+  upcoming: 'not reached',
+}
+
+function StageIcon({ state }) {
+  if (state === 'done') return <Check size={14} aria-hidden="true" />
+  if (state === 'current') return <CircleDot size={14} aria-hidden="true" />
+  return null
+}
+
+export default function StatusTimeline({ application }) {
+  const stages = getStatusTimeline(application)
+  const rejected = isRejected(application)
+  const { reached, total } = timelineProgress(application)
+
+  return (
+    <section className="card card-body status-timeline" aria-label="Status timeline">
+      <div className="card-title">
+        <h2>Status timeline</h2>
+        <p className="subtitle">How far this application has progressed.</p>
+      </div>
+
+      <ol className="status-timeline-track" data-rejected={rejected || undefined}>
+        {stages.map(stage => (
+          <li
+            key={stage.status}
+            className="status-timeline-stage"
+            data-state={stage.state}
+            aria-label={`${stage.label}: ${STATE_TEXT[stage.state]}${stage.date ? `, ${formatDate(stage.date)}` : ', no date'}`}
+            aria-current={stage.state === 'current' ? 'step' : undefined}
+          >
+            <span className="status-timeline-marker" aria-hidden="true">
+              <StageIcon state={stage.state} />
+            </span>
+            <span className="status-timeline-label" aria-hidden="true">{stage.label}</span>
+            <span className="status-timeline-date" aria-hidden="true">
+              {stage.date ? formatDate(stage.date) : '—'}
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      {rejected && (
+        <p className="status-timeline-rejected" role="status">
+          <XCircle size={16} aria-hidden="true" />
+          This application was rejected
+          {reached > 0 && <> after reaching {stages[reached].label.toLowerCase()}</>}.
+        </p>
+      )}
+
+      {!rejected && reached === total && (
+        <p className="status-timeline-complete" role="status">
+          This application reached the offer stage.
+        </p>
+      )}
+
+      <p className="subtitle status-timeline-hint">
+        Moving the status to In Progress, Interview or Offer fills that stage&apos;s date with today
+        if it is still empty. You can change or clear any date in Edit application.
+      </p>
+    </section>
+  )
+}
