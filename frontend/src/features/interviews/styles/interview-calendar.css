@@ -1,0 +1,170 @@
+.interview-calendar-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+}
+.interview-calendar-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.interview-calendar-controls .btn { min-height: 36px; padding: 0 10px; }
+.interview-calendar-view {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--input-line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+.interview-calendar-scroll {
+  overflow: auto;
+  max-height: 660px;
+  border-top: 1px solid var(--line);
+}
+.interview-calendar-time-grid {
+  display: grid;
+  grid-template-columns: 57px repeat(var(--calendar-days), minmax(108px, 1fr));
+}
+.interview-calendar-day-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 50px;
+  padding: 6px;
+  background: var(--table-head);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.interview-calendar-day-head[data-today='true'] { color: var(--link); background: var(--selected); }
+.interview-calendar-timezone { font-weight: 600; left: 0; z-index: 5; }
+.interview-calendar-hour-axis { position: sticky; left: 0; z-index: 3; background: var(--table-head); border-right: 1px solid var(--line); }
+.interview-calendar-hour-axis > div {
+  height: calc(2 * var(--calendar-slot-height));
+  padding: 2px 8px;
+  text-align: right;
+  color: var(--text-muted);
+  font-size: 11px;
+  border-bottom: 1px solid var(--line);
+}
+.interview-calendar-day-column { position: relative; min-width: 0; border-right: 1px solid var(--line); }
+.interview-calendar-slot {
+  display: block;
+  background: transparent;
+  width: 100%;
+  height: var(--calendar-slot-height);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 0;
+}
+.interview-calendar-slot:nth-child(odd) { border-bottom-style: dashed; }
+.interview-calendar-slot:hover:not(:disabled) { background: var(--selected); }
+.interview-calendar-slot:disabled { cursor: default; background: var(--table-head); opacity: .55; }
+.interview-calendar-slot:focus-visible { position: relative; z-index: 2; outline-offset: -2px; }
+
+.interview-calendar-event {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  padding: 4px 5px;
+  overflow: hidden;
+  border: 1px solid var(--event-color);
+  border-left: 4px solid var(--event-color);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--event-color) 16%, var(--surface));
+  color: var(--text);
+  text-align: left;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.interview-calendar-event strong, .interview-calendar-event small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.interview-calendar-event small { font-size: 10px; margin-top: 2px; }
+.interview-calendar-event[data-status='CANCELLED'] strong { text-decoration: line-through; }
+.interview-calendar-timed-event { position: absolute; z-index: 1; }
+.interview-calendar-event:hover { background: color-mix(in srgb, var(--event-color) 28%, var(--surface)); }
+.interview-calendar-event:focus-visible { z-index: 2; outline-offset: -2px; }
+
+.interview-calendar-month-grid { display: grid; grid-template-columns: repeat(7, minmax(90px, 1fr)); }
+.interview-calendar-weekday { padding: 6px 2px; text-align: center; color: var(--text-muted); font-size: 11px; }
+.interview-calendar-month-cell { min-height: 92px; padding: 4px; min-width: 0; border-top: 1px solid var(--line); border-right: 1px solid var(--line); }
+.interview-calendar-blank { background: var(--table-head); }
+.interview-calendar-date, .interview-calendar-mini-date {
+  border: 0;
+  background: transparent;
+  border-radius: 5px;
+  color: var(--text);
+}
+.interview-calendar-date { min-width: 28px; min-height: 28px; margin-bottom: 4px; }
+.interview-calendar-date:hover, .interview-calendar-mini-date:hover { background: var(--selected); }
+.interview-calendar [aria-current='date'] { background: var(--selected); color: var(--link); font-weight: 700; }
+.interview-calendar-month-events { display: grid; gap: 3px; }
+
+.interview-calendar-year-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; padding: 12px; border-top: 1px solid var(--line); }
+.interview-calendar-mini-month { padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.interview-calendar-mini-month h3 { font-size: 13px; margin: 0 0 6px; text-align: center; }
+.interview-calendar-mini-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.interview-calendar-mini-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 42px;
+  min-width: 0;
+  padding: 2px 0;
+  font-size: 11px;
+}
+.interview-calendar-mini-date[data-has-events='true'] { background: var(--selected); color: var(--link); font-weight: 600; }
+.interview-calendar-year-count {
+  font-size: 9px;
+  line-height: 1;
+  color: var(--text);
+}
+.interview-calendar-year-colors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+}
+.interview-calendar-year-dot {
+  width: 4px;
+  height: 4px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--event-color);
+}
+.interview-calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* An overlay is only mounted during an internal drag. Disabled Add slots and
+   overlapping event buttons must not swallow the drop on the time column. */
+.interview-calendar-event[draggable="true"] { cursor: grab; }
+.interview-calendar-drop-layer { position: absolute; inset: 0; z-index: 3; cursor: grabbing; }
+.interview-calendar-drop-preview {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--calendar-slot-height);
+  background: var(--selected);
+  outline: 2px dashed var(--primary);
+  outline-offset: -2px;
+  pointer-events: none;
+}
+.interview-calendar-feedback { margin: 0 16px 12px; }

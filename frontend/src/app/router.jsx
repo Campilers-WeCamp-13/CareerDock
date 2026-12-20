@@ -1,6 +1,6 @@
-
+import InterviewDetailPage from '../features/interviews/pages/InterviewDetailPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
-
+import InterviewManagementPage from '../features/interviews/pages/InterviewManagementPage';
 import DashboardLayout from '../shared/layouts/DashboardLayout';
 import ApplicationDetailPage from '../features/applications/pages/ApplicationDetailPage';
 import ApplicationsPage from '../features/applications/pages/ApplicationsPage';
@@ -39,6 +39,14 @@ export default function AppRouter() {
           <Route
             path="/board"
             element={<ApplicationsPage board />}
+          />
+          <Route
+            path="/interviews"
+            element={<InterviewManagementPage />}
+          />
+          <Route
+            path="/interviews/:id"
+            element={<InterviewDetailPage />}
           />
 
           <Route
