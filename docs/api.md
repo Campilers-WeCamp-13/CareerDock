@@ -21,7 +21,7 @@ The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.y
 | POST /api/auth/register | start registration (fullName, email, password) and send a 6-digit email OTP (`202`; user is not created yet) |
 | POST /api/auth/verify-email | verify the 6-digit OTP (`email`, `code`) and create the verified user (`201`) |
 | POST /api/auth/resend-verification | resend a fresh OTP for a pending registration (`email`; returns `404` if no pending record) |
-| POST /api/auth/login | log in with `email` and `password`, returns accessToken + sets HttpOnly refreshToken cookie |
+| POST /api/auth/login | log in with `email` and `password`, returns accessToken + sets HttpOnly refreshToken cookie. `429` after too many failed attempts (default 5 per 15 minutes per email). |
 | POST /api/auth/refresh | rotate HttpOnly refreshToken cookie and return new accessToken |
 | POST /api/auth/logout | revoke refreshToken and clear HttpOnly cookie |
 | GET /api/auth/me | the logged-in user |
