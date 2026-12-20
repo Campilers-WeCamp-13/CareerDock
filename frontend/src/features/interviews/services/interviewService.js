@@ -1,3 +1,4 @@
+import { getUserIdentity } from '../../auth/utils/userIdentity'
 import { ApiError } from '../../../shared/api/client'
 import { DEFAULT_INTERVIEW_REMINDER, NO_INTERVIEW_REMINDER } from '../interviewConstants'
 import { listApplications } from '../../applications/services/applicationService'
@@ -15,8 +16,9 @@ export const INTERVIEW_API_ENABLED = !INTERVIEW_MOCK_MODE && import.meta.env.VIT
 const KEY_PREFIX = 'careerdock.mock.interviews.'
 
 export function getInterviewScope(user) {
-  if (user?.id == null || !user.username) throw new Error('Interview user is required.')
-  return encodeURIComponent(JSON.stringify([String(user.id), user.username]))
+  const identity = getUserIdentity(user)
+  if (user?.id == null || !identity) throw new Error('Interview user is required.')
+  return encodeURIComponent(JSON.stringify([String(user.id), identity]))
 }
 
 function key(scope) {

@@ -5,9 +5,12 @@ import DashboardLayout from '../shared/layouts/DashboardLayout';
 import ApplicationDetailPage from '../features/applications/pages/ApplicationDetailPage';
 import ApplicationsPage from '../features/applications/pages/ApplicationsPage';
 
+import UserSettingsPage from '../features/settings/pages/UserSettingsPage';
+
 import AuthLayout from '../features/auth/layouts/AuthLayout';
 import RegistrationPage from '../features/auth/pages/RegistrationPage';
 import LoginPage from '../features/auth/pages/LoginPage';
+import ForgotPasswordPage from '../features/auth/pages/ForgotPasswordPage';
 
 import ProtectedRoute from '../features/auth/components/ProtectedRoute';
 import GuestRoute from '../features/auth/components/GuestRoute';
@@ -21,6 +24,8 @@ export default function AppRouter() {
             path="/login"
             element={<LoginPage />}
           />
+
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
           <Route
             path="/register"
@@ -48,6 +53,8 @@ export default function AppRouter() {
             path="/interviews/:id"
             element={<InterviewDetailPage />}
           />
+
+          <Route path="/settings" element={<UserSettingsPage />} />
 
           <Route
             path="/applications/:id"

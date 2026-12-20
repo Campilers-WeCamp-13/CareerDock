@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { getUserIdentity } from '../../auth/utils/userIdentity'
 import { getInterviewScope, INTERVIEW_MOCK_MODE, INTERVIEW_API_ENABLED, listInterviews } from '../services/interviewService'
 import { formatInterviewReminder, getDueInterviewReminders } from '../utils/interviewReminders'
 
@@ -30,7 +31,7 @@ function persistDelivered(scope, delivered) {
 // Sprint 2: visible, authenticated workspace only. Draft real mode polls
 // upcoming records less often, to avoid unnecessary server traffic.
 export function useInterviewReminders({ user, enabled, paused, showToast }) {
-  const scope = (INTERVIEW_MOCK_MODE || INTERVIEW_API_ENABLED) && enabled && user?.id != null && user.username
+  const scope = (INTERVIEW_MOCK_MODE || INTERVIEW_API_ENABLED) && enabled && user?.id != null && getUserIdentity(user)
     ? getInterviewScope(user)
     : null
   const deliveredRef = useRef({ scope: null, entries: new Map() })

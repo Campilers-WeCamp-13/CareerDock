@@ -20,6 +20,11 @@ export class ApiError extends Error {
 
 const PUBLIC_PATHS = [
   '/auth/register',
+  '/auth/verify-email',
+  '/auth/resend-verification',
+  '/auth/forgot-password',
+  '/auth/forgot-password/verify-otp',
+  '/auth/forgot-password/reset',
   '/auth/login',
   '/auth/refresh',
   '/auth/logout',
