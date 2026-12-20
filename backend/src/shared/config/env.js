@@ -17,7 +17,8 @@ module.exports = {
   emailApiKey: process.env.EMAIL_API_KEY || '',
   emailFromName: (process.env.EMAIL_FROM_NAME || 'CareerDock').trim(),
   emailFrom: (process.env.EMAIL_FROM || '').trim(),
-  emailOtpTtlMinutes: parsePositiveInt(process.env.EMAIL_OTP_TTL_MINUTES, 10),
+  emailLogoUrl: (process.env.EMAIL_LOGO_URL || '').trim(),
+  emailOtpTtlMinutes: parsePositiveInt(process.env.EMAIL_OTP_TTL_MINUTES, 15),
   emailResendCooldownSeconds: parsePositiveInt(process.env.EMAIL_RESEND_COOLDOWN_SECONDS, 60),
   emailOtpMaxAttempts: parsePositiveInt(process.env.EMAIL_OTP_MAX_ATTEMPTS, 5),
 };
