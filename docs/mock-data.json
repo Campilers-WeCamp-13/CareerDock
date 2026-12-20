@@ -8,7 +8,7 @@
   "POST /api/auth/register (response 202)": {
     "message": "Verification code sent to your email",
     "email": "anh@example.com",
-    "expiresIn": 600,
+    "expiresIn": 900,
     "resendAfter": 60
   },
   "POST /api/auth/verify-email (request body)": {
@@ -27,7 +27,7 @@
   "POST /api/auth/resend-verification (response 200)": {
     "message": "Verification code resent to your email",
     "email": "anh@example.com",
-    "expiresIn": 600,
+    "expiresIn": 900,
     "resendAfter": 60
   },
   "POST /api/auth/login (request body)": {
@@ -329,7 +329,7 @@
   "POST /api/auth/forgot-password (response 200)": {
     "message": "Password reset code sent to your email",
     "email": "anh@example.com",
-    "expiresIn": 600,
+    "expiresIn": 900,
     "resendAfter": 60
   },
   "error 404 (forgot password, email not found)": {

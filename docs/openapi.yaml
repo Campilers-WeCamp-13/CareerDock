@@ -68,7 +68,7 @@ paths:
               example:
                 message: Verification code sent to your email
                 email: anh@example.com
-                expiresIn: 600
+                expiresIn: 900
                 resendAfter: 60
         '400': { $ref: '#/components/responses/ValidationError' }
         '409':
@@ -120,7 +120,7 @@ paths:
                   summary: Wrong or missing pending OTP
                   value: { code: INVALID_VERIFICATION_CODE, message: Invalid verification code }
                 expired:
-                  summary: OTP expired (after 10 minutes)
+                  summary: OTP expired (after 15 minutes)
                   value: { code: VERIFICATION_EXPIRED, message: Verification code has expired. Please request a new code }
                 maxAttempts:
                   summary: Too many invalid attempts (max 5)
@@ -151,7 +151,7 @@ paths:
               example:
                 message: Verification code resent to your email
                 email: anh@example.com
-                expiresIn: 600
+                expiresIn: 900
                 resendAfter: 60
         '400': { $ref: '#/components/responses/ValidationError' }
         '404':
@@ -202,6 +202,12 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { code: INVALID_CREDENTIALS, message: Invalid email or password }
+        '429':
+          description: Too many failed sign-in attempts. Default limit is 5 failed attempts per 15 minutes per email address (PRD BR11). The frontend shows "Too many failed attempts. Please try again later."
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: TOO_MANY_REQUESTS, message: Too many failed attempts. Please try again later }
 
   /api/auth/refresh:
     post:
@@ -334,7 +340,7 @@ paths:
               example:
                 message: Password reset code sent to your email
                 email: anh@example.com
-                expiresIn: 600
+                expiresIn: 900
                 resendAfter: 60
         '400': { $ref: '#/components/responses/ValidationError' }
         '404':
@@ -390,7 +396,7 @@ paths:
                   summary: Missing user, missing reset record, or OTP already verified
                   value: { code: INVALID_VERIFICATION_CODE, message: Invalid or expired verification code }
                 expired:
-                  summary: OTP expired (after 10 minutes)
+                  summary: OTP expired (after 15 minutes)
                   value: { code: VERIFICATION_EXPIRED, message: Verification code has expired. Please request a new code }
                 maxAttempts:
                   summary: Too many invalid attempts (max 5)
@@ -858,7 +864,7 @@ components:
       properties:
         message: { type: string, example: Verification code sent to your email }
         email: { type: string, format: email, example: anh@example.com }
-        expiresIn: { type: integer, description: OTP lifetime in seconds, example: 600 }
+        expiresIn: { type: integer, description: OTP lifetime in seconds, example: 900 }
         resendAfter: { type: integer, description: Cooldown before resending in seconds, example: 60 }
     LoginInput:
       type: object
