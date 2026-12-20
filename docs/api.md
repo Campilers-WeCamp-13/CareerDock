@@ -10,16 +10,18 @@ The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.y
 ## Conventions
 - Base URL (local): `http://localhost:3000`, all routes start with `/api`
 - JSON only, field names in `camelCase`, dates `YYYY-MM-DD`, times `HH:mm` (24-hour). "Today" and "in the past" use the Vietnam time zone (Asia/Ho_Chi_Minh).
-- **Auth:** log in with username and password to get an access token (valid 15 minutes) in the JSON response and an `HttpOnly` refresh token cookie (default 7 days, `SameSite=Lax`, scoped to `/api/auth`). Send `Authorization: Bearer <token>` on every other request. The server takes the user from the token and ignores any userId sent by the client. Use `POST /api/auth/refresh` to rotate the cookie and issue a new access token, and `POST /api/auth/logout` to revoke the refresh token and clear the cookie.
-- **Errors** look like `{ "code": "VALIDATION_ERROR", "message": "...", "errors": [{ "field": "...", "message": "..." }] }`. Status codes: `400` bad input, `401` not logged in (`AUTHENTICATION_REQUIRED`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `INVALID_CREDENTIALS`), `404` not found (also used for another user's record, or `USER_NOT_FOUND` on forgot password), `NO_CHANGES` (400) when account settings change nothing, `409` duplicate username (register) or an update conflict (`CONFLICT`, retry), `500` server error.
+- **Auth:** log in with email and password to get an access token (valid 15 minutes) in the JSON response and an `HttpOnly` refresh token cookie (default 7 days, `SameSite=Lax`, scoped to `/api/auth`). Send `Authorization: Bearer <token>` on every other request. The server takes the user from the token and ignores any userId sent by the client. Use `POST /api/auth/refresh` to rotate the cookie and issue a new access token, and `POST /api/auth/logout` to revoke the refresh token and clear the cookie.
+- **Errors** look like `{ "code": "VALIDATION_ERROR", "message": "...", "errors": [{ "field": "...", "message": "..." }] }`. Status codes: `400` bad input (including `INVALID_VERIFICATION_CODE`, `VERIFICATION_EXPIRED`, `VERIFICATION_MAX_ATTEMPTS`, `INVALID_RESET_TOKEN`, `RESET_TOKEN_EXPIRED`, and `NO_CHANGES` when account settings change nothing), `401` not logged in (`AUTHENTICATION_REQUIRED`, `INVALID_TOKEN`, `TOKEN_EXPIRED`, `INVALID_CREDENTIALS`), `404` not found (also used for another user's record, missing pending registration on resend verification, or `USER_NOT_FOUND` on forgot password), `409` duplicate email (`EMAIL_TAKEN`) or an update conflict (`CONFLICT`, retry), `429` resend cooldown (`TOO_MANY_REQUESTS`), `502` email send failure (`EMAIL_SEND_FAILED`), `500` server error.
 - Fixed value lists: status = `APPLIED`, `IN_PROGRESS`, `INTERVIEW`, `REJECTED`, `OFFER`; platform = `LINKEDIN`, `TOPCV`, `ITVIEC`, `OTHER`; currency = `VND`, `USD`; interview type = `ONLINE`, `ONSITE`, `PHONE`; interview status = `SCHEDULED`, `COMPLETED`, `CANCELLED`; calendar color = `BLUE`, `GREEN`, `RED`, `PURPLE`, `ORANGE`, `TEAL`, `GRAY`; follow-up status = `PENDING`, `COMPLETED`, `CANCELLED`.
 - Sample requests and responses for frontend mocks: [mock-data.json](mock-data.json)
 
 ## Sprint 1 endpoints
 | Method + URL | Purpose |
 |---|---|
-| POST /api/auth/register | create an account (fullName, username, password) |
-| POST /api/auth/login | log in, returns accessToken + sets HttpOnly refreshToken cookie |
+| POST /api/auth/register | start registration (fullName, email, password) and send a 6-digit email OTP (`202`; user is not created yet) |
+| POST /api/auth/verify-email | verify the 6-digit OTP (`email`, `code`) and create the verified user (`201`) |
+| POST /api/auth/resend-verification | resend a fresh OTP for a pending registration (`email`; returns `404` if no pending record) |
+| POST /api/auth/login | log in with `email` and `password`, returns accessToken + sets HttpOnly refreshToken cookie |
 | POST /api/auth/refresh | rotate HttpOnly refreshToken cookie and return new accessToken |
 | POST /api/auth/logout | revoke refreshToken and clear HttpOnly cookie |
 | GET /api/auth/me | the logged-in user |
@@ -33,8 +35,10 @@ The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.y
 ## Sprint 2 endpoints (agreed in this draft, built next)
 | Method + URL | Purpose |
 |---|---|
-| POST /api/auth/forgot-password | reset a forgotten password (username, newPassword, confirmPassword). No login needed. |
-| PATCH /api/auth/me | account settings: change fullName and/or password (newPassword + confirmPassword) |
+| POST /api/auth/forgot-password | step 1 of forgot password: send (or resend) a 6-digit OTP to the account's `email` (`200`). No login needed. |
+| POST /api/auth/forgot-password/verify-otp | step 2 of forgot password: verify the 6-digit OTP (`email`, `code`) and return a one-time `resetToken` (`200`). No login needed. |
+| POST /api/auth/forgot-password/reset | step 3 of forgot password: reset password (`resetToken`, `newPassword`, `confirmPassword`) and revoke all active refresh tokens (`200`). No login needed. |
+| PATCH /api/auth/me | account settings: change `fullName` and/or password (`currentPassword`, `newPassword`, `confirmPassword`; refresh tokens are not revoked) |
 | PATCH /api/applications/:id | now also accepts the timeline dates `inProgressDate`, `interviewDate`, `offerDate` (date or null). Moving the status to In Progress, Interview or Offer fills that stage's date with today if it is empty. |
 | GET /api/interviews | list interviews (query: keyword, status, applicationId, from, to, upcoming) |
 | GET /api/interviews/summary | counts for the cards: total, upcoming, completed, applications |

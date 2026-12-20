@@ -6,6 +6,7 @@ Source of truth for business rules: "CareerDock PRD" (v2.1, Sprint 1 and Sprint 
 
 ```mermaid
 erDiagram
+    USERS ||--o| PASSWORD_RESETS : requests
     USERS ||--o{ APPLICATIONS : owns
     USERS ||--o{ REFRESH_TOKENS : holds
     APPLICATIONS ||--o{ INTERVIEWS : has
@@ -14,8 +15,31 @@ erDiagram
     USERS {
         int id PK
         text full_name
-        text username UK
+        text email UK
         text password_hash
+        timestamptz email_verified_at
+        timestamptz created_at
+    }
+    PENDING_REGISTRATIONS {
+        int id PK
+        text email UK
+        text full_name
+        text password_hash
+        text code_hash
+        timestamptz expires_at
+        int attempts
+        timestamptz last_sent_at
+        timestamptz created_at
+    }
+    PASSWORD_RESETS {
+        int id PK
+        int user_id FK, UK
+        text code_hash
+        int attempts
+        timestamptz expires_at
+        timestamptz last_sent_at
+        timestamptz verified_at
+        text reset_token_hash UK
         timestamptz created_at
     }
     REFRESH_TOKENS {
@@ -92,8 +116,33 @@ Child tables must follow the same ownership rule: they are only reachable throug
 Table users {
   id int [pk, increment]
   full_name varchar(100) [not null]
-  username varchar(30) [not null, unique, note: 'lowercase, 3-30 chars, a-z 0-9 _']
+  email varchar(254) [not null, unique, note: 'trimmed, lowercase, valid email format']
   password_hash varchar(255) [not null, note: 'bcrypt or argon2 hash, never the plain password']
+  email_verified_at timestamptz [not null, default: `now()`]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table pending_registrations {
+  id int [pk, increment]
+  email varchar(254) [not null, unique, note: 'trimmed, lowercase, valid email format']
+  full_name varchar(100) [not null]
+  password_hash varchar(255) [not null, note: 'bcrypt hash, never the plain password']
+  code_hash varchar(64) [not null, note: 'SHA-256 hex digest of email:otp']
+  expires_at timestamptz [not null]
+  attempts int [not null, default: 0, note: 'max 5 attempts']
+  last_sent_at timestamptz [not null, note: 'enforces 60s resend cooldown']
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table password_resets {
+  id int [pk, increment]
+  user_id int [not null, unique, ref: > users.id, note: 'ON DELETE CASCADE']
+  code_hash varchar(64) [not null, note: 'SHA-256 hex digest of reset:email:otp']
+  attempts int [not null, default: 0, note: 'CHECK attempts >= 0, max 5 attempts']
+  expires_at timestamptz [not null]
+  last_sent_at timestamptz [not null, note: 'enforces 60s resend cooldown']
+  verified_at timestamptz [note: 'set when OTP is verified']
+  reset_token_hash varchar(64) [unique, note: 'SHA-256 hex digest of one-time reset token']
   created_at timestamptz [not null, default: `now()`]
 }
 
@@ -165,8 +214,9 @@ The schema and SQL migrations live in `backend/prisma/schema.prisma` and `backen
 See [backend/prisma/schema.prisma](../backend/prisma/schema.prisma).
 
 ## Field rules (from the BA document)
-- **username:** trimmed, stored in lowercase, 3 to 30 characters, letters, digits and underscore only, unique (so `Thao_Nguyen` and `thao_nguyen` are the same). No email in Sprint 1.
-- **password:** 8 to 72 characters, never trimmed, stored only as a hash.
+- **email:** trimmed, stored in lowercase, valid email format, max 254 characters, unique (so `Anh@Example.COM` and `anh@example.com` are the same). Replaces `username`; migration `202612191959` drops `username` and runs `TRUNCATE TABLE "users" CASCADE;` (no backfill).
+- **email verification OTP (`pending_registrations`):** 6-digit numeric code, stored only as SHA-256 hash of `email:otp`, expires after 10 minutes, max 5 failed attempts, 60-second resend cooldown. The `users` row is created only after successful verification.
+- **password:** 8 to 72 characters, never trimmed, must include an uppercase letter, a lowercase letter, a number, and a special character (excluding whitespace), stored only as a hash.
 - **companyName, jobTitle:** trimmed, 1 to 150 characters.
 - **platform:** `LINKEDIN`, `TOPCV`, `ITVIEC` or `OTHER`. `OTHER` requires `platformOtherName` (1 to 80 characters).
 - **status:** `APPLIED` (default), `IN_PROGRESS`, `INTERVIEW`, `REJECTED`, `OFFER`. Only the current status is stored. There is no status history table: the timeline uses the three manual milestone dates.
@@ -180,7 +230,7 @@ See [backend/prisma/schema.prisma](../backend/prisma/schema.prisma).
 - **Interview:** `round` 2 to 80 characters; type `ONLINE`, `ONSITE` or `PHONE`; duration 30, 45, 60, 90 or 120 minutes; reminder 0, 5, 10, 15 (default), 30, 60, 1440 or 2880 minutes before; color optional (default `BLUE`); link or location up to 500 characters, required for `ONLINE` (valid http or https URL) and `ONSITE`; up to 20 skills of at most 60 characters; notes and lessons learned up to 3,000 characters each; status `SCHEDULED` (default), `COMPLETED` or `CANCELLED`.
 - **Interview schedule rules:** a `SCHEDULED` interview must not start in the past; it must not end after midnight; it must not overlap another non-cancelled interview of the same user (even for another application). On update these checks run only when the date, start time, duration or status changes.
 - **Follow-up:** `title` 3 to 120 characters; `description` up to 1,000; `due_date` required (a past date is allowed); status `PENDING` (default), `COMPLETED`, `CANCELLED`. Overdue = `PENDING` and due before today.
-- **Account:** full name 2 to 100 characters. Forgot password takes username, new password and confirmation only (no email), see the security note in `openapi.yaml`.
+- **Account:** full name 2 to 100 characters. Forgot password uses a 3-step email OTP flow (`password_resets` table, migration `202612192106`): send a 6-digit OTP (SHA-256 hash of `reset:email:otp`, 10-minute TTL, max 5 attempts, 60-second resend cooldown), verify the OTP to receive a one-time `resetToken` (stored only as SHA-256 `reset_token_hash`, 10-minute TTL), then reset the password (`newPassword` 8–72 chars + `confirmPassword`), deleting the reset record and revoking all active refresh tokens.
 - **Reminder (interviews only):** `reminder_minutes` is one of 0 (no reminder), 5, 10, 15, 30, 60, 1440 or 2880, default 15. It is only a saved preference. The PRD excludes email, SMS, push notifications and calendar integrations, so the backend sends nothing; the frontend shows an on-screen toast. Follow-ups have no reminder.
 
 ## Rules every developer must follow
@@ -197,7 +247,7 @@ See [backend/prisma/schema.prisma](../backend/prisma/schema.prisma).
 - Is pagination mandatory (D-08)? The contract includes `page` and `pageSize` (default 10).
 
 ## Open questions for the BA and PO (Sprint 2)
-- Forgot password with only a username lets anyone reset any account (no email or other proof). Accept for the capstone, or add a small safeguard?
+- ~~Forgot password with only a username lets anyone reset any account (no email or other proof).~~ Resolved in `CDK-93` with the 3-step email OTP flow (`password_resets`).
 - Should the three timeline dates be allowed in any order, or must they follow Applied, In Progress, Interview, Offer?
 - Is the interview overlap checked across all applications (as written here) or only inside one application?
 
