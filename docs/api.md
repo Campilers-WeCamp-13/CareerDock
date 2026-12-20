@@ -55,6 +55,23 @@ The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.y
 
 Notes for the frontend: interviews and follow-ups come with a short `application` object (`id`, `companyName`, `jobTitle`), so lists need no extra request. These lists have no pagination, the calendar loads a period with `from` and `to`. Interviews also have `reminderMinutes` (0 = no reminder, default 15): the backend only stores and returns it, and the frontend shows the on-screen toast. Interview overlap, past-time and midnight checks come back as `400 VALIDATION_ERROR` with the field and the message from the PRD.
 
+### Proposed, not agreed: `reminderMinutes` on follow-ups
+
+> **Not in `openapi.yaml` and not built.** Raised by the Follow-up Management page: the ticket asks users to
+> configure reminders, but `FollowUp` has no reminder field (only `Interview` does).
+
+Proposal, for the BE owner to accept or reject:
+
+- Add `reminderMinutes` (integer, nullable) to `FollowUp`, `FollowUpInput` and `FollowUpUpdate`, plus a
+  `reminder_minutes` column on `follow_ups`, mirroring what `interviews` already does.
+- Allowed values: `0` (no reminder), `1440`, `2880`, `4320`, `10080`. The value counts back from the **end of
+  the due date** (23:59 GMT+7), so `1440` lands on the morning of the due date itself.
+- Like interviews, the backend would only store and return it; the frontend shows the on-screen toast.
+
+Until it is agreed, the frontend keeps each user's choice in `localStorage` and does **not** send the field.
+Flip `VITE_FOLLOWUP_REMINDER_API_READY=true` in `frontend/.env` once the backend ships it; no other change is
+needed. The reminder therefore does not follow a user to another browser yet.
+
 ## Planned (Sprint 3, not built yet)
 
 > **Do not build this yet.** It is a first draft and is **not agreed**.

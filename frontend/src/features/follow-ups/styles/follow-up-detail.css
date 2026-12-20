@@ -1,0 +1,41 @@
+.follow-up-detail-section { margin-top: 16px; }
+
+.follow-up-linked-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.follow-up-linked-heading h2 { margin: 0; }
+
+.follow-up-linked-list {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.follow-up-linked-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--link);
+  border-radius: 8px;
+}
+
+.follow-up-linked-list li[data-overdue] { border-inline-start-color: var(--input-error); }
+.follow-up-linked-list .subtitle { margin: 4px 0 0; font-size: 12px; }
+
+.follow-up-linked-error { display: grid; gap: 12px; justify-items: start; margin-top: 16px; }
+
+.follow-up-overdue-pill {
+  background: var(--error-bg);
+  color: var(--error-text);
+}

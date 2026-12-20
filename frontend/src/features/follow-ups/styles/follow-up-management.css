@@ -1,0 +1,173 @@
+.follow-up-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.follow-up-summary .follow-up-summary-card {
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+}
+
+.follow-up-summary-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.follow-up-summary-label svg { color: var(--link); flex: none; }
+.follow-up-summary-card h2 { margin: 8px 0 0; }
+
+.follow-up-no-applications { margin-bottom: 16px; }
+
+.follow-up-workspace {
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.follow-up-workspace > .card { min-width: 0; }
+
+/* Needs attention: an overdue task is the one thing that must not be missed. */
+.follow-up-overdue {
+  margin-bottom: 16px;
+  border-inline-start: 4px solid var(--input-error);
+}
+
+.follow-up-overdue-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+}
+
+.follow-up-overdue-head svg { color: var(--input-error); flex: none; margin-top: 2px; }
+.follow-up-overdue-head h2 { margin: 0; }
+
+.follow-up-tasks-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+}
+
+.follow-up-tasks-head > span { flex-shrink: 0; font-size: 12px; }
+
+.follow-up-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 16px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.follow-up-filters .field:first-child,
+.follow-up-filters .follow-up-filters-reset,
+.follow-up-filters .follow-up-filters-error { grid-column: 1 / -1; }
+
+.follow-up-groups { display: grid; gap: 16px; padding: 16px; }
+.follow-up-group { display: grid; gap: 8px; }
+
+.follow-up-group-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.follow-up-group-heading[data-today] { color: var(--link); }
+.follow-up-group-heading .subtitle { font-size: 12px; text-transform: none; letter-spacing: 0; }
+
+.follow-up-list {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0 16px 16px;
+}
+
+.follow-up-overdue .follow-up-list { padding-top: 0; }
+
+.follow-up-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--link);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.follow-up-item[data-overdue] { border-inline-start-color: var(--input-error); }
+.follow-up-item[data-status='COMPLETED'] { border-inline-start-color: var(--offer-text); }
+.follow-up-item[data-status='CANCELLED'] { border-inline-start-color: var(--text-muted); }
+
+.follow-up-item[data-status='COMPLETED'] .follow-up-item-title {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.follow-up-item[data-status='CANCELLED'] .follow-up-item-title { color: var(--text-muted); }
+.follow-up-item[data-overdue] .follow-up-item-due { color: var(--input-error); font-weight: 600; }
+
+.follow-up-item-link {
+  display: flex;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.follow-up-item-link:hover .follow-up-item-title {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+.follow-up-item-date {
+  display: grid;
+  flex: none;
+  min-width: 40px;
+  padding: 6px;
+  border-radius: 8px;
+  text-align: center;
+  color: var(--text);
+  background: color-mix(in srgb, var(--link) 20%, var(--surface));
+}
+
+.follow-up-item[data-overdue] .follow-up-item-date {
+  background: color-mix(in srgb, var(--input-error) 20%, var(--surface));
+}
+
+.follow-up-item-date strong { font-size: 18px; }
+.follow-up-item-date span { font-size: 12px; }
+.follow-up-item-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.follow-up-item-info .sub { display: block; margin-top: 4px; }
+.follow-up-item-actions { display: flex; flex-direction: column; flex: none; }
+.follow-up-item-actions .icon-btn { width: 32px; height: 32px; }
+.follow-up-tasks-empty { padding: 40px 16px; }
+
+@media (max-width: 1080px) {
+  .follow-up-workspace { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 1100px) {
+  .follow-up-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 520px) {
+  .follow-up-summary { grid-template-columns: minmax(0, 1fr); }
+  .follow-up-filters { grid-template-columns: minmax(0, 1fr); }
+}

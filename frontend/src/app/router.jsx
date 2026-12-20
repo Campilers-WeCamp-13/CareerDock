@@ -4,6 +4,8 @@ import InterviewManagementPage from '../features/interviews/pages/InterviewManag
 import DashboardLayout from '../shared/layouts/DashboardLayout';
 import ApplicationDetailPage from '../features/applications/pages/ApplicationDetailPage';
 import ApplicationsPage from '../features/applications/pages/ApplicationsPage';
+import FollowUpManagementPage from '../features/follow-ups/pages/FollowUpManagementPage';
+import FollowUpDetailPage from '../features/follow-ups/pages/FollowUpDetailPage';
 
 import AuthLayout from '../features/auth/layouts/AuthLayout';
 import RegistrationPage from '../features/auth/pages/RegistrationPage';
@@ -47,6 +49,15 @@ export default function AppRouter() {
           <Route
             path="/interviews/:id"
             element={<InterviewDetailPage />}
+          />
+
+          <Route
+            path="/follow-ups"
+            element={<FollowUpManagementPage />}
+          />
+          <Route
+            path="/follow-ups/:id"
+            element={<FollowUpDetailPage />}
           />
 
           <Route
