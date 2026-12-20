@@ -86,14 +86,16 @@ export default function ApplicationDetailPage() {
       </nav>
 
       <div className="page-head detail-page-heading">
-        <div className="detail-company-lockup">
-          <div className="detail-monogram" aria-hidden="true">
-            {monogram(application.companyName)}
-          </div>
-          <div>
-            <p className="eyebrow">Application record</p>
-            <h1>{application.companyName}</h1>
-            <p className="subtitle">{application.jobTitle}</p>
+        <div className="detail-heading-text">
+          <p className="eyebrow">Application record</p>
+          <div className="detail-company-lockup">
+            <div className="detail-monogram" aria-hidden="true">
+              {monogram(application.companyName)}
+            </div>
+            <div className="detail-company-name">
+              <h1>{application.companyName}</h1>
+              <p className="subtitle">{application.jobTitle}</p>
+            </div>
           </div>
         </div>
         <div className="head-actions">

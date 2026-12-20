@@ -3,24 +3,33 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  margin-bottom: 12px;
   font-size: 13px;
   color: var(--text-muted);
 }
 
 .detail-breadcrumb .back-link { margin: 0; }
 
-.detail-page-heading { align-items: flex-start; }
+/* The eyebrow sits above the whole lockup so the left edge stays straight:
+   breadcrumb, eyebrow and monogram all start at the same x. */
+.detail-page-heading { align-items: center; margin-bottom: 20px; }
+.detail-heading-text { display: grid; gap: 8px; min-width: 0; }
 
-.detail-company-lockup { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.detail-company-lockup { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.detail-company-name { display: grid; gap: 2px; min-width: 0; }
+.detail-company-name h1 { font-size: 26px; }
+.detail-company-name .subtitle { font-size: 14px; }
 
 .detail-monogram {
   display: grid;
   place-items: center;
   flex: none;
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   border-radius: 12px;
+  font-size: 16px;
   font-weight: 700;
+  letter-spacing: 0.5px;
   color: var(--surface);
   background: var(--accent-gradient, var(--primary));
 }
@@ -159,4 +168,5 @@
   .status-timeline-track { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
   .status-timeline-stage::before { content: none; }
   .timeline-fieldset .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .detail-company-name h1 { font-size: 22px; }
 }
