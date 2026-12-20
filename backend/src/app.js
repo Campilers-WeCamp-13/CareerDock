@@ -12,6 +12,7 @@ const {
   applicationInterviewsRouter,
   interviewsRouter,
 } = require('./modules/interviews/interviews.routes');
+const followUpsRoutes = require('./modules/follow-ups/follow-ups.routes');
 const dashboardRoutes = require('./modules/dashboard/dashboard.routes');
 const skillsRoutes = require('./modules/skills/skills.routes');
 const requestLogger = require('./shared/middleware/requestLogger');
@@ -61,6 +62,7 @@ app.use('/api/applications', applicationsRoutes);
 
 // Planned (Sprint 2 / backlog placeholders)
 app.use('/api/interviews', interviewsRouter);
+app.use('/api/follow-ups', followUpsRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/skills', skillsRoutes);
 
