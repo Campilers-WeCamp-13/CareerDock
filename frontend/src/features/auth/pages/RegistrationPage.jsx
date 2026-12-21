@@ -1,23 +1,25 @@
 
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/client';
 import FormField from '../../../shared/components/ui/FormField';
+import EmailVerificationForm from '../components/EmailVerificationForm';
 import PasswordInput from '../components/PasswordInput';
 import { register } from '../services/authService';
 import {
-  validateRegistration,
-  normalizeRegistrationInput,
-} from '../utils/registrationValidation';
+  validateEmailRegistration,
+  normalizeEmailRegistration,
+} from '../utils/emailAuthValidation';
 
 const INITIAL_VALUES = {
   fullName: '',
-  username: '',
+  email: '',
   password: '',
 };
 
 export default function RegistrationPage() {
-  const navigate = useNavigate();
+  const [verification, setVerification] = useState(null);
+  const [isSuccess, setIsSuccess] = useState(false);
 
   const [values, setValues] = useState(INITIAL_VALUES);
   const [errors, setErrors] = useState({});
@@ -38,25 +40,26 @@ export default function RegistrationPage() {
 
     setServerError('');
 
-    const validationErrors = validateRegistration(values);
+    const validationErrors = validateEmailRegistration(values);
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length > 0) return;
 
-    const payload = normalizeRegistrationInput(values);
+    const payload = normalizeEmailRegistration(values);
     setIsSubmitting(true);
 
     try {
-      await register(payload);
-
-      navigate('/login', {
-        replace: true,
-        state: { registrationSuccess: true },
-      });
+      const response = await register(payload);
+      setValues(INITIAL_VALUES);
+      setVerification({ email: payload.email, expiresIn: response.expiresIn, resendAfter: response.resendAfter });
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.status === 409 && error.code === 'USERNAME_TAKEN') {
-          setErrors({ username: 'This username is already taken.' });
+        if (error.status === 409 && error.code === 'EMAIL_TAKEN') {
+          setErrors({ email: 'This email address is already registered. Please sign in.' });
+        } else if (error.code === 'EMAIL_SEND_FAILED') {
+          setServerError("We couldn't send the verification code. Please try again later.");
+        } else if (error.status === 429) {
+          setServerError('Please wait before requesting another verification code.');
         } else if (error.status === 400 && error.code === 'VALIDATION_ERROR') {
           setErrors(error.fields);
           setServerError('Please check your registration information.');
@@ -69,6 +72,28 @@ export default function RegistrationPage() {
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  if (isSuccess) {
+    return (
+      <div className="auth-page">
+        <header className="auth-page-header" role="status">
+          <h1>Account created successfully!</h1>
+          <p className="subtitle">Your email has been verified. Your account is ready.</p>
+        </header>
+        <Link to="/login" replace className="btn btn-primary auth-submit">Sign in</Link>
+      </div>
+    );
+  }
+
+  if (verification) {
+    return (
+      <EmailVerificationForm
+        initialVerification={verification}
+        onVerified={() => { setVerification(null); setIsSuccess(true); }}
+        onBack={() => { setVerification(null); setErrors({}); setServerError(''); }}
+      />
+    );
   }
 
   return (
@@ -97,15 +122,16 @@ export default function RegistrationPage() {
           )}
         </FormField>
 
-        <FormField label="Username" required error={errors.username}>
+        <FormField label="Email Address" required error={errors.email}>
           {fieldProps => (
             <input
               {...fieldProps}
-              name="username"
-              value={values.username}
+              name="email"
+              type="email"
+              value={values.email}
               onChange={handleChange}
-              placeholder="Enter your username"
-              autoComplete="username"
+              placeholder="Enter your email address"
+              autoComplete="email"
               disabled={isSubmitting}
             />
           )}
@@ -130,7 +156,7 @@ export default function RegistrationPage() {
           className="btn btn-primary auth-submit"
           disabled={isSubmitting}
         >
-          {isSubmitting ? 'Creating account...' : 'Create account'}
+          {isSubmitting ? 'Sending code...' : 'Verify email'}
         </button>
       </form>
 

@@ -10,6 +10,7 @@ describe('mailer', () => {
   const originalApiKey = env.emailApiKey;
   const originalFromName = env.emailFromName;
   const originalFrom = env.emailFrom;
+  const originalLogoUrl = env.emailLogoUrl;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -17,6 +18,7 @@ describe('mailer', () => {
     env.emailApiKey = 'test-brevo-api-key';
     env.emailFromName = 'CareerDock';
     env.emailFrom = 'no-reply@careerdock.example';
+    env.emailLogoUrl = '';
   });
 
   afterEach(() => {
@@ -24,6 +26,7 @@ describe('mailer', () => {
     env.emailApiKey = originalApiKey;
     env.emailFromName = originalFromName;
     env.emailFrom = originalFrom;
+    env.emailLogoUrl = originalLogoUrl;
     vi.unstubAllGlobals();
   });
 
@@ -38,7 +41,7 @@ describe('mailer', () => {
       to: 'anh@example.com',
       fullName: 'Nguyen <Anh>',
       otp: '123456',
-      expiresInMinutes: 10,
+      expiresInMinutes: 15,
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -56,11 +59,57 @@ describe('mailer', () => {
       email: 'no-reply@careerdock.example',
     });
     expect(body.to).toEqual([{ email: 'anh@example.com' }]);
-    expect(body.subject).toBe('Verify your CareerDock email');
+    expect(body.subject).toBe('Verify your CareerDock account');
     expect(body.textContent).toContain('123456');
-    expect(body.textContent).toContain('10 minutes');
+    expect(body.textContent).toContain('15 minutes');
+    expect(body.textContent).toContain('CareerDock Team');
+    expect(body.htmlContent).toContain('Your career journey starts here.');
+    expect(body.htmlContent).toContain('123456');
+    expect(body.htmlContent).toContain('15 minutes');
     expect(body.htmlContent).toContain('Nguyen &lt;Anh&gt;');
     expect(body.htmlContent).not.toContain('Nguyen <Anh>');
+    expect(body.htmlContent).not.toContain('{{');
+    expect(body.htmlContent).not.toContain('<img');
+  });
+
+  it('includes an escaped logo image when emailLogoUrl is configured with HTTPS', async () => {
+    env.emailLogoUrl = 'https://careerdock.example/logo-mark.png?a=1&b=2';
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await mailer.sendVerificationOtpEmail({
+      to: 'anh@example.com',
+      fullName: 'Nguyen Anh',
+      otp: '123456',
+      expiresInMinutes: 15,
+    });
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.htmlContent).toContain(
+      '<img src="https://careerdock.example/logo-mark.png?a=1&amp;b=2" alt="CareerDock"'
+    );
+  });
+
+  it('omits the logo image when emailLogoUrl uses a non-HTTP scheme', async () => {
+    env.emailLogoUrl = 'javascript:alert(1)';
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await mailer.sendVerificationOtpEmail({
+      to: 'anh@example.com',
+      fullName: 'Nguyen Anh',
+      otp: '123456',
+      expiresInMinutes: 15,
+    });
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.htmlContent).not.toContain('<img');
   });
 
   it('throws 502 EMAIL_SEND_FAILED when provider is unsupported', async () => {
@@ -143,7 +192,7 @@ describe('mailer', () => {
       to: 'anh@example.com',
       fullName: 'Nguyen <Anh>',
       otp: '654321',
-      expiresInMinutes: 10,
+      expiresInMinutes: 15,
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -151,6 +200,11 @@ describe('mailer', () => {
     expect(body.subject).toBe('Reset your CareerDock password');
     expect(body.textContent).toContain('654321');
     expect(body.textContent).toContain('password reset');
+    expect(body.textContent).toContain('15 minutes');
+    expect(body.htmlContent).toContain('Reset your password.');
+    expect(body.htmlContent).toContain('654321');
+    expect(body.htmlContent).toContain('15 minutes');
     expect(body.htmlContent).toContain('Nguyen &lt;Anh&gt;');
+    expect(body.htmlContent).not.toContain('{{');
   });
 });
