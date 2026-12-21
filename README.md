@@ -151,10 +151,16 @@ Please read the [GitHub guidelines](docs/github-guidelines.md) before your first
 
 The `careerdock-tests/` directory contains the Playwright UI/API test suite for this project.
 
+
+## Automation Tests (Playwright)
+
+The `careerdock-tests/` directory contains the Playwright UI/API test suite for this project.
+
 ### How to Run
 1. Make sure the Backend (`http://localhost:3000`) and Frontend (`http://localhost:5173`) are running.
 2. Navigate to the test folder and install dependencies:
-   ```bash
    cd careerdock-tests
    npm install
    npx playwright install
+3. Run the tests:
+   npx playwright test
