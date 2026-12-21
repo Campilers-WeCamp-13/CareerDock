@@ -8,7 +8,7 @@
   "POST /api/auth/register (response 202)": {
     "message": "Verification code sent to your email",
     "email": "anh@example.com",
-    "expiresIn": 600,
+    "expiresIn": 900,
     "resendAfter": 60
   },
   "POST /api/auth/verify-email (request body)": {
@@ -27,7 +27,7 @@
   "POST /api/auth/resend-verification (response 200)": {
     "message": "Verification code resent to your email",
     "email": "anh@example.com",
-    "expiresIn": 600,
+    "expiresIn": 900,
     "resendAfter": 60
   },
   "POST /api/auth/login (request body)": {
@@ -329,12 +329,12 @@
   "POST /api/auth/forgot-password (response 200)": {
     "message": "Password reset code sent to your email",
     "email": "anh@example.com",
-    "expiresIn": 600,
+    "expiresIn": 900,
     "resendAfter": 60
   },
   "error 404 (forgot password, email not found)": {
     "code": "USER_NOT_FOUND",
-    "message": "No account was found with this email."
+    "message": "Invalid email."
   },
   "POST /api/auth/forgot-password/verify-otp (request body)": {
     "email": "anh@example.com",
@@ -343,7 +343,7 @@
   "POST /api/auth/forgot-password/verify-otp (response 200)": {
     "message": "Verification code confirmed",
     "resetToken": "<opaque-one-time-reset-token>",
-    "expiresIn": 600
+    "expiresIn": 900
   },
   "POST /api/auth/forgot-password/reset (request body)": {
     "resetToken": "<opaque-one-time-reset-token>",

@@ -1,70 +1,30 @@
-
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  test,
-  vi,
-} from 'vitest';
-
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  fireEvent,
-  waitFor,
-} from '@testing-library/react';
-
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
-
-import {
-  MemoryRouter,
-  Routes,
-  Route,
-  useLocation,
-} from 'react-router-dom';
-
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import RegistrationPage from '../pages/RegistrationPage';
 import LoginPage from '../pages/LoginPage';
 import { AuthContext } from '../context/AuthContext';
-import { register } from '../services/authService';
+import { register, resendVerification, verifyEmail } from '../services/authService';
 import { ApiError } from '../../../shared/api/client';
 
 vi.mock('../services/authService', () => ({
   register: vi.fn(),
+  resendVerification: vi.fn(),
+  verifyEmail: vi.fn(),
 }));
 
-const SUCCESS_MESSAGE = 'Account created. Sign in to continue.';
 const loginMock = vi.fn();
+const email = 'test@example.com';
+const otpSent = { email, expiresIn: 900, resendAfter: 60 };
+const user = { id: 1, fullName: 'Test User', email };
+const oldToast = 'Account created. Sign in to continue.';
 
-const REGISTERED_USER = {
-  id: 1,
-  fullName: 'Test User',
-  username: 'testuser',
-};
-
-function LocationProbe() {
-  const location = useLocation();
-
-  return (
-    <>
-      <div data-testid="current-path">{location.pathname}</div>
-      <div data-testid="registration-success-state">
-        {String(location.state?.registrationSuccess === true)}
-      </div>
-    </>
-  );
-}
-
-function renderRegistration(path = '/register') {
+function renderRegistration(entry = '/register') {
   return render(
     <StrictMode>
       <AuthContext.Provider value={{ login: loginMock }}>
-        <MemoryRouter initialEntries={[path]}>
-          <LocationProbe />
-
+        <MemoryRouter initialEntries={[entry]}>
           <Routes>
             <Route path="/register" element={<RegistrationPage />} />
             <Route path="/login" element={<LoginPage />} />
@@ -76,295 +36,194 @@ function renderRegistration(path = '/register') {
 }
 
 function fillValidForm() {
-  fireEvent.change(
-    screen.getByLabelText(/full name/i),
-    {
-      target: { value: 'Test User' },
-    }
-  );
-
-  fireEvent.change(
-    screen.getByLabelText(/username/i),
-    {
-      target: { value: 'testuser' },
-    }
-  );
-
-  fireEvent.change(
-    screen.getByLabelText(/^password/i),
-    {
-      target: { value: 'Password123' },
-    }
-  );
+  fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: ' Test User ' } });
+  fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: ' TEST@example.com ' } });
+  fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'Password123!' } });
 }
 
-function submitForm() {
-  fireEvent.click(
-    screen.getByRole('button', {
-      name: /create account/i,
-    })
-  );
+function submit() {
+  fireEvent.click(screen.getByRole('button', { name: 'Verify email' }));
 }
 
-function expectRegistrationPage() {
-  expect(
-    screen.getByTestId('current-path')
-  ).toHaveTextContent('/register');
-  expect(screen.queryByText(SUCCESS_MESSAGE)).not.toBeInTheDocument();
+async function openOtp() {
+  renderRegistration();
+  fillValidForm();
+  await act(async () => { submit(); });
+  expect(screen.getByRole('heading', { name: 'Verify your email' })).toBeInTheDocument();
 }
 
-describe('RegistrationPage - CDK-70', () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-  });
+function enterCode(value) {
+  fireEvent.change(screen.getByLabelText(/verification code/i), { target: { value } });
+}
 
-  afterEach(() => {
-    cleanup();
-    vi.useRealTimers();
-  });
+function verify() {
+  fireEvent.click(screen.getByRole('button', { name: 'Verify and create account' }));
+}
 
-  // REG-01: Successful registration
-  test('redirects to login and shows the required success toast after registration', async () => {
-    register.mockResolvedValueOnce(REGISTERED_USER);
+beforeEach(() => {
+  vi.resetAllMocks();
+  register.mockResolvedValue(otpSent);
+  verifyEmail.mockResolvedValue(user);
+  resendVerification.mockResolvedValue(otpSent);
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-    renderRegistration();
-    fillValidForm();
-    submitForm();
-
-    await waitFor(() => {
-      expect(
-        screen.getByTestId('current-path')
-      ).toHaveTextContent('/login');
-    });
-
-    expect(register).toHaveBeenCalledTimes(1);
-
-    expect(register).toHaveBeenCalledWith({
-      fullName: 'Test User',
-      username: 'testuser',
-      password: 'Password123',
-    });
-
-    expect(
-      screen.getByRole('heading', {
-        name: 'Welcome back!',
-      })
-    ).toBeInTheDocument();
-
-    expect(screen.getByRole('status')).toHaveTextContent(SUCCESS_MESSAGE);
-    await waitFor(() => {
-      expect(screen.getByTestId('registration-success-state')).toHaveTextContent('false');
-    });
-    expect(screen.getByRole('status')).toHaveTextContent(SUCCESS_MESSAGE);
+describe('Registration — email and OTP', () => {
+  test('starts registration, verifies OTP, then shows success with Sign in action', async () => {
+    await openOtp();
+    expect(register).toHaveBeenCalledExactlyOnceWith({ fullName: 'Test User', email, password: 'Password123!' });
+    expect(screen.getByText(email)).toBeInTheDocument();
+    expect(screen.queryByText('Account created successfully!')).not.toBeInTheDocument();
+    expect(verifyEmail).not.toHaveBeenCalled();
+    enterCode('001234');
+    verify();
+    expect(await screen.findByRole('heading', { name: 'Account created successfully!' })).toBeInTheDocument();
+    expect(verifyEmail).toHaveBeenCalledExactlyOnceWith({ email, code: '001234' });
     expect(loginMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('link', { name: 'Sign in' }));
+    expect(screen.getByRole('heading', { name: 'Welcome back!' })).toBeInTheDocument();
   });
 
-  // REG-02: Invalid input
-  test('does not redirect or call API when form is invalid', () => {
+  test('invalid form never calls API', () => {
     renderRegistration();
-    submitForm();
-
+    submit();
     expect(register).not.toHaveBeenCalled();
-
-    expectRegistrationPage();
+    expect(screen.getByText('Please enter your email address.')).toBeInTheDocument();
   });
 
-  // REG-03: Network error
-  test('stays on registration page when registration fails', async () => {
-    register.mockRejectedValueOnce(
-      new Error('Network error')
-    );
-
+  test('network failure stays on form and allows retry', async () => {
+    register.mockRejectedValueOnce(new Error('Network error'));
     renderRegistration();
     fillValidForm();
-    submitForm();
-
-    expect(
-      await screen.findByRole('alert')
-    ).toHaveTextContent(
-      'Unable to complete registration'
-    );
-
-    expectRegistrationPage();
-
-    expect(
-      screen.getByRole('button', {
-        name: /create account/i,
-      })
-    ).toBeEnabled();
+    submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to complete registration');
+    expect(screen.getByRole('button', { name: 'Verify email' })).toBeEnabled();
   });
 
-  // REG-04: Duplicate username
-  test('shows username error and does not redirect on duplicate username', async () => {
-    register.mockRejectedValueOnce(
-      new ApiError(409, 'USERNAME_TAKEN', {
-        message: 'Username already exists.',
-      })
-    );
-
+  test('duplicate email shows PRD message', async () => {
+    register.mockRejectedValueOnce(new ApiError(409, 'EMAIL_TAKEN'));
     renderRegistration();
     fillValidForm();
-    submitForm();
-
-    expect(
-      await screen.findByText(
-        'This username is already taken.'
-      )
-    ).toBeInTheDocument();
-
-    expectRegistrationPage();
-
-    expect(
-      screen.getByLabelText(/username/i)
-    ).toHaveValue('testuser');
-
-    expect(
-      screen.getByRole('button', {
-        name: /create account/i,
-      })
-    ).toBeEnabled();
+    submit();
+    expect(await screen.findByText('This email address is already registered. Please sign in.')).toBeInTheDocument();
   });
 
-  // REG-05: Server validation error
-  test('shows server validation errors without redirecting', async () => {
-    register.mockRejectedValueOnce(
-      new ApiError(400, 'VALIDATION_ERROR', {
-        message: 'Invalid registration information.',
-        errors: [
-          {
-            field: 'username',
-            message: 'Invalid username.',
-          },
-        ],
-      })
-    );
-
+  test('server validation maps field errors', async () => {
+    register.mockRejectedValueOnce(new ApiError(400, 'VALIDATION_ERROR', { errors: [{ field: 'email', message: 'Invalid email.' }] }));
     renderRegistration();
     fillValidForm();
-    submitForm();
-
-    expect(
-      await screen.findByRole('alert')
-    ).toHaveTextContent(
-      'Please check your registration information.'
-    );
-
-    expect(
-      screen.getByText('Invalid username.')
-    ).toBeInTheDocument();
-
-    expectRegistrationPage();
-
-    expect(
-      screen.getByRole('button', {
-        name: /create account/i,
-      })
-    ).toBeEnabled();
+    submit();
+    expect(await screen.findByText('Invalid email.')).toBeInTheDocument();
   });
 
-  // REG-06: Pending registration request
-  test('waits for registration to complete before redirecting', async () => {
-    let resolveRegistration;
-
-    register.mockImplementationOnce(
-      () =>
-        new Promise(resolve => {
-          resolveRegistration = resolve;
-        })
-    );
-
+  test('registration pending prevents duplicate submits', async () => {
+    let resolve;
+    register.mockImplementationOnce(() => new Promise(r => { resolve = r; }));
     renderRegistration();
     fillValidForm();
-    submitForm();
-
-    expectRegistrationPage();
-
-    const submitButton = screen.getByRole(
-      'button',
-      {
-        name: /creating account/i,
-      }
-    );
-
-    expect(submitButton).toBeDisabled();
-
-    expect(
-      screen.getByLabelText(/full name/i)
-    ).toBeDisabled();
-
-    expect(
-      screen.getByLabelText(/username/i)
-    ).toBeDisabled();
-
-    expect(
-      screen.getByLabelText(/^password/i)
-    ).toBeDisabled();
-
-    fireEvent.click(submitButton);
-
+    submit();
+    const button = screen.getByRole('button', { name: 'Sending code...' });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
     expect(register).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      resolveRegistration(REGISTERED_USER);
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.getByTestId('current-path')
-      ).toHaveTextContent('/login');
-    });
-
-    expect(
-      screen.getByRole('heading', {
-        name: 'Welcome back!',
-      })
-    ).toBeInTheDocument();
+    await act(async () => { resolve(otpSent); });
+    expect(screen.getByRole('heading', { name: 'Verify your email' })).toBeInTheDocument();
   });
 
+  test('rejects blank or short OTP locally', async () => {
+    await openOtp();
+    verify();
+    expect(screen.getByText('Please enter the verification code.')).toBeInTheDocument();
+    enterCode('123');
+    verify();
+    expect(screen.getByText('Enter a valid 6-digit verification code.')).toBeInTheDocument();
+    expect(verifyEmail).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['INVALID_VERIFICATION_CODE', 'Invalid verification code. Please try again.', false],
+    ['VERIFICATION_EXPIRED', 'Your verification code has expired. Please request a new code.', true],
+    ['VERIFICATION_MAX_ATTEMPTS', 'Too many invalid attempts. Please request a new code.', true],
+  ])('maps %s and blocks only terminal OTP failures', async (code, message, blocked) => {
+    verifyEmail.mockRejectedValueOnce(new ApiError(400, code));
+    await openOtp();
+    enterCode('123456');
+    verify();
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Verify and create account' });
+    expect(button.disabled).toBe(blocked);
+  });
+
+  test('uses server cooldown and expiry and resets both on resend', async () => {
+    vi.useFakeTimers();
+    register.mockResolvedValueOnce({ email, expiresIn: 3, resendAfter: 2 });
+    resendVerification.mockResolvedValueOnce({ email, expiresIn: 900, resendAfter: 60 });
+    await openOtp();
+    expect(screen.getByText('Resend code in 2s')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /resend code/i })).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(screen.getByRole('button', { name: 'Verify and create account' })).toBeDisabled();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resend code' })); });
+    expect(resendVerification).toHaveBeenCalledExactlyOnceWith(email);
+    expect(screen.getByText('Code expires in 15:00')).toBeInTheDocument();
+    expect(screen.getByText('Resend code in 60s')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /resend code/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Verify and create account' })).toBeEnabled();
+    expect(screen.getByRole('status')).toHaveTextContent('A new verification code has been sent');
+  });
+
+  test('shows resend button only at 60 seconds and expires the OTP at 15 minutes', async () => {
+    vi.useFakeTimers();
+    await openOtp();
+    expect(screen.getByText('Code expires in 15:00')).toBeInTheDocument();
+    expect(screen.getByText('Resend code in 60s')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /resend code/i })).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(59000); });
+    expect(screen.getByText('Resend code in 1s')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /resend code/i })).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(screen.getByRole('button', { name: 'Resend code' })).toBeEnabled();
+    expect(screen.getByText('Code expires in 14:00')).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(840000); });
+    expect(screen.getByText('Code expires in 0:00')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Verify and create account' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Resend code' })).toBeEnabled();
+    expect(verifyEmail).not.toHaveBeenCalled();
+  });
+
+  test('failed resend preserves existing deadline', async () => {
+    vi.useFakeTimers();
+    register.mockResolvedValueOnce({ email, expiresIn: 10, resendAfter: 0 });
+    resendVerification.mockRejectedValueOnce(new ApiError(502, 'EMAIL_SEND_FAILED'));
+    await openOtp();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resend code' })); });
+    expect(screen.getByText("We couldn't send the verification code. Please try again later.")).toBeInTheDocument();
+    expect(screen.getByText('Code expires in 0:10')).toBeInTheDocument();
+  });
+
+  test('back clears password and returns to registration', async () => {
+    await openOtp();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to sign up' }));
+    expect(screen.getByLabelText(/^password/i)).toHaveValue('');
+    expect(screen.getByLabelText(/email address/i)).toHaveValue('');
+  });
+});
+
+describe('Existing login toast compatibility', () => {
   test('does not show a registration toast when opening login directly', () => {
     renderRegistration('/login');
-
-    expect(screen.getByRole('heading', { name: 'Welcome back!' })).toBeInTheDocument();
-    expect(screen.queryByText(SUCCESS_MESSAGE)).not.toBeInTheDocument();
+    expect(screen.queryByText(oldToast)).not.toBeInTheDocument();
   });
-
-  test('automatically dismisses the registration toast after five seconds', async () => {
+  test('automatically dismisses legacy login toast after five seconds', async () => {
     vi.useFakeTimers();
-    register.mockResolvedValueOnce(REGISTERED_USER);
-
-    renderRegistration();
-    fillValidForm();
-    await act(async () => { submitForm(); });
-
-    expect(screen.getByRole('status')).toHaveTextContent(SUCCESS_MESSAGE);
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(4999);
-    });
-    expect(screen.getByText(SUCCESS_MESSAGE)).toBeInTheDocument();
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1);
-    });
-    expect(screen.queryByText(SUCCESS_MESSAGE)).not.toBeInTheDocument();
+    renderRegistration({ pathname: '/login', state: { registrationSuccess: true } });
+    expect(screen.getByRole('status')).toHaveTextContent(oldToast);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(screen.queryByText(oldToast)).not.toBeInTheDocument();
   });
-
-  test('dismisses the toast manually and does not replay it on a later login visit', async () => {
-    register.mockResolvedValueOnce(REGISTERED_USER);
-
-    renderRegistration();
-    fillValidForm();
-    submitForm();
-    expect(await screen.findByText(SUCCESS_MESSAGE)).toBeInTheDocument();
-
+  test('dismisses legacy login toast manually', () => {
+    renderRegistration({ pathname: '/login', state: { registrationSuccess: true } });
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));
-    expect(screen.queryByText(SUCCESS_MESSAGE)).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('link', { name: 'Sign up' }));
-    expectRegistrationPage();
-    fireEvent.click(screen.getByRole('link', { name: 'Sign in' }));
-
-    expect(screen.getByRole('heading', { name: 'Welcome back!' })).toBeInTheDocument();
-    expect(screen.queryByText(SUCCESS_MESSAGE)).not.toBeInTheDocument();
+    expect(screen.queryByText(oldToast)).not.toBeInTheDocument();
   });
 });

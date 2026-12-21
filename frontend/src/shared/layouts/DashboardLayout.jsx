@@ -3,6 +3,7 @@ import {
   SquareKanban,
   CalendarDays,
   ListTodo,
+  Settings,
   LogOut,
   X,
 } from 'lucide-react'
@@ -10,7 +11,6 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
-import ThemeSwitch from './ThemeSwitch'
 import { useAuth } from '../../features/auth/hooks/useAuth'
 import { useInterviewReminders } from '../../features/interviews/hooks/useInterviewReminders'
 import { useFollowUpReminders } from '../../features/follow-ups/hooks/useFollowUpReminders'
@@ -115,9 +115,8 @@ export default function DashboardLayout() {
           </NavLink>
         </nav>
 
-        <ThemeSwitch />
-
-        <div className="sidebar-account">
+        <div className="sidebar-account" role="group" aria-label="Account">
+          <p className="sidebar-account-label" aria-hidden="true">Account</p>
           <div className="sidebar-user">
             <div
               className="sidebar-avatar"
@@ -132,10 +131,15 @@ export default function DashboardLayout() {
               </span>
 
               <span className="sidebar-username">
-                @{user?.username}
+                {user?.email ?? (user?.username ? '@' + user.username : '')}
               </span>
             </div>
           </div>
+
+          <NavLink to="/settings" className="nav-link sidebar-settings" aria-label="Settings">
+            <Settings size={18} aria-hidden="true" />
+            <span>Settings</span>
+          </NavLink>
 
           <button
             type="button"

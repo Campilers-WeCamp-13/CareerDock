@@ -160,6 +160,7 @@ test('a common platform is saved as OTHER and stays selected when editing', asyn
 
 test('theme switch changes the page and remembers the choice', async () => {
   const user = open()
+  await user.click(screen.getByRole('link', { name: 'Settings' }))
   await user.click(screen.getByRole('button', { name: 'Dark theme' }))
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
   expect(localStorage.getItem('careerdock.theme')).toBe('dark')
