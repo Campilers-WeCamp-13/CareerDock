@@ -68,12 +68,8 @@ describe('interviews API routes', () => {
   function mockWriteTransaction() {
     const tx = {
       application: {
-        findFirst: vi.fn().mockResolvedValue({
-          ...APPLICATION,
-          status: 'APPLIED',
-          interviewDate: null,
-        }),
-        update: vi.fn().mockResolvedValue({ id: APPLICATION.id }),
+        findFirst: vi.fn().mockResolvedValue({ id: APPLICATION.id }),
+        update: vi.fn(),
       },
       interview: {
         findMany: vi.fn().mockResolvedValue([]),
@@ -127,15 +123,9 @@ describe('interviews API routes', () => {
       });
       expect(tx.application.findFirst).toHaveBeenCalledWith({
         where: { id: APPLICATION.id, userId: USER_ID },
-        select: { id: true, status: true, interviewDate: true },
+        select: { id: true },
       });
-      expect(tx.application.update).toHaveBeenCalledWith({
-        where: { id: APPLICATION.id, userId: USER_ID },
-        data: {
-          status: 'INTERVIEW',
-          interviewDate: new Date('2026-12-20T00:00:00Z'),
-        },
-      });
+      expect(tx.application.update).not.toHaveBeenCalled();
       expect(tx.interview.create).toHaveBeenCalledWith(expect.objectContaining({
         data: expect.objectContaining({
           applicationId: APPLICATION.id,

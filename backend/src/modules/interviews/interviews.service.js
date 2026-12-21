@@ -138,14 +138,13 @@ function parseListQuery(query) {
 async function assertOwnedApplication(db, userId, applicationId) {
   const application = await db.application.findFirst({
     where: { id: applicationId, userId },
-    select: { id: true, status: true, interviewDate: true },
+    select: { id: true },
   });
 
   if (!application) {
     throw new AppError(404, 'NOT_FOUND', 'Application not found');
   }
 
-  return application;
 }
 
 async function assertNoOverlap(db, userId, interview, excludedId) {
@@ -222,26 +221,13 @@ async function createForApplication(userId, applicationId, input) {
   validateInterviewSchedule(interview);
 
   return runWriteTransaction(async (tx) => {
-    const application = await assertOwnedApplication(tx, userId, applicationId);
+    await assertOwnedApplication(tx, userId, applicationId);
     await assertNoOverlap(tx, userId, interview);
 
     const row = await tx.interview.create({
       data: toDatabaseInput(interview),
       include: includeApplication,
     });
-
-    if (application.status !== 'INTERVIEW') {
-      const data = { status: 'INTERVIEW' };
-
-      if (application.interviewDate === null) {
-        data.interviewDate = parseCalendarDate(getTodayInVietnam());
-      }
-
-      await tx.application.update({
-        where: { id: applicationId, userId },
-        data,
-      });
-    }
 
     return formatInterview(row);
   });
