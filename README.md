@@ -147,10 +147,6 @@ This request goes from the frontend (port 5173) through the Vite proxy to the ba
 Please read the [GitHub guidelines](docs/github-guidelines.md) before your first commit. Short version: never push to `main`, work on a branch, open a pull request, and always pull the latest `main` first.
 
 
-## Automation Tests (Playwright)
-
-The `careerdock-tests/` directory contains the Playwright UI/API test suite for this project.
-
 
 ## Automation Tests (Playwright)
 
