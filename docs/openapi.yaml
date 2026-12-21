@@ -348,7 +348,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { code: USER_NOT_FOUND, message: No account was found with this email. }
+              example: { code: USER_NOT_FOUND, message: Invalid email. }
         '429':
           description: Resend cooldown has not elapsed yet (default 60 seconds)
           content:
@@ -369,7 +369,7 @@ paths:
       description: |
         Checks the SHA-256 hash of `reset:<email>:<code>` against `password_resets` in constant time.
         Each wrong code increments `attempts` (max 5). When valid, marks the record verified,
-        stores only the SHA-256 hash of a fresh one-time `resetToken`, extends `expiresAt` (default 10 minutes),
+        stores only the SHA-256 hash of a fresh one-time `resetToken`, extends `expiresAt` (same lifetime as the OTP, default 15 minutes),
         and returns the plain `resetToken` once for step 3.
       security: []
       requestBody:
@@ -921,7 +921,7 @@ components:
       properties:
         message: { type: string, example: Verification code confirmed }
         resetToken: { type: string, description: Opaque one-time reset token (64 hex characters) for POST /api/auth/forgot-password/reset }
-        expiresIn: { type: integer, description: Reset session lifetime in seconds, example: 600 }
+        expiresIn: { type: integer, description: Reset session lifetime in seconds (same as the OTP lifetime), example: 900 }
     ResetPasswordInput:
       type: object
       required: [resetToken, newPassword, confirmPassword]
