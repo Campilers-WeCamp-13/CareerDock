@@ -2,6 +2,7 @@ import {
   BriefcaseBusiness,
   SquareKanban,
   CalendarDays,
+  ListTodo,
   Settings,
   LogOut,
   X,
@@ -12,6 +13,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 
 import { useAuth } from '../../features/auth/hooks/useAuth'
 import { useInterviewReminders } from '../../features/interviews/hooks/useInterviewReminders'
+import { useFollowUpReminders } from '../../features/follow-ups/hooks/useFollowUpReminders'
 
 import './dashboard-auth.css'
 
@@ -31,6 +33,13 @@ export default function DashboardLayout() {
   }, [])
 
   useInterviewReminders({
+    user,
+    enabled: isAuthenticated && !isLoggingOut && !logoutError,
+    paused: Boolean(toast),
+    showToast,
+  })
+
+  useFollowUpReminders({
     user,
     enabled: isAuthenticated && !isLoggingOut && !logoutError,
     paused: Boolean(toast),
@@ -91,6 +100,18 @@ export default function DashboardLayout() {
               aria-hidden="true"
             />
             <span>Interviews</span>
+          </NavLink>
+
+          <NavLink
+            to="/follow-ups"
+            className="nav-link"
+            aria-label="Follow-ups"
+          >
+            <ListTodo
+              size={18}
+              aria-hidden="true"
+            />
+            <span>Follow-ups</span>
           </NavLink>
         </nav>
 

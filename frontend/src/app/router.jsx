@@ -4,6 +4,8 @@ import InterviewManagementPage from '../features/interviews/pages/InterviewManag
 import DashboardLayout from '../shared/layouts/DashboardLayout';
 import ApplicationDetailPage from '../features/applications/pages/ApplicationDetailPage';
 import ApplicationsPage from '../features/applications/pages/ApplicationsPage';
+import FollowUpManagementPage from '../features/follow-ups/pages/FollowUpManagementPage';
+import FollowUpDetailPage from '../features/follow-ups/pages/FollowUpDetailPage';
 
 import UserSettingsPage from '../features/settings/pages/UserSettingsPage';
 
@@ -55,6 +57,15 @@ export default function AppRouter() {
           />
 
           <Route path="/settings" element={<UserSettingsPage />} />
+
+          <Route
+            path="/follow-ups"
+            element={<FollowUpManagementPage />}
+          />
+          <Route
+            path="/follow-ups/:id"
+            element={<FollowUpDetailPage />}
+          />
 
           <Route
             path="/applications/:id"
