@@ -20,6 +20,11 @@ function initialValues(application) {
     salary: String(application?.salary ?? ''),
     salaryCurrency: application?.salaryCurrency ?? '',
     notes: application?.notes ?? '',
+    // Status timeline dates (F04). Empty string means "no date": the payload
+    // turns it into null, which clears the stage.
+    inProgressDate: application?.inProgressDate ?? '',
+    interviewDate: application?.interviewDate ?? '',
+    offerDate: application?.offerDate ?? '',
   }
 }
 
@@ -183,6 +188,29 @@ export default function ApplicationFormDialog({ application, onClose, onSaved })
               </select>
             )}
           </FormField>
+          <fieldset className="span-2 timeline-fieldset">
+            <legend>Status timeline</legend>
+            <p className="field-hint timeline-fieldset-hint">
+              Filled automatically when the status moves forward. Clear a date to empty that stage.
+            </p>
+            <div className="form-grid">
+              <FormField label="In Progress date" error={errors.inProgressDate}>
+                {(field) => (
+                  <input {...field} {...control('inProgressDate')} type="date" />
+                )}
+              </FormField>
+              <FormField label="Interview date" error={errors.interviewDate}>
+                {(field) => (
+                  <input {...field} {...control('interviewDate')} type="date" />
+                )}
+              </FormField>
+              <FormField label="Offer date" error={errors.offerDate}>
+                {(field) => (
+                  <input {...field} {...control('offerDate')} type="date" />
+                )}
+              </FormField>
+            </div>
+          </fieldset>
           <FormField label="Notes" className="span-2" error={errors.notes}>
             {(field) => (
               <>

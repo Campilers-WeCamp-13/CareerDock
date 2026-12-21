@@ -204,6 +204,25 @@ function list(query) {
   };
 }
 
+// Status timeline auto-fill (contract: MilestoneDate, team decision 18 Dec).
+// The real backend owns this rule; the mock copies it so local development
+// behaves the same. A stage date is filled with today only when the status
+// moves to that stage and the date is still empty. A date sent in the same
+// request wins, and nothing is filled for APPLIED or REJECTED.
+const MILESTONE_OF_STATUS = {
+  IN_PROGRESS: 'inProgressDate',
+  INTERVIEW: 'interviewDate',
+  OFFER: 'offerDate',
+};
+
+function withAutoFilledMilestone(previous, body, today) {
+  const field = MILESTONE_OF_STATUS[body.status];
+  if (!field || body.status === previous?.status) return body;
+  if (field in body && body[field] != null) return body;
+  if (previous?.[field]) return body;
+  return { ...body, [field]: today };
+}
+
 // Same arguments and result as `request` in client.js.
 export async function mockRequest(method, path, body = {}) {
   await new Promise((resolve) => setTimeout(resolve, 150));
@@ -216,15 +235,18 @@ export async function mockRequest(method, path, body = {}) {
 
   const records = read();
   const now = new Date().toISOString();
+  const today = now.slice(0, 10);
   if (method === 'POST') {
-    const record = { ...body, id: Date.now(), createdAt: now, updatedAt: now };
+    const filled = withAutoFilledMilestone(null, body, today);
+    const record = { ...filled, id: Date.now(), createdAt: now, updatedAt: now };
     write([...records, record]);
     return record;
   }
 
   const index = findIndex(records, id);
   if (method === 'PATCH') {
-    records[index] = { ...records[index], ...body, updatedAt: now };
+    const filled = withAutoFilledMilestone(records[index], body, today);
+    records[index] = { ...records[index], ...filled, updatedAt: now };
     write(records);
   }
   if (method === 'DELETE') {

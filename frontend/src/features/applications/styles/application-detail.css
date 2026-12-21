@@ -1,0 +1,179 @@
+.detail-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.detail-breadcrumb .back-link { margin: 0; }
+
+/* The eyebrow sits above the whole lockup so the left edge stays straight:
+   breadcrumb, eyebrow and monogram all start at the same x. */
+.detail-page-heading { align-items: center; margin-bottom: 20px; }
+.detail-heading-text { display: grid; gap: 8px; min-width: 0; }
+
+.detail-company-lockup { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.detail-company-name { display: grid; gap: 2px; min-width: 0; }
+.detail-company-name h1 { font-size: 26px; }
+.detail-company-name .subtitle { font-size: 14px; }
+
+.detail-monogram {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--surface);
+  background: var(--accent-gradient, var(--primary));
+}
+
+.detail-page-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.detail-main-column,
+.detail-side-column { display: grid; gap: 16px; min-width: 0; }
+
+/* The embedded interview and follow-up sections bring their own top margin. */
+.detail-main-column > .card,
+.detail-side-column > .card { margin: 0; }
+.detail-main-column .interview-detail-section,
+.detail-main-column .follow-up-detail-section { margin-top: 0; }
+
+.detail-job-link { display: inline-flex; align-items: center; gap: 6px; }
+
+.record-timestamp {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.record-timestamp:last-child { border-bottom: 0; }
+.record-timestamp span { color: var(--text-muted); font-size: 13px; }
+
+.detail-tip-card svg { color: var(--link); }
+.detail-tip-card h2 { margin: 8px 0; }
+
+/* Status timeline */
+.status-timeline-head { align-items: flex-start; margin-bottom: 8px; }
+
+.status-timeline-track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: stage;
+}
+
+.status-timeline-stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  padding-top: 4px;
+}
+
+/* The connector sits behind the markers and stops at the last stage. */
+.status-timeline-stage::before {
+  content: '';
+  position: absolute;
+  top: 16px;
+  left: calc(-50% + 14px);
+  width: calc(100% - 28px);
+  height: 2px;
+  background: var(--line);
+}
+
+.status-timeline-stage:first-child::before { content: none; }
+.status-timeline-stage[data-state='done']::before,
+.status-timeline-stage[data-state='current']::before { background: var(--link); }
+
+.status-timeline-marker {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--surface);
+}
+
+.status-timeline-stage[data-state='done'] .status-timeline-marker,
+.status-timeline-stage[data-state='current'] .status-timeline-marker {
+  border-color: var(--link);
+  background: var(--link);
+}
+
+.status-timeline-stage[data-state='current'] .status-timeline-marker {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--link) 25%, transparent);
+}
+
+.status-timeline-label { font-size: 13px; font-weight: 600; }
+.status-timeline-stage[data-state='upcoming'] .status-timeline-label { color: var(--text-muted); }
+.status-timeline-date { font-size: 12px; color: var(--text-muted); }
+
+.status-timeline-track[data-rejected] .status-timeline-stage[data-state='done']::before,
+.status-timeline-track[data-rejected] .status-timeline-stage[data-state='done'] .status-timeline-marker {
+  background: var(--text-muted);
+  border-color: var(--text-muted);
+}
+
+.status-timeline-rejected,
+.status-timeline-complete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.status-timeline-rejected { background: var(--error-bg); color: var(--error-text); }
+.status-timeline-complete { background: var(--offer-bg); color: var(--offer-text); }
+.status-timeline-hint { margin: 12px 0 0; font-size: 12px; }
+
+/* Timeline fields inside the application form */
+.timeline-fieldset {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.timeline-fieldset legend { padding: 0 6px; font-weight: 600; }
+.timeline-fieldset-hint { display: block; margin: 0 0 12px; }
+.timeline-fieldset .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* The stand-alone "Edit dates" dialog */
+.timeline-dialog-hint { display: block; margin-bottom: 16px; }
+.timeline-dialog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+@media (max-width: 1000px) {
+  .detail-page-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 620px) {
+  .status-timeline-track { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
+  .status-timeline-stage::before { content: none; }
+  .timeline-fieldset .form-grid,
+  .timeline-dialog-grid { grid-template-columns: minmax(0, 1fr); }
+  .detail-company-name h1 { font-size: 22px; }
+}
