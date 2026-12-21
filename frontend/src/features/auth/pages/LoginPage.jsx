@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 
@@ -10,12 +10,12 @@ import PasswordInput from '../components/PasswordInput';
 import { useAuth } from '../hooks/useAuth';
 
 import {
-  validateLogin,
-  normalizeLoginInput,
-} from '../utils/loginValidation';
+  validateEmailLogin,
+  normalizeEmailLogin,
+} from '../utils/emailAuthValidation';
 
 const INITIAL_VALUES = {
-  username: '',
+  email: '',
   password: '',
 };
 
@@ -24,22 +24,27 @@ export default function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [showRegistrationToast, setShowRegistrationToast] = useState(
-    () => location.state?.registrationSuccess === true
+  const [toast, setToast] = useState(
+    () => location.state?.passwordResetSuccess === true
+      ? 'Password reset successfully. Please sign in.'
+      : location.state?.registrationSuccess === true
+        ? 'Account created. Sign in to continue.' : ''
   );
 
   const [values, setValues] = useState(INITIAL_VALUES);
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
+  const submittingRef = useRef(false);
 
   // Consume the one-time navigation signal but keep the visible toast
   // in component state until it is dismissed.
   useEffect(() => {
-    if (location.state?.registrationSuccess !== true) return;
+    if (location.state?.registrationSuccess !== true && location.state?.passwordResetSuccess !== true) return;
 
     const nextState = { ...location.state };
     delete nextState.registrationSuccess;
+    delete nextState.passwordResetSuccess;
 
     navigate(
       { pathname: location.pathname, search: location.search, hash: location.hash },
@@ -51,15 +56,15 @@ export default function LoginPage() {
   }, [location, navigate]);
 
   useEffect(() => {
-    if (!showRegistrationToast) return;
+    if (!toast) return;
 
     const timer = window.setTimeout(
-      () => setShowRegistrationToast(false),
+      () => setToast(''),
       5000
     );
 
     return () => window.clearTimeout(timer);
-  }, [showRegistrationToast]);
+  }, [toast]);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -80,19 +85,20 @@ export default function LoginPage() {
   async function handleSubmit(event) {
     event.preventDefault();
 
-    if (isSubmitting) return;
+    if (submittingRef.current) return;
 
     setServerError('');
 
-    const validationErrors = validateLogin(values);
+    const validationErrors = validateEmailLogin(values);
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length > 0) {
       return;
     }
 
-    const payload = normalizeLoginInput(values);
+    const payload = normalizeEmailLogin(values);
 
+    submittingRef.current = true;
     setIsSubmitting(true);
 
     try {
@@ -100,14 +106,17 @@ export default function LoginPage() {
 
       setValues(INITIAL_VALUES);
     } catch (error) {
+      setValues(prev => ({ ...prev, password: '' }));
       if (error instanceof ApiError) {
         if (
           error.status === 401 &&
           error.code === 'INVALID_CREDENTIALS'
         ) {
           setServerError(
-            'Invalid username or password.'
+            'Invalid email or password.'
           );
+        } else if (error.status === 429) {
+          setServerError('Too many failed attempts. Please try again later.');
         } else if (
           error.status === 400 &&
           error.code === 'VALIDATION_ERROR'
@@ -119,15 +128,16 @@ export default function LoginPage() {
           );
         } else {
           setServerError(
-            'Unable to sign in. Please try again.'
+            'Something went wrong. Please try again later.'
           );
         }
       } else {
         setServerError(
-          'Unable to complete sign in. Please try again.'
+          'Something went wrong. Please try again later.'
         );
       }
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   }
@@ -154,18 +164,19 @@ export default function LoginPage() {
         )}
 
         <FormField
-          label="Username"
+          label="Email Address"
           required
-          error={errors.username}
+          error={errors.email}
         >
           {fieldProps => (
             <input
               {...fieldProps}
-              name="username"
-              value={values.username}
+              name="email"
+              type="email"
+              value={values.email}
               onChange={handleChange}
-              placeholder="Enter your username"
-              autoComplete="username"
+              placeholder="Enter your email address"
+              autoComplete="email"
               disabled={isSubmitting}
             />
           )}
@@ -189,6 +200,8 @@ export default function LoginPage() {
           )}
         </FormField>
 
+        <Link to="/forgot-password" className="auth-page-footer">Forgot password?</Link>
+
         <button
           type="submit"
           className="btn btn-primary auth-submit"
@@ -199,13 +212,13 @@ export default function LoginPage() {
       </form>
 
       <div className="toast-region" role="status">
-        {showRegistrationToast && (
+        {toast && (
           <div className="toast">
-            <span>Account created. Sign in to continue.</span>
+            <span>{toast}</span>
             <button
               type="button"
               aria-label="Dismiss notification"
-              onClick={() => setShowRegistrationToast(false)}
+              onClick={() => setToast('')}
             >
               <X size={16} aria-hidden="true" />
             </button>

@@ -24,9 +24,32 @@ const send = IS_MOCK
 
 let mockRefreshFlight = null;
 
-// Register a new user.
+// Start registration; email verification completes account creation.
 export function register(values) {
   return send('POST', '/auth/register', values);
+}
+
+// OTP endpoints are public. The UI chooses the next step from the response.
+export function verifyEmail({ email, code }) {
+  return send('POST', '/auth/verify-email', { email, code });
+}
+
+export function resendVerification(email) {
+  return send('POST', '/auth/resend-verification', { email });
+}
+
+export function requestPasswordReset(email) {
+  return send('POST', '/auth/forgot-password', { email });
+}
+
+export function verifyResetOtp({ email, code }) {
+  return send('POST', '/auth/forgot-password/verify-otp', { email, code });
+}
+
+export function resetPassword({ resetToken, newPassword, confirmPassword }) {
+  return send('POST', '/auth/forgot-password/reset', {
+    resetToken, newPassword, confirmPassword,
+  });
 }
 
 // Log in and wait for any previous refresh to settle.
@@ -57,6 +80,14 @@ export async function login(values) {
 // Retrieve the authenticated user.
 export function getCurrentUser() {
   return send('GET', '/auth/me');
+}
+
+// Update account information through the authenticated API.
+export function updateCurrentUser(values) {
+  if (isLogoutPending()) {
+    return Promise.reject(new ApiError(401, 'LOGOUT_IN_PROGRESS'));
+  }
+  return send('PATCH', '/auth/me', values);
 }
 
 // Refresh the access token using single-flight.
