@@ -1,0 +1,21 @@
+{
+  "name": "careerdock-tests",
+  "version": "1.0.0",
+  "description": "Playwright API and UI tests for CareerDock Sprint 1",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --project=ui",
+    "test:smoke": "playwright test --grep @smoke",
+    "report": "playwright show-report"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
+}

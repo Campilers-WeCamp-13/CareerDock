@@ -145,3 +145,18 @@ This request goes from the frontend (port 5173) through the Vite proxy to the ba
 
 ## Team workflow
 Please read the [GitHub guidelines](docs/github-guidelines.md) before your first commit. Short version: never push to `main`, work on a branch, open a pull request, and always pull the latest `main` first.
+
+
+
+## Automation Tests (Playwright)
+
+The `careerdock-tests/` directory contains the Playwright UI/API test suite for this project.
+
+### How to Run
+1. Make sure the Backend (`http://localhost:3000`) and Frontend (`http://localhost:5173`) are running.
+2. Navigate to the test folder and install dependencies:
+   cd careerdock-tests
+   npm install
+   npx playwright install
+3. Run the tests:
+   npx playwright test
