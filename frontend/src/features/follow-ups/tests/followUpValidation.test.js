@@ -84,9 +84,21 @@ describe('follow-up form values', () => {
       title: 'Send thank-you email',
       description: 'After the HR call',
       dueDate: '2026-12-20',
+      dueTime: null,
       status: 'PENDING',
       reminderMinutes: 1440,
     })
+  })
+
+  it('keeps a due time on the draft and trims an empty one away', () => {
+    expect(toFollowUpDraft({ ...valid, dueTime: '14:30', reminderMinutes: '15' }))
+      .toMatchObject({ dueTime: '14:30', reminderMinutes: 15 })
+    expect(toFollowUpDraft({ ...valid, dueTime: '  ' })).toMatchObject({ dueTime: null })
+  })
+
+  it('reads the due time back into the form, empty when the task has none', () => {
+    expect(getFollowUpFormValues({ dueTime: '09:05' })).toMatchObject({ dueTime: '09:05' })
+    expect(getFollowUpFormValues(null)).toMatchObject({ dueTime: '' })
   })
 
   it('detects an unchanged draft, ignoring whitespace the user removed', () => {
@@ -98,5 +110,39 @@ describe('follow-up form values', () => {
     expect(isFollowUpDraftUnchanged(toFollowUpDraft({ ...valid, title: '  Send thank-you email  ' }), record)).toBe(true)
     expect(isFollowUpDraftUnchanged(toFollowUpDraft({ ...valid, dueDate: '2026-12-21' }), record)).toBe(false)
     expect(isFollowUpDraftUnchanged(toFollowUpDraft(valid), null)).toBe(false)
+  })
+})
+
+describe('due time', () => {
+  const timed = overrides => validate({ dueTime: '14:30', reminderMinutes: '15', ...overrides })
+
+  it('accepts a task with no time at all', () => {
+    expect(validate({ dueTime: '' })).toEqual({})
+  })
+
+  it('accepts a valid appointment time', () => {
+    expect(timed()).toEqual({})
+    expect(timed({ dueTime: '00:00' })).toEqual({})
+    expect(timed({ dueTime: '23:59' })).toEqual({})
+  })
+
+  it.each(['24:00', '12:60', '9:30', '0930', 'noon', '14:30:00'])('rejects the time %s', dueTime => {
+    expect(timed({ dueTime })).toHaveProperty('dueTime')
+  })
+
+  it('offers the short offsets only once a time is set', () => {
+    // 15 minutes before the end of a whole day is not a reminder anyone picked.
+    expect(validate({ reminderMinutes: '15' })).toHaveProperty('reminderMinutes')
+    expect(timed({ reminderMinutes: '15' })).toEqual({})
+  })
+
+  it('rejects a whole-day offset that the timed list does not carry', () => {
+    expect(validate({ reminderMinutes: '10080' })).toEqual({})
+    expect(timed({ reminderMinutes: '10080' })).toHaveProperty('reminderMinutes')
+  })
+
+  it('allows opting out of reminders in both modes', () => {
+    expect(validate({ reminderMinutes: '0' })).toEqual({})
+    expect(timed({ reminderMinutes: '0' })).toEqual({})
   })
 })

@@ -11,6 +11,7 @@ export function getFollowUpFormValues(record, prefill = {}) {
     title: record?.title ?? '',
     description: record?.description ?? '',
     dueDate: record?.dueDate ?? prefill.dueDate ?? '',
+    dueTime: record?.dueTime ?? prefill.dueTime ?? '',
     status: record?.status ?? DEFAULT_FOLLOW_UP_STATUS,
     reminderMinutes: String(
       record?.reminderMinutes ?? (record ? NO_FOLLOW_UP_REMINDER : DEFAULT_FOLLOW_UP_REMINDER),
@@ -24,6 +25,8 @@ export function toFollowUpDraft(values) {
     title: values.title.trim(),
     description: values.description.trim(),
     dueDate: values.dueDate,
+    // An empty time is stored as null, so "no appointment" is one value.
+    dueTime: values.dueTime?.trim() || null,
     status: values.status,
     reminderMinutes: Number(values.reminderMinutes),
   }

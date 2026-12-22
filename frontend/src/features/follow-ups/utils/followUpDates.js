@@ -1,7 +1,7 @@
 import { FOLLOW_UP_OFFSET_MINUTES } from '../followUpConstants'
 
-// Follow-ups are date-only (dueDate), so this feature needs calendar-date
-// arithmetic but none of the time-of-day parsing the interview feature carries.
+// A follow-up is date-based (dueDate). `dueTime` is optional: it turns the task
+// into an appointment and is the only place a time of day is parsed here.
 // Kept local because features must not import from one another (see README).
 
 export function isValidFollowUpDate(value) {
@@ -32,6 +32,26 @@ export function getFollowUpToday(timestamp = Date.now()) {
 
   const date = shifted.toISOString().slice(0, 10)
   return isValidFollowUpDate(date) ? date : null
+}
+
+export function isValidFollowUpTime(value) {
+  return typeof value === 'string' && /^([01]\d|2[0-3]):([0-5]\d)$/.test(value)
+}
+
+// The exact instant of an appointment in GMT+7, or null when either half is
+// missing or malformed. The offset is explicit so the machine's own timezone
+// never changes when a reminder fires.
+export function toFollowUpTimestamp(dueDate, dueTime) {
+  if (!isValidFollowUpDate(dueDate) || !isValidFollowUpTime(dueTime)) return null
+  const timestamp = Date.parse(`${dueDate}T${dueTime}:00.000+07:00`)
+  return Number.isFinite(timestamp) ? timestamp : null
+}
+
+// What a reminder counts back from: the appointment itself when the task has a
+// time, otherwise the end of the due day, which is the existing behaviour.
+export function followUpDueAt(record) {
+  if (!record) return null
+  return toFollowUpTimestamp(record.dueDate, record.dueTime) ?? followUpDueEnd(record.dueDate)
 }
 
 // The instant the due day ends in GMT+7. Overdue and reminder windows both

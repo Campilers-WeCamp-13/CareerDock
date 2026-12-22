@@ -2,13 +2,15 @@ import {
   FOLLOW_UP_DESCRIPTION_MAX,
   FOLLOW_UP_REMINDERS,
   FOLLOW_UP_STATUSES,
+  FOLLOW_UP_TIMED_REMINDERS,
   FOLLOW_UP_TITLE_MAX,
   FOLLOW_UP_TITLE_MIN,
 } from '../followUpConstants'
-import { isValidFollowUpDate } from './followUpDates'
+import { isValidFollowUpDate, isValidFollowUpTime } from './followUpDates'
 import { findFollowUpApplication } from './followUpRecords'
 
 const reminderValues = new Set(FOLLOW_UP_REMINDERS.map(option => option.value))
+const timedReminderValues = new Set(FOLLOW_UP_TIMED_REMINDERS.map(option => option.value))
 const statusValues = new Set(FOLLOW_UP_STATUSES.map(option => option.value))
 
 // Messages mirror the contract (PRD 7.2). A past due date is allowed: the task
@@ -41,11 +43,19 @@ export function validateFollowUp(values, { applications = [] } = {}) {
     errors.dueDate = 'Enter a valid date.'
   }
 
+  // The time is optional: without it the task is due by the end of the day.
+  const dueTime = values.dueTime?.trim() ?? ''
+  if (dueTime && !isValidFollowUpTime(dueTime)) {
+    errors.dueTime = 'Enter a valid time.'
+  }
+
   if (!statusValues.has(values.status)) {
     errors.status = 'Choose a valid status.'
   }
 
-  if (!reminderValues.has(String(values.reminderMinutes))) {
+  // A task with a time offers the short offsets; one without offers whole days.
+  const allowedReminders = dueTime && !errors.dueTime ? timedReminderValues : reminderValues
+  if (!allowedReminders.has(String(values.reminderMinutes))) {
     errors.reminderMinutes = 'Choose a valid reminder.'
   }
 

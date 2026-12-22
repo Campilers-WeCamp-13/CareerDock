@@ -34,5 +34,25 @@ export const FOLLOW_UP_REMINDERS = [
 export const DEFAULT_FOLLOW_UP_REMINDER = '1440'
 export const NO_FOLLOW_UP_REMINDER = '0'
 
+// A task with a due time is an appointment, so it counts back from that exact
+// moment and offers the short offsets an end-of-day task cannot use. The labels
+// of FOLLOW_UP_REMINDERS would be wrong here: with a time set, 1440 means a full
+// day before the appointment, not "on the due date".
+export const FOLLOW_UP_TIMED_REMINDERS = [
+  { value: '0', label: 'No reminder' },
+  { value: '5', label: '5 minutes before' },
+  { value: '10', label: '10 minutes before' },
+  { value: '15', label: '15 minutes before' },
+  { value: '30', label: '30 minutes before' },
+  { value: '60', label: '1 hour before' },
+  { value: '1440', label: '1 day before' },
+]
+
+export const DEFAULT_FOLLOW_UP_TIMED_REMINDER = '15'
+
+// How long the "it is time" alert stays deliverable after the due moment, so a
+// tab that was hidden or asleep still shows it instead of skipping it silently.
+export const FOLLOW_UP_DUE_ALERT_GRACE_MINUTES = 60
+
 // The PRD specifies a fixed GMT+7 calendar rather than the browser timezone.
 export const FOLLOW_UP_OFFSET_MINUTES = 7 * 60
