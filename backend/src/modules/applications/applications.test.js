@@ -223,7 +223,7 @@ describe('application CRUD HTTP responses', () => {
     expect(res.body).toMatchObject({ id: 12, jobTitle: validBody.jobTitle, status: 'INTERVIEW' });
     expect(tx.application.update).toHaveBeenCalledWith({
       where,
-      data: { status: 'INTERVIEW', notes: null },
+      data: { status: 'INTERVIEW', notes: null, interviewDate: expect.any(Date) },
     });
   });
 
@@ -413,7 +413,7 @@ describe('application writes', () => {
       expect(tx.application.findUnique).toHaveBeenCalledWith({ where });
       expect(tx.application.update).toHaveBeenCalledWith({
         where,
-        data: { status: 'INTERVIEW' },
+        data: { status: 'INTERVIEW', interviewDate: expect.any(Date) },
       });
     } finally {
       transaction.mockRestore();
@@ -744,5 +744,122 @@ describe('applied date range filter (CDK-41)', () => {
       expect(findMany).not.toHaveBeenCalled();
       expect(count).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('stage date auto-fill on status change (CDK-97)', () => {
+  const where = { id: 12, userId: 7 };
+  const base = { id: 12, userId: 7, platform: 'TOPCV', status: 'APPLIED' };
+  const TODAY = '2026-12-22';
+
+  function mockUpdate(current) {
+    const tx = {
+      application: {
+        findUnique: vi.fn().mockResolvedValue(current),
+        update: vi.fn().mockImplementation(({ data }) => Promise.resolve({ ...current, ...data })),
+      },
+    };
+    vi.spyOn(prisma, '$transaction').mockImplementation((callback) => callback(tx));
+    return tx;
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // 2026-12-22 03:00 in Vietnam
+    vi.setSystemTime(new Date('2026-12-21T20:00:00.000Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['IN_PROGRESS', 'inProgressDate'],
+    ['INTERVIEW', 'interviewDate'],
+    ['OFFER', 'offerDate'],
+  ])('moving to %s fills %s with today in Vietnam time when empty', async (status, field) => {
+    const tx = mockUpdate({ ...base });
+    const result = await applicationsService.updateApplication(7, 12, { status });
+
+    const data = tx.application.update.mock.calls[0][0].data;
+    expect(tx.application.update.mock.calls[0][0].where).toEqual(where);
+    expect(data.status).toBe(status);
+    expect(data[field].toISOString().slice(0, 10)).toBe(TODAY);
+    expect(Object.keys(data).filter((key) => key.endsWith('Date'))).toEqual([field]);
+    expect(result[field]).toBe(TODAY);
+  });
+
+  it.each(['APPLIED', 'REJECTED'])('moving to %s fills no stage date', async (status) => {
+    const tx = mockUpdate({ ...base, status: 'INTERVIEW' });
+    await applicationsService.updateApplication(7, 12, { status });
+
+    expect(tx.application.update.mock.calls[0][0].data).toEqual({ status });
+  });
+
+  it('keeps a stage date that is already filled', async () => {
+    const existing = new Date('2026-12-10T00:00:00.000Z');
+    const tx = mockUpdate({ ...base, interviewDate: existing });
+    const result = await applicationsService.updateApplication(7, 12, { status: 'INTERVIEW' });
+
+    expect(tx.application.update.mock.calls[0][0].data).toEqual({ status: 'INTERVIEW' });
+    expect(result.interviewDate).toBe('2026-12-10');
+  });
+
+  it('uses the date sent in the same request instead of today', async () => {
+    const tx = mockUpdate({ ...base });
+    await applicationsService.updateApplication(7, 12, {
+      status: 'OFFER',
+      offerDate: new Date('2026-12-15T00:00:00.000Z'),
+    });
+
+    expect(tx.application.update.mock.calls[0][0].data.offerDate.toISOString().slice(0, 10)).toBe('2026-12-15');
+  });
+
+  it('treats an explicit null sent with the status change as empty and fills today', async () => {
+    const tx = mockUpdate({ ...base });
+    await applicationsService.updateApplication(7, 12, { status: 'INTERVIEW', interviewDate: null });
+
+    expect(tx.application.update.mock.calls[0][0].data.interviewDate.toISOString().slice(0, 10)).toBe(TODAY);
+  });
+
+  it('does not fill anything when the status is unchanged', async () => {
+    const tx = mockUpdate({ ...base, status: 'INTERVIEW' });
+    await applicationsService.updateApplication(7, 12, { status: 'INTERVIEW', notes: 'x' });
+
+    expect(tx.application.update.mock.calls[0][0].data).toEqual({ status: 'INTERVIEW', notes: 'x' });
+  });
+
+  it('lets the user clear a stage date without a status change', async () => {
+    const tx = mockUpdate({ ...base, status: 'INTERVIEW', interviewDate: new Date('2026-12-10T00:00:00.000Z') });
+    const result = await applicationsService.updateApplication(7, 12, { interviewDate: null });
+
+    expect(tx.application.update.mock.calls[0][0].data).toEqual({ interviewDate: null });
+    expect(result.interviewDate).toBeNull();
+  });
+
+  it('fills the stage date on create when the first status is not APPLIED', async () => {
+    const create = vi.spyOn(prisma.application, 'create').mockImplementation(({ data }) => Promise.resolve({ id: 1, ...data }));
+    const result = await applicationsService.createApplication(7, {
+      companyName: 'A', jobTitle: 'B', platform: 'TOPCV', appliedDate: new Date('2026-12-01T00:00:00.000Z'), status: 'IN_PROGRESS',
+    });
+
+    expect(create.mock.calls[0][0].data.inProgressDate.toISOString().slice(0, 10)).toBe(TODAY);
+    expect(result.inProgressDate).toBe(TODAY);
+    expect(result.offerDate).toBeNull();
+  });
+});
+
+describe('stage date validation (CDK-97)', () => {
+  it('accepts valid dates and null, rejects bad dates', () => {
+    const ok = applicationsValidation.validateApplicationBody(
+      { inProgressDate: '2026-12-10', offerDate: null },
+      { partial: true },
+    );
+    expect(ok.inProgressDate.toISOString().slice(0, 10)).toBe('2026-12-10');
+    expect(ok.offerDate).toBeNull();
+
+    expect(() =>
+      applicationsValidation.validateApplicationBody({ interviewDate: '2026-02-30' }, { partial: true }),
+    ).toThrowError('Invalid application body');
   });
 });
