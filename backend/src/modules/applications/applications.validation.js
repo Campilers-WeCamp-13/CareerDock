@@ -1,9 +1,12 @@
 const AppError = require('../../shared/utils/AppError');
+const { parseCalendarDate } = require('../../shared/utils/date');
 const { parsePositiveInt, parsePagination } = require('../../shared/utils/pagination');
 
 const STATUSES = ['APPLIED', 'IN_PROGRESS', 'INTERVIEW', 'REJECTED', 'OFFER'];
 const PLATFORMS = ['LINKEDIN', 'TOPCV', 'ITVIEC', 'OTHER'];
 const SUPPORTED_CURRENCIES = new Set(['USD', 'VND']);
+// Status timeline dates (PRD 5.2): each stage date is a valid YYYY-MM-DD date or null (empty).
+const MILESTONE_DATE_FIELDS = ['inProgressDate', 'interviewDate', 'offerDate'];
 
 /**
  * Parse a YYYY-MM-DD string into a UTC midnight Date, ensuring it is a real calendar date
@@ -216,6 +219,22 @@ function validateApplicationBody(body, { partial = false } = {}) {
     }
   }
 
+  for (const field of MILESTONE_DATE_FIELDS) {
+    if (body[field] === undefined) continue;
+
+    if (body[field] === null) {
+      data[field] = null;
+      continue;
+    }
+
+    const date = parseCalendarDate(body[field]);
+    if (date) {
+      data[field] = date;
+    } else {
+      addError(field, 'Enter a valid date (YYYY-MM-DD).');
+    }
+  }
+
   if (errors.length > 0) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Invalid application body', errors);
   }
@@ -251,6 +270,7 @@ function validateApplicationFieldDependencies({ platform, platformOtherName, sal
 
 module.exports = {
   STATUSES,
+  MILESTONE_DATE_FIELDS,
   PLATFORMS,
   validateListQuery,
   validateIdParam,

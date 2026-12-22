@@ -2,6 +2,30 @@ const prisma = require('../../shared/config/prisma');
 const AppError = require('../../shared/utils/AppError');
 const { formatPaginatedResponse } = require('../../shared/utils/pagination');
 const { validateApplicationFieldDependencies } = require('./applications.validation');
+const { getTodayInVietnam, parseCalendarDate, formatDateOnly } = require('../../shared/utils/date');
+
+// Stage date that is auto-filled when an application moves to that status.
+// APPLIED uses appliedDate and REJECTED has no date, so neither is listed.
+const STATUS_STAGE_DATE = {
+  IN_PROGRESS: 'inProgressDate',
+  INTERVIEW: 'interviewDate',
+  OFFER: 'offerDate',
+};
+
+/**
+ * Auto-fill the stage date for a new status, only if that date is empty (team decision, BR-TL-10).
+ * "Empty" is the date after applying the request: a stored date is kept, and an explicit null counts as empty.
+ * Returns the extra fields to write ({} when nothing to fill).
+ */
+function stageDateAutoFill(newStatus, currentRow, input) {
+  const field = STATUS_STAGE_DATE[newStatus];
+  if (!field) return {};
+
+  const effective = input[field] !== undefined ? input[field] : currentRow?.[field];
+  if (effective) return {};
+
+  return { [field]: parseCalendarDate(getTodayInVietnam()) };
+}
 
 /**
  * Map a Prisma Application row into the API contract JSON shape.
@@ -23,6 +47,9 @@ function formatApplication(row) {
     salary: row.salary !== null && row.salary !== undefined ? Number(row.salary) : null,
     salaryCurrency: row.salaryCurrency,
     notes: row.notes,
+    inProgressDate: formatDateOnly(row.inProgressDate) ?? null,
+    interviewDate: formatDateOnly(row.interviewDate) ?? null,
+    offerDate: formatDateOnly(row.offerDate) ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -93,7 +120,7 @@ async function getApplicationById(userId, applicationId) {
 async function createApplication(userId, input) {
   validateApplicationFieldDependencies(input);
   const row = await prisma.application.create({
-    data: { ...input, userId },
+    data: { ...input, ...stageDateAutoFill(input.status, null, input), userId },
   });
 
   return formatApplication(row);
@@ -116,7 +143,12 @@ async function updateApplication(userId, applicationId, input) {
 
         validateApplicationFieldDependencies({ ...current, ...input });
 
-        return tx.application.update({ where, data: input });
+        const autoFill =
+          input.status !== undefined && input.status !== current.status
+            ? stageDateAutoFill(input.status, current, input)
+            : {};
+
+        return tx.application.update({ where, data: { ...input, ...autoFill } });
       }, { isolationLevel: 'Serializable' });
 
       return formatApplication(row);
