@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FollowUpFormDialog from '../components/FollowUpFormDialog'
 import { ApiError } from '../../../shared/api/client'
@@ -124,39 +124,46 @@ describe('appointment time', () => {
     expect(screen.getByLabelText(/Due time/)).toHaveValue('')
   })
 
-  it('swaps whole-day offsets for short ones once a time is set', () => {
+  const reminderLabels = () =>
+    within(screen.getByLabelText(/Reminder/)).getAllByRole('option').map(option => option.textContent)
+
+  const EXPECTED_REMINDERS = [
+    'No reminder',
+    'On the due date',
+    '5 minutes before',
+    '10 minutes before',
+    '15 minutes before',
+    '30 minutes before',
+    '1 hour before',
+    '1 day before',
+    '2 days before',
+    '1 week before',
+  ]
+
+  it('offers the same offsets, in order, with or without a time', () => {
     renderForm()
-    expect(screen.getByRole('option', { name: 'On the due date' })).toBeInTheDocument()
+    expect(reminderLabels()).toEqual(EXPECTED_REMINDERS)
 
     setTime('14:30')
 
-    expect(screen.getByLabelText(/Reminder/)).toHaveValue('15')
-    expect(screen.getByRole('option', { name: '15 minutes before' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: 'On the due date' })).not.toBeInTheDocument()
+    expect(reminderLabels()).toEqual(EXPECTED_REMINDERS)
   })
 
-  it('restores the whole-day offsets when the time is cleared', async () => {
+  it('keeps the chosen offset as the time is added, moved and cleared', async () => {
     renderForm()
-    setTime('14:30')
     await userEvent.selectOptions(screen.getByLabelText(/Reminder/), '60')
 
-    setTime('')
-
-    expect(screen.getByLabelText(/Reminder/)).toHaveValue('1440')
-    expect(screen.queryByRole('option', { name: '1 hour before' })).not.toBeInTheDocument()
-  })
-
-  it('leaves the offset alone when the time is only moved, not removed', async () => {
-    renderForm()
     setTime('14:30')
-    await userEvent.selectOptions(screen.getByLabelText(/Reminder/), '60')
+    expect(screen.getByLabelText(/Reminder/)).toHaveValue('60')
 
     setTime('16:00')
+    expect(screen.getByLabelText(/Reminder/)).toHaveValue('60')
 
+    setTime('')
     expect(screen.getByLabelText(/Reminder/)).toHaveValue('60')
   })
 
-  it('keeps "No reminder" through the switch, because it is a choice', async () => {
+  it('keeps "No reminder" when a time is added, because it is a choice', async () => {
     renderForm()
     await userEvent.selectOptions(screen.getByLabelText(/Reminder/), '0')
 
@@ -180,6 +187,7 @@ describe('appointment time', () => {
     await userEvent.type(screen.getByLabelText(/Task title/), 'Call the recruiter')
     fireEvent.change(screen.getByLabelText(/Due date/), { target: { value: '2026-12-24' } })
     setTime('14:30')
+    await userEvent.selectOptions(screen.getByLabelText(/Reminder/), '15')
 
     await userEvent.click(screen.getByRole('button', { name: 'Add follow-up' }))
 

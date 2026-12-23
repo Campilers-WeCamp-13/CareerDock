@@ -21,6 +21,13 @@ describe('due follow-up reminders', () => {
     expect(due({ ...base, reminderMinutes: 10080 }, now)).toHaveLength(1)
   })
 
+  it('counts a clock offset back from the end of a whole day', () => {
+    const record = { ...base, reminderMinutes: 15 }
+    expect(due(record, DUE_END - 15 * 60_000 - 1)).toHaveLength(0)
+    expect(due(record, DUE_END - 15 * 60_000)).toHaveLength(1)
+    expect(due(record, DUE_END)).toHaveLength(0)
+  })
+
   it.each(['COMPLETED', 'CANCELLED'])('never reminds about a %s task', status => {
     expect(due({ ...base, status, reminderMinutes: 1440 }, DUE_END - 1000)).toHaveLength(0)
   })
@@ -109,8 +116,23 @@ describe('appointment alerts', () => {
     expect(due({ ...timed, status }, APPOINTMENT)).toHaveLength(0)
   })
 
-  it('ignores a whole-day offset that the timed list does not carry', () => {
-    expect(due({ ...timed, reminderMinutes: 10080 }, APPOINTMENT - 60_000)).toHaveLength(0)
+  it('anchors a whole-day offset to the day, not to the appointment', () => {
+    // "On the due date" must still mean the morning of the due date, so it
+    // opens 1440 minutes before the end of the day, not before 14:30.
+    const record = { ...timed, reminderMinutes: 1440 }
+    const dayStart = Date.parse('2026-12-19T23:59:59.999+07:00')
+    expect(due(record, dayStart - 1)).toHaveLength(0)
+    expect(due(record, dayStart)).toHaveLength(1)
+
+    // The window still closes at the appointment, which the due alert takes over.
+    const [reminder] = due(record, APPOINTMENT - 1)
+    expect(reminder.kind).toBe('before')
+    expect(reminder.end).toBe(APPOINTMENT)
+  })
+
+  it('accepts every whole-day offset on an appointment too', () => {
+    expect(due({ ...timed, reminderMinutes: 10080 }, APPOINTMENT - 60_000)).toHaveLength(1)
+    expect(due({ ...timed, reminderMinutes: 2880 }, APPOINTMENT - 60_000)).toHaveLength(1)
   })
 
   it('treats an unusable time as a whole-day task', () => {
@@ -118,6 +140,13 @@ describe('appointment alerts', () => {
     const [reminder] = due(broken, DUE_END - 1000)
     expect(reminder.end).toBe(DUE_END)
     expect(reminder.dueTime).toBeNull()
+  })
+
+  it('reads in days while the appointment is more than a day away', () => {
+    const now = APPOINTMENT - 36 * 60 * 60_000
+    const [reminder] = due({ ...timed, reminderMinutes: 2880 }, now)
+    expect(formatFollowUpReminder(reminder, now))
+      .toBe('Follow-up at 14:30 tomorrow: Send thank-you email.')
   })
 
   it('reads as a countdown before the appointment and as an alert at the time', () => {

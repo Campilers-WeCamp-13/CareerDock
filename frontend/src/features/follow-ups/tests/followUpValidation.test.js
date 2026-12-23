@@ -130,19 +130,17 @@ describe('due time', () => {
     expect(timed({ dueTime })).toHaveProperty('dueTime')
   })
 
-  it('offers the short offsets only once a time is set', () => {
-    // 15 minutes before the end of a whole day is not a reminder anyone picked.
-    expect(validate({ reminderMinutes: '15' })).toHaveProperty('reminderMinutes')
-    expect(timed({ reminderMinutes: '15' })).toEqual({})
-  })
+  it.each(['0', '1440', '5', '10', '15', '30', '60', '2880', '4320', '10080'])(
+    'accepts the offset %s with or without a time', reminderMinutes => {
+      expect(validate({ reminderMinutes })).toEqual({})
+      expect(timed({ reminderMinutes })).toEqual({})
+    },
+  )
 
-  it('rejects a whole-day offset that the timed list does not carry', () => {
-    expect(validate({ reminderMinutes: '10080' })).toEqual({})
-    expect(timed({ reminderMinutes: '10080' })).toHaveProperty('reminderMinutes')
-  })
-
-  it('allows opting out of reminders in both modes', () => {
-    expect(validate({ reminderMinutes: '0' })).toEqual({})
-    expect(timed({ reminderMinutes: '0' })).toEqual({})
-  })
+  it.each(['7', '90', '1441', '-15', 'soon'])(
+    'still rejects the offset %s, which is on no list', reminderMinutes => {
+      expect(validate({ reminderMinutes })).toHaveProperty('reminderMinutes')
+      expect(timed({ reminderMinutes })).toHaveProperty('reminderMinutes')
+    },
+  )
 })

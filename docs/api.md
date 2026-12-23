@@ -64,14 +64,17 @@ Proposal, for the BE owner to accept or reject:
 
 - Add `reminderMinutes` (integer, nullable) to `FollowUp`, `FollowUpInput` and `FollowUpUpdate`, plus a
   `reminder_minutes` column on `follow_ups`, mirroring what `interviews` already does.
-- Allowed values: `0` (no reminder), `1440`, `2880`, `4320`, `10080`. The value counts back from the **end of
-  the due date** (23:59 GMT+7), so `1440` lands on the morning of the due date itself.
+- Allowed values, one list for every task: `0` (no reminder), `5`, `10`, `15`, `30`, `60`, `1440`, `2880`,
+  `4320` and `10080`. Two scales share the field, which is what keeps each label true:
+  - `1440` and up count back from the **end of the due date** (23:59 GMT+7), so each lands at the start of
+    the day it names — `1440` on the due date itself, `2880` a day before, `10080` a week before.
+  - Under `1440` the value counts back from the **due moment**: the appointment time when the task has one,
+    otherwise the same 23:59.
 - Like interviews, the backend would only store and return it; the frontend shows the on-screen toast.
 - Add `dueTime` (string `HH:mm`, nullable) to the same three schemas and a `due_time` column on `follow_ups`.
   It is optional: without it a task is simply due by the end of the due date, which is today's behaviour.
-  With it, the task is an appointment at that time in GMT+7, and `reminderMinutes` counts back from the
-  appointment instead of from 23:59. A task with a time then allows the short offsets `5`, `10`, `15`, `30`,
-  `60` and `1440`, and the frontend also raises an alert at the appointment itself.
+  With it, the task is an appointment at that time in GMT+7, the clock offsets count back from the
+  appointment instead of from 23:59, and the frontend also raises an alert at the appointment itself.
 - `overdue` stays as the contract defines it — status `PENDING` with a due **date** before today — so a time
   that has passed earlier the same day does not make a task overdue.
 

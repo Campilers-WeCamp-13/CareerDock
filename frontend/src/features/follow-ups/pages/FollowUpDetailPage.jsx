@@ -8,7 +8,6 @@ import DeleteFollowUpDialog from '../components/DeleteFollowUpDialog'
 import {
   FOLLOW_UP_REMINDERS,
   FOLLOW_UP_STATUSES,
-  FOLLOW_UP_TIMED_REMINDERS,
   NO_FOLLOW_UP_REMINDER,
 } from '../followUpConstants'
 import {
@@ -76,7 +75,7 @@ export default function FollowUpDetailPage() {
   const overdue = isFollowUpOverdue(record)
   const completed = record.status === 'COMPLETED'
   const timed = isValidFollowUpTime(record.dueTime)
-  const reminder = (timed ? FOLLOW_UP_TIMED_REMINDERS : FOLLOW_UP_REMINDERS).find(option =>
+  const reminder = FOLLOW_UP_REMINDERS.find(option =>
     option.value !== NO_FOLLOW_UP_REMINDER && option.value === String(record.reminderMinutes),
   )
 

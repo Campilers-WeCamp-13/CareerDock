@@ -3,12 +3,9 @@ import Dialog from '../../../shared/components/ui/Dialog'
 import FormField from '../../../shared/components/ui/FormField'
 import { ApiError } from '../../../shared/api/client'
 import {
-  DEFAULT_FOLLOW_UP_REMINDER,
-  DEFAULT_FOLLOW_UP_TIMED_REMINDER,
   FOLLOW_UP_DESCRIPTION_MAX,
   FOLLOW_UP_REMINDERS,
   FOLLOW_UP_STATUSES,
-  FOLLOW_UP_TIMED_REMINDERS,
   FOLLOW_UP_TITLE_MAX,
   NO_FOLLOW_UP_REMINDER,
 } from '../followUpConstants'
@@ -36,29 +33,6 @@ export default function FollowUpFormDialog({
   function update(field, value) {
     setValues(current => ({ ...current, [field]: value }))
     setErrors(current => ({ ...current, [field]: undefined }))
-    setSaveError('')
-  }
-
-  // Adding or clearing a time swaps the offsets on offer, so the selected one
-  // returns to that mode's default. Carrying it over would be worse than it
-  // looks: 1440 exists in both lists but means "on the due date" for a
-  // whole-day task and "a day before" for an appointment, so keeping the number
-  // would quietly change what the user asked for. Editing a time that is
-  // already set changes no mode and leaves the offset alone, and opting out of
-  // reminders survives either way: it is a choice, not a leftover value.
-  function updateDueTime(value) {
-    setValues(current => {
-      const switched = Boolean(current.dueTime) !== Boolean(value)
-      if (!switched || current.reminderMinutes === NO_FOLLOW_UP_REMINDER) {
-        return { ...current, dueTime: value }
-      }
-      return {
-        ...current,
-        dueTime: value,
-        reminderMinutes: value ? DEFAULT_FOLLOW_UP_TIMED_REMINDER : DEFAULT_FOLLOW_UP_REMINDER,
-      }
-    })
-    setErrors(current => ({ ...current, dueTime: undefined, reminderMinutes: undefined }))
     setSaveError('')
   }
 
@@ -155,7 +129,7 @@ export default function FollowUpFormDialog({
                 {...props}
                 type="time"
                 value={values.dueTime}
-                onChange={event => updateDueTime(event.target.value)}
+                onChange={event => update('dueTime', event.target.value)}
               />
             )}
           </FormField>
@@ -187,7 +161,7 @@ export default function FollowUpFormDialog({
                   value={values.reminderMinutes}
                   onChange={event => update('reminderMinutes', event.target.value)}
                 >
-                  {(values.dueTime ? FOLLOW_UP_TIMED_REMINDERS : FOLLOW_UP_REMINDERS).map(option => (
+                  {FOLLOW_UP_REMINDERS.map(option => (
                     <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
                 </select>
