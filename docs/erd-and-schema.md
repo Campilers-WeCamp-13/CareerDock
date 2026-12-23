@@ -107,6 +107,7 @@ Child tables must follow the same ownership rule: they are only reachable throug
 - **`status_history`:** not used by the PRD (the timeline is the three dates above). Drop the table in the migration, or leave it empty and unused. Decide with the BE owner.
 - **`interviews`:** replace `interview_date_time` by two columns, `interview_date` (date) and `start_time` (time), plus `duration_minutes`. All times are Vietnam time, so there is no time zone conversion. Add `round`, `reminder_minutes` (default 15), `color` (default `BLUE`), `skills` (text array, up to 20 items), `lessons_learned`, `status` (default `SCHEDULED`) and `updated_at`. `result` is replaced by `status`. `interview_type` becomes `ONLINE | ONSITE | PHONE`. `location_or_meeting_url` is limited to 500 characters.
 - **`follow_ups`:** replace `follow_up_date_time` by `due_date` (date). Add `title` and `updated_at`. `status` values are `PENDING | COMPLETED | CANCELLED`. "Overdue" is calculated (PENDING and `due_date` before today), never stored.
+- **`follow_ups` (added 23 Dec, needs a new migration):** add `due_time` (time, nullable: existing rows have none; the API requires it for new ones) and `reminder_minutes` (int, not null, default 1440), with a CHECK constraint for `0, 5, 10, 15, 30, 60, 1440, 2880, 4320, 11520`.
 - Skills belong to the interview (PRD BR-CI-17), so there is no `skills` table and no many-to-many link. The empty `skills` module and page in the code are leftovers and can be removed.
 - Add CHECK constraints for the value lists, and index `interviews (application_id, interview_date)` and `follow_ups (application_id, due_date)`. The overlap check needs the interviews of the whole user, so also index through the application's `user_id` join.
 
@@ -201,7 +202,9 @@ Table follow_ups {
   title varchar(120) [not null]
   description varchar(1000)
   due_date date [not null]
+  due_time time [note: 'required by the API for new rows']
   status varchar(9) [not null, default: 'PENDING', note: 'PENDING | COMPLETED | CANCELLED']
+  reminder_minutes int [not null, default: 1440, note: '0 | 5 | 10 | 15 | 30 | 60 | 1440 | 2880 | 4320 | 11520']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
 }

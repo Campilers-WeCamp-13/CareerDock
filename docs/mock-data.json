@@ -567,7 +567,9 @@
         "title": "Update CV",
         "description": null,
         "dueDate": "2026-12-14",
+        "dueTime": "09:00",
         "status": "COMPLETED",
+        "reminderMinutes": 1440,
         "overdue": false,
         "createdAt": "2026-12-17T09:00:00+07:00",
         "updatedAt": "2026-12-17T09:00:00+07:00"
@@ -583,7 +585,9 @@
         "title": "Follow up with recruiter",
         "description": null,
         "dueDate": "2026-12-16",
+        "dueTime": "09:00",
         "status": "PENDING",
+        "reminderMinutes": 1440,
         "overdue": true,
         "createdAt": "2026-12-17T09:00:00+07:00",
         "updatedAt": "2026-12-17T09:00:00+07:00"
@@ -599,7 +603,9 @@
         "title": "Send thank-you email",
         "description": null,
         "dueDate": "2026-12-18",
+        "dueTime": "09:00",
         "status": "PENDING",
+        "reminderMinutes": 1440,
         "overdue": false,
         "createdAt": "2026-12-17T09:00:00+07:00",
         "updatedAt": "2026-12-17T09:00:00+07:00"
@@ -619,7 +625,9 @@
         "title": "Follow up with recruiter",
         "description": null,
         "dueDate": "2026-12-16",
+        "dueTime": "09:00",
         "status": "PENDING",
+        "reminderMinutes": 1440,
         "overdue": true,
         "createdAt": "2026-12-17T09:00:00+07:00",
         "updatedAt": "2026-12-17T09:00:00+07:00"
