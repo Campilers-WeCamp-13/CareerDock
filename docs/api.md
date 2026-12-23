@@ -65,16 +65,18 @@ Proposal, for the BE owner to accept or reject:
 - Add `reminderMinutes` (integer, nullable) to `FollowUp`, `FollowUpInput` and `FollowUpUpdate`, plus a
   `reminder_minutes` column on `follow_ups`, mirroring what `interviews` already does.
 - Allowed values, one list for every task: `0` (no reminder), `5`, `10`, `15`, `30`, `60`, `1440`, `2880`,
-  `4320` and `10080`. Two scales share the field, which is what keeps each label true:
+  `4320` and `11520`. Two scales share the field, which is what keeps each label true:
   - `1440` and up count back from the **end of the due date** (23:59 GMT+7), so each lands at the start of
-    the day it names — `1440` on the due date itself, `2880` a day before, `10080` a week before.
+    the day it names. That start is one day further back than the label reads, so "n days before" is
+    `(n + 1) * 1440`: `1440` on the due date itself, `2880` a day before, `11520` a week before.
   - Under `1440` the value counts back from the **due moment**: the appointment time when the task has one,
     otherwise the same 23:59.
 - Like interviews, the backend would only store and return it; the frontend shows the on-screen toast.
-- Add `dueTime` (string `HH:mm`, nullable) to the same three schemas and a `due_time` column on `follow_ups`.
-  It is optional: without it a task is simply due by the end of the due date, which is today's behaviour.
-  With it, the task is an appointment at that time in GMT+7, the clock offsets count back from the
+- Add `dueTime` (string `HH:mm`, **nullable**) to the same three schemas and a `due_time` column on
+  `follow_ups`. The task is then an appointment at that time in GMT+7: the clock offsets count back from the
   appointment instead of from 23:59, and the frontend also raises an alert at the appointment itself.
+  The form requires a time (PRD), but the column stays nullable: every follow-up the API returns today has
+  none, and those keep behaving as whole-day tasks, due by the end of the due date, until someone edits them.
 - `overdue` stays as the contract defines it — status `PENDING` with a due **date** before today — so a time
   that has passed earlier the same day does not make a task overdue.
 

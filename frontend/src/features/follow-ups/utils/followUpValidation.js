@@ -41,9 +41,13 @@ export function validateFollowUp(values, { applications = [] } = {}) {
     errors.dueDate = 'Enter a valid date.'
   }
 
-  // The time is optional: without it the task is due by the end of the day.
+  // The PRD counts the time of day as part of a follow-up, so it is required
+  // here. Records the API returns still carry none, and those stay whole-day
+  // tasks until someone edits them: see followUpDueAt.
   const dueTime = values.dueTime?.trim() ?? ''
-  if (dueTime && !isValidFollowUpTime(dueTime)) {
+  if (!dueTime) {
+    errors.dueTime = 'Choose a due time.'
+  } else if (!isValidFollowUpTime(dueTime)) {
     errors.dueTime = 'Enter a valid time.'
   }
 

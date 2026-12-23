@@ -4,3 +4,7 @@
 @media (max-width: 520px) {
   .follow-up-form .dialog-foot { flex-wrap: wrap; padding: 12px; }
 }
+
+/* Hour and minute sit on one line, with the colon between them. */
+.follow-up-form .time-select { display: flex; align-items: center; gap: 6px; }
+.follow-up-form .time-select select { flex: 1; min-width: 0; }

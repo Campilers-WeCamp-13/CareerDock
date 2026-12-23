@@ -14,6 +14,7 @@ const valid = {
   title: 'Send thank-you email',
   description: 'After the HR call',
   dueDate: '2026-12-20',
+  dueTime: '14:30',
   status: 'PENDING',
   reminderMinutes: '1440',
 }
@@ -84,15 +85,17 @@ describe('follow-up form values', () => {
       title: 'Send thank-you email',
       description: 'After the HR call',
       dueDate: '2026-12-20',
-      dueTime: null,
+      dueTime: '14:30',
       status: 'PENDING',
       reminderMinutes: 1440,
     })
   })
 
+  // Validation requires a time, but a record the API returned carries none, so
+  // the draft still has to express "no appointment" as one value.
   it('keeps a due time on the draft and trims an empty one away', () => {
-    expect(toFollowUpDraft({ ...valid, dueTime: '14:30', reminderMinutes: '15' }))
-      .toMatchObject({ dueTime: '14:30', reminderMinutes: 15 })
+    expect(toFollowUpDraft({ ...valid, dueTime: '09:05', reminderMinutes: '15' }))
+      .toMatchObject({ dueTime: '09:05', reminderMinutes: 15 })
     expect(toFollowUpDraft({ ...valid, dueTime: '  ' })).toMatchObject({ dueTime: null })
   })
 
@@ -104,7 +107,7 @@ describe('follow-up form values', () => {
   it('detects an unchanged draft, ignoring whitespace the user removed', () => {
     const record = {
       applicationId: 1, title: 'Send thank-you email', description: 'After the HR call',
-      dueDate: '2026-12-20', status: 'PENDING', reminderMinutes: 1440,
+      dueDate: '2026-12-20', dueTime: '14:30', status: 'PENDING', reminderMinutes: 1440,
     }
     expect(isFollowUpDraftUnchanged(toFollowUpDraft(valid), record)).toBe(true)
     expect(isFollowUpDraftUnchanged(toFollowUpDraft({ ...valid, title: '  Send thank-you email  ' }), record)).toBe(true)
@@ -116,8 +119,8 @@ describe('follow-up form values', () => {
 describe('due time', () => {
   const timed = overrides => validate({ dueTime: '14:30', reminderMinutes: '15', ...overrides })
 
-  it('accepts a task with no time at all', () => {
-    expect(validate({ dueTime: '' })).toEqual({})
+  it.each(['', '   ', undefined])('requires a time, and %s is not one', dueTime => {
+    expect(validate({ dueTime })).toHaveProperty('dueTime', 'Choose a due time.')
   })
 
   it('accepts a valid appointment time', () => {
@@ -130,7 +133,7 @@ describe('due time', () => {
     expect(timed({ dueTime })).toHaveProperty('dueTime')
   })
 
-  it.each(['0', '1440', '5', '10', '15', '30', '60', '2880', '4320', '10080'])(
+  it.each(['0', '1440', '5', '10', '15', '30', '60', '2880', '4320', '11520'])(
     'accepts the offset %s with or without a time', reminderMinutes => {
       expect(validate({ reminderMinutes })).toEqual({})
       expect(timed({ reminderMinutes })).toEqual({})

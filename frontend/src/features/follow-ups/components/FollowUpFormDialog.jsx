@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import Dialog from '../../../shared/components/ui/Dialog'
 import FormField from '../../../shared/components/ui/FormField'
+import FollowUpTimeSelect from './FollowUpTimeSelect'
 import { ApiError } from '../../../shared/api/client'
 import {
   FOLLOW_UP_DESCRIPTION_MAX,
@@ -119,17 +120,12 @@ export default function FollowUpFormDialog({
             )}
           </FormField>
 
-          <FormField
-            label="Due time"
-            hint="(optional, GMT+7)"
-            error={errors.dueTime}
-          >
+          <FormField label="Due time" required hint="(GMT+7)" error={errors.dueTime}>
             {props => (
-              <input
+              <FollowUpTimeSelect
                 {...props}
-                type="time"
                 value={values.dueTime}
-                onChange={event => update('dueTime', event.target.value)}
+                onChange={value => update('dueTime', value)}
               />
             )}
           </FormField>

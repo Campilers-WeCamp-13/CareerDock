@@ -18,7 +18,20 @@ describe('due follow-up reminders', () => {
   it('opens a wider window for an earlier reminder', () => {
     const now = DUE_END - 3 * 1440 * 60_000
     expect(due({ ...base, reminderMinutes: 1440 }, now)).toHaveLength(0)
-    expect(due({ ...base, reminderMinutes: 10080 }, now)).toHaveLength(1)
+    expect(due({ ...base, reminderMinutes: 11520 }, now)).toHaveLength(1)
+  })
+
+  it.each([
+    ['On the due date', 1440, '2026-12-20'],
+    ['1 day before', 2880, '2026-12-19'],
+    ['2 days before', 4320, '2026-12-18'],
+    ['1 week before', 11520, '2026-12-13'],
+  ])('opens %s at the start of the day it names', (_label, reminderMinutes, day) => {
+    // The window opens one millisecond before midnight, so the day it belongs
+    // to is the one that instant rolls into.
+    const dayStart = Date.parse(`${day}T00:00:00+07:00`)
+    expect(due({ ...base, reminderMinutes }, dayStart - 2)).toHaveLength(0)
+    expect(due({ ...base, reminderMinutes }, dayStart - 1)).toHaveLength(1)
   })
 
   it('counts a clock offset back from the end of a whole day', () => {
@@ -45,7 +58,7 @@ describe('due follow-up reminders', () => {
     const now = DUE_END - 1000
     const [first] = due({ ...base, reminderMinutes: 1440 }, now)
     const [sameAgain] = due({ ...base, reminderMinutes: 1440 }, now)
-    const [moved] = due({ ...base, dueDate: '2026-12-21', reminderMinutes: 10080 }, now)
+    const [moved] = due({ ...base, dueDate: '2026-12-21', reminderMinutes: 11520 }, now)
     expect(first.key).toBe(sameAgain.key)
     expect(moved.key).not.toBe(first.key)
   })
@@ -53,7 +66,7 @@ describe('due follow-up reminders', () => {
   it('sorts the earliest deadline first', () => {
     const now = DUE_END - 1000
     const reminders = getDueFollowUpReminders([
-      { ...base, id: 2, dueDate: '2026-12-21', reminderMinutes: 10080 },
+      { ...base, id: 2, dueDate: '2026-12-21', reminderMinutes: 11520 },
       { ...base, id: 1, reminderMinutes: 1440 },
     ], now)
     expect(reminders.map(reminder => reminder.title)).toHaveLength(2)
@@ -131,7 +144,7 @@ describe('appointment alerts', () => {
   })
 
   it('accepts every whole-day offset on an appointment too', () => {
-    expect(due({ ...timed, reminderMinutes: 10080 }, APPOINTMENT - 60_000)).toHaveLength(1)
+    expect(due({ ...timed, reminderMinutes: 11520 }, APPOINTMENT - 60_000)).toHaveLength(1)
     expect(due({ ...timed, reminderMinutes: 2880 }, APPOINTMENT - 60_000)).toHaveLength(1)
   })
 

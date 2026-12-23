@@ -29,24 +29,35 @@ export const FOLLOW_UP_DESCRIPTION_MAX = 1000
 // String select values; the stored draft keeps integer minutes. Zero opts out.
 // Until the backend adds the column, this is persisted per browser only: see
 // services/followUpApi.js and the note in docs/api.md.
+
+// Where the list turns from clock time into whole days.
+export const FOLLOW_UP_DAY_OFFSET_MINUTES = 1440
+
+// A whole-day offset is counted from 23:59 on the due date but has to fire at
+// the START of the day it names, so "n days before" is n + 1 days of minutes.
+// A literal 7 * 1440 for "1 week before" opens on the sixth day before, which
+// is the off-by-one this formula exists to prevent.
+const daysBefore = days => String((days + 1) * FOLLOW_UP_DAY_OFFSET_MINUTES)
+
 export const FOLLOW_UP_REMINDERS = [
   { value: '0', label: 'No reminder' },
-  { value: '1440', label: 'On the due date' },
+  { value: daysBefore(0), label: 'On the due date' },
   { value: '5', label: '5 minutes before' },
   { value: '10', label: '10 minutes before' },
   { value: '15', label: '15 minutes before' },
   { value: '30', label: '30 minutes before' },
   { value: '60', label: '1 hour before' },
-  { value: '2880', label: '1 day before' },
-  { value: '4320', label: '2 days before' },
-  { value: '10080', label: '1 week before' },
+  { value: daysBefore(1), label: '1 day before' },
+  { value: daysBefore(2), label: '2 days before' },
+  { value: daysBefore(7), label: '1 week before' },
 ]
 
-export const DEFAULT_FOLLOW_UP_REMINDER = '1440'
+export const DEFAULT_FOLLOW_UP_REMINDER = daysBefore(0)
 export const NO_FOLLOW_UP_REMINDER = '0'
 
-// Where the list turns from clock time into whole days.
-export const FOLLOW_UP_DAY_OFFSET_MINUTES = 1440
+// The due time is picked from dropdowns rather than a native time input, so the
+// minutes on offer are a fixed grid. A stored value off the grid still shows.
+export const FOLLOW_UP_MINUTE_STEP = 5
 
 // How long the "it is time" alert stays deliverable after the due moment, so a
 // tab that was hidden or asleep still shows it instead of skipping it silently.
