@@ -991,7 +991,7 @@ components:
       format: date
       nullable: true
       description: |
-        Status timeline date (PRD 5.2). A valid YYYY-MM-DD date, or null to clear it. The Applied stage uses `appliedDate`.
+        Status timeline date (PRD 5.2). A valid YYYY-MM-DD date, or null to clear it. Must not be earlier than `appliedDate` (same day is allowed). The Applied stage uses `appliedDate`.
 
         **Auto-fill (team decision, 18 Dec; replaces PRD rule BR-TL-07, which kept these dates manual):**
         when an application's status changes to IN_PROGRESS, INTERVIEW or OFFER (from the Kanban board, the status dropdown or the

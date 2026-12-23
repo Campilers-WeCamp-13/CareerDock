@@ -7,6 +7,11 @@ const PLATFORMS = ['LINKEDIN', 'TOPCV', 'ITVIEC', 'OTHER'];
 const SUPPORTED_CURRENCIES = new Set(['USD', 'VND']);
 // Status timeline dates (PRD 5.2): each stage date is a valid YYYY-MM-DD date or null (empty).
 const MILESTONE_DATE_FIELDS = ['inProgressDate', 'interviewDate', 'offerDate'];
+const MILESTONE_LABELS = {
+  inProgressDate: 'In Progress date',
+  interviewDate: 'Interview date',
+  offerDate: 'Offer date',
+};
 
 /**
  * Parse a YYYY-MM-DD string into a UTC midnight Date, ensuring it is a real calendar date
@@ -268,6 +273,33 @@ function validateApplicationFieldDependencies({ platform, platformOtherName, sal
   }
 }
 
+/**
+ * A stage date cannot be earlier than the applied date (the same day is allowed).
+ * On update, only dates the request sends are checked, unless it changes appliedDate:
+ * then stored dates are checked too. Unrelated edits to old rows are not blocked.
+ */
+function validateMilestoneDateOrder(input, current = null) {
+  const appliedDate = input.appliedDate ?? current?.appliedDate;
+  const appliedDateChanged =
+    input.appliedDate !== undefined &&
+    input.appliedDate.getTime() !== current?.appliedDate?.getTime();
+  const errors = [];
+
+  for (const field of MILESTONE_DATE_FIELDS) {
+    const sent = input[field] !== undefined;
+    if (!sent && !appliedDateChanged) continue;
+
+    const date = sent ? input[field] : current?.[field];
+    if (date && appliedDate && date < appliedDate) {
+      errors.push({ field, message: `${MILESTONE_LABELS[field]} cannot be before the applied date.` });
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid application body', errors);
+  }
+}
+
 module.exports = {
   STATUSES,
   MILESTONE_DATE_FIELDS,
@@ -275,5 +307,6 @@ module.exports = {
   validateListQuery,
   validateIdParam,
   validateApplicationBody,
+  validateMilestoneDateOrder,
   validateApplicationFieldDependencies,
 };
