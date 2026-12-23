@@ -55,9 +55,14 @@ export const FOLLOW_UP_REMINDERS = [
 export const DEFAULT_FOLLOW_UP_REMINDER = daysBefore(0)
 export const NO_FOLLOW_UP_REMINDER = '0'
 
-// The due time is picked from dropdowns rather than a native time input, so the
-// minutes on offer are a fixed grid. A stored value off the grid still shows.
-export const FOLLOW_UP_MINUTE_STEP = 5
+// The due time is typed, so the form has to say which clock it is reading.
+// Same choice, same labels as the interview form (PRD).
+export const FOLLOW_UP_TIME_FORMATS = [
+  { value: '24h', label: '24-hour' },
+  { value: '12h', label: '12-hour (AM/PM)' },
+]
+
+export const DEFAULT_FOLLOW_UP_TIME_FORMAT = '24h'
 
 // How long the "it is time" alert stays deliverable after the due moment, so a
 // tab that was hidden or asleep still shows it instead of skipping it silently.

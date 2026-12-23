@@ -15,6 +15,7 @@ const valid = {
   description: 'After the HR call',
   dueDate: '2026-12-20',
   dueTime: '14:30',
+  timeFormat: '24h',
   status: 'PENDING',
   reminderMinutes: '1440',
 }
@@ -99,9 +100,25 @@ describe('follow-up form values', () => {
     expect(toFollowUpDraft({ ...valid, dueTime: '  ' })).toMatchObject({ dueTime: null })
   })
 
+  it('stores one canonical time however it was typed', () => {
+    expect(toFollowUpDraft({ ...valid, dueTime: '2:30 PM', timeFormat: '12h' }))
+      .toMatchObject({ dueTime: '14:30' })
+    expect(toFollowUpDraft({ ...valid, dueTime: '12:00 AM', timeFormat: '12h' }))
+      .toMatchObject({ dueTime: '00:00' })
+  })
+
+  // The format is how the user types, not part of the task.
+  it('leaves the time format off the draft, so switching it is not a change', () => {
+    expect(toFollowUpDraft(valid)).not.toHaveProperty('timeFormat')
+    const record = { ...valid, applicationId: 1, reminderMinutes: 1440, description: 'After the HR call' }
+    expect(isFollowUpDraftUnchanged(toFollowUpDraft({ ...valid, dueTime: '2:30 PM', timeFormat: '12h' }), record))
+      .toBe(true)
+  })
+
   it('reads the due time back into the form, empty when the task has none', () => {
-    expect(getFollowUpFormValues({ dueTime: '09:05' })).toMatchObject({ dueTime: '09:05' })
-    expect(getFollowUpFormValues(null)).toMatchObject({ dueTime: '' })
+    expect(getFollowUpFormValues({ dueTime: '09:05' }))
+      .toMatchObject({ dueTime: '09:05', timeFormat: '24h' })
+    expect(getFollowUpFormValues(null)).toMatchObject({ dueTime: '', timeFormat: '24h' })
   })
 
   it('detects an unchanged draft, ignoring whitespace the user removed', () => {
@@ -120,7 +137,27 @@ describe('due time', () => {
   const timed = overrides => validate({ dueTime: '14:30', reminderMinutes: '15', ...overrides })
 
   it.each(['', '   ', undefined])('requires a time, and %s is not one', dueTime => {
-    expect(validate({ dueTime })).toHaveProperty('dueTime', 'Choose a due time.')
+    expect(validate({ dueTime })).toHaveProperty('dueTime', 'Choose a due time for this task.')
+  })
+
+  it('reads the time on the clock the user is typing on', () => {
+    expect(validate({ dueTime: '2:30 PM', timeFormat: '12h' })).toEqual({})
+    expect(validate({ dueTime: '2:30 PM', timeFormat: '24h' }))
+      .toHaveProperty('dueTime', 'Enter a valid due time')
+    expect(validate({ dueTime: '14:30', timeFormat: '12h' }))
+      .toHaveProperty('dueTime', 'Enter a valid due time')
+  })
+
+  it.each(['12:30 AM', '12:30 PM', '1:05 am', '11:59 PM'])('accepts %s on a 12-hour clock', dueTime => {
+    expect(validate({ dueTime, timeFormat: '12h' })).toEqual({})
+  })
+
+  it.each(['13:00 PM', '0:30 AM', '2:30', '2:30 XM', '2.30 PM'])('rejects %s on a 12-hour clock', dueTime => {
+    expect(validate({ dueTime, timeFormat: '12h' })).toHaveProperty('dueTime')
+  })
+
+  it.each(['', 'am/pm', '12', undefined])('rejects the time format %s', timeFormat => {
+    expect(validate({ timeFormat })).toHaveProperty('timeFormat', 'Select a valid time format.')
   })
 
   it('accepts a valid appointment time', () => {
@@ -130,7 +167,7 @@ describe('due time', () => {
   })
 
   it.each(['24:00', '12:60', '9:30', '0930', 'noon', '14:30:00'])('rejects the time %s', dueTime => {
-    expect(timed({ dueTime })).toHaveProperty('dueTime')
+    expect(timed({ dueTime })).toHaveProperty('dueTime', 'Enter a valid due time')
   })
 
   it.each(['0', '1440', '5', '10', '15', '30', '60', '2880', '4320', '11520'])(

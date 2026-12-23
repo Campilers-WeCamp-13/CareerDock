@@ -1,17 +1,18 @@
 import { useRef, useState } from 'react'
 import Dialog from '../../../shared/components/ui/Dialog'
 import FormField from '../../../shared/components/ui/FormField'
-import FollowUpTimeSelect from './FollowUpTimeSelect'
 import { ApiError } from '../../../shared/api/client'
 import {
   FOLLOW_UP_DESCRIPTION_MAX,
   FOLLOW_UP_REMINDERS,
   FOLLOW_UP_STATUSES,
+  FOLLOW_UP_TIME_FORMATS,
   FOLLOW_UP_TITLE_MAX,
   NO_FOLLOW_UP_REMINDER,
 } from '../followUpConstants'
 import { FOLLOWUP_REMINDER_API_READY } from '../services/followUpApi'
 import { getFollowUpFormValues, toFollowUpDraft } from '../utils/followUpFormValues'
+import { parseFollowUpTime } from '../utils/followUpDates'
 import { validateFollowUp } from '../utils/followUpValidation'
 import { followUpApplicationLabel } from '../utils/followUpRecords'
 
@@ -26,6 +27,10 @@ export default function FollowUpFormDialog({
   const [saving, setSaving] = useState(false)
   const pendingRef = useRef(false)
   const isEdit = followUp !== null
+  // Half-typed input is not an appointment yet, so it is not announced as one.
+  const dueTimeText = parseFollowUpTime(values.dueTime, values.timeFormat)
+    ? values.dueTime.trim()
+    : ''
 
   function closeDialog() {
     if (!pendingRef.current) onClose()
@@ -122,11 +127,28 @@ export default function FollowUpFormDialog({
 
           <FormField label="Due time" required hint="(GMT+7)" error={errors.dueTime}>
             {props => (
-              <FollowUpTimeSelect
+              <input
                 {...props}
+                type="text"
+                autoComplete="off"
+                placeholder={values.timeFormat === '12h' ? 'e.g. 2:30 PM' : 'e.g. 14:30'}
                 value={values.dueTime}
-                onChange={value => update('dueTime', value)}
+                onChange={event => update('dueTime', event.target.value)}
               />
+            )}
+          </FormField>
+
+          <FormField label="Time format" required error={errors.timeFormat}>
+            {props => (
+              <select
+                {...props}
+                value={values.timeFormat}
+                onChange={event => update('timeFormat', event.target.value)}
+              >
+                {FOLLOW_UP_TIME_FORMATS.map(option => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
             )}
           </FormField>
 
@@ -161,9 +183,9 @@ export default function FollowUpFormDialog({
                     <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
                 </select>
-                {values.dueTime && values.reminderMinutes !== NO_FOLLOW_UP_REMINDER && (
+                {dueTimeText && values.reminderMinutes !== NO_FOLLOW_UP_REMINDER && (
                   <span className="field-hint">
-                    You are also alerted at {values.dueTime}, when the task is due.
+                    You are also alerted at {dueTimeText}, when the task is due.
                   </span>
                 )}
               </>

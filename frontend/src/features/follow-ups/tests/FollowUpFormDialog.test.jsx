@@ -14,10 +14,12 @@ const RECORD = {
   dueDate: '2026-12-20', dueTime: '14:30', status: 'PENDING', reminderMinutes: 1440,
 }
 
-// The time is two dropdowns, not a native picker: pick each half in turn.
-const setTime = async (hour, minute) => {
-  await userEvent.selectOptions(screen.getByLabelText(/Due time/), hour)
-  await userEvent.selectOptions(screen.getByLabelText('Minutes'), minute)
+// The time is typed, on whichever clock the format select is showing.
+const setTime = async (text, format) => {
+  if (format) await userEvent.selectOptions(screen.getByLabelText(/Time format/), format)
+  const field = screen.getByLabelText(/Due time/)
+  await userEvent.clear(field)
+  if (text) await userEvent.type(field, text)
 }
 
 function renderForm(props = {}) {
@@ -65,7 +67,7 @@ describe('follow-up form', () => {
     expect(screen.getByText('Select an existing application for this follow-up.')).toBeInTheDocument()
     expect(screen.getByText('Enter a task title.')).toBeInTheDocument()
     expect(screen.getByText('Choose a due date.')).toBeInTheDocument()
-    expect(screen.getByText('Choose a due time.')).toBeInTheDocument()
+    expect(screen.getByText('Choose a due time for this task.')).toBeInTheDocument()
     expect(onSave).not.toHaveBeenCalled()
   })
 
@@ -74,7 +76,7 @@ describe('follow-up form', () => {
     await userEvent.selectOptions(screen.getByLabelText(/Application/), '1')
     await userEvent.type(screen.getByLabelText(/Task title/), 'Send thank-you email')
     await userEvent.type(screen.getByLabelText(/Due date/), '2026-12-20')
-    await setTime('09', '00')
+    await setTime('09:00')
     await userEvent.click(screen.getByRole('button', { name: 'Add follow-up' }))
 
     expect(onSave).toHaveBeenCalledWith(
@@ -124,40 +126,48 @@ describe('follow-up form', () => {
 })
 
 describe('appointment time', () => {
-  it('starts empty, on dropdowns rather than a native time picker', () => {
+  it('starts empty, as a typed field beside a format choice', () => {
     renderForm()
-    const hours = screen.getByLabelText(/Due time/)
-    expect(hours.tagName).toBe('SELECT')
-    expect(hours).toHaveValue('')
-    expect(screen.getByLabelText('Minutes')).toHaveValue('')
-
-    // 24 hours, 5-minute steps, each with a placeholder of its own.
-    expect(within(hours).getAllByRole('option')).toHaveLength(25)
-    expect(within(screen.getByLabelText('Minutes')).getAllByRole('option')).toHaveLength(13)
+    const field = screen.getByLabelText(/Due time/)
+    expect(field.tagName).toBe('INPUT')
+    expect(field).toHaveValue('')
+    expect(field).toHaveAttribute('placeholder', 'e.g. 14:30')
+    expect(screen.getByLabelText(/Time format/)).toHaveValue('24h')
+    expect(within(screen.getByLabelText(/Time format/)).getAllByRole('option').map(o => o.textContent))
+      .toEqual(['24-hour', '12-hour (AM/PM)'])
   })
 
-  it('loads a saved time into both dropdowns', () => {
+  it('shows the example on the clock that is selected', async () => {
+    renderForm()
+    await userEvent.selectOptions(screen.getByLabelText(/Time format/), '12h')
+    expect(screen.getByLabelText(/Due time/)).toHaveAttribute('placeholder', 'e.g. 2:30 PM')
+  })
+
+  it('loads a saved time', () => {
     renderForm({ followUp: RECORD })
-    expect(screen.getByLabelText(/Due time/)).toHaveValue('14')
-    expect(screen.getByLabelText('Minutes')).toHaveValue('30')
+    expect(screen.getByLabelText(/Due time/)).toHaveValue('14:30')
   })
 
-  it('keeps a stored minute that is off the grid rather than dropping it', () => {
-    renderForm({ followUp: { ...RECORD, dueTime: '14:37' } })
-    expect(screen.getByLabelText('Minutes')).toHaveValue('37')
-  })
-
-  it('fills the other half when only one is picked', async () => {
+  it('stores one canonical time however it was typed', async () => {
     const { onSave } = renderForm()
-    await userEvent.selectOptions(screen.getByLabelText(/Due time/), '09')
-    expect(screen.getByLabelText('Minutes')).toHaveValue('00')
-
     await userEvent.selectOptions(screen.getByLabelText(/Application/), '1')
     await userEvent.type(screen.getByLabelText(/Task title/), 'Call the recruiter')
     fireEvent.change(screen.getByLabelText(/Due date/), { target: { value: '2026-12-24' } })
+    await setTime('2:30 PM', '12h')
+
     await userEvent.click(screen.getByRole('button', { name: 'Add follow-up' }))
 
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ dueTime: '09:00' }), null)
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ dueTime: '14:30' }), null)
+  })
+
+  it('refuses a time that does not match the selected format', async () => {
+    const { onSave } = renderForm({ followUp: RECORD })
+    await setTime('14:30', '12h')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(screen.getByText('Enter a valid due time')).toBeInTheDocument()
+    expect(onSave).not.toHaveBeenCalled()
   })
 
   const reminderLabels = () =>
@@ -180,7 +190,7 @@ describe('appointment time', () => {
     renderForm()
     expect(reminderLabels()).toEqual(EXPECTED_REMINDERS)
 
-    await setTime('14', '30')
+    await setTime('14:30')
 
     expect(reminderLabels()).toEqual(EXPECTED_REMINDERS)
   })
@@ -189,10 +199,10 @@ describe('appointment time', () => {
     renderForm()
     await userEvent.selectOptions(screen.getByLabelText(/Reminder/), '60')
 
-    await setTime('14', '30')
+    await setTime('14:30')
     expect(screen.getByLabelText(/Reminder/)).toHaveValue('60')
 
-    await setTime('16', '00')
+    await setTime('16:00')
     expect(screen.getByLabelText(/Reminder/)).toHaveValue('60')
   })
 
@@ -200,7 +210,7 @@ describe('appointment time', () => {
     renderForm()
     await userEvent.selectOptions(screen.getByLabelText(/Reminder/), '0')
 
-    await setTime('14', '30')
+    await setTime('14:30')
 
     expect(screen.getByLabelText(/Reminder/)).toHaveValue('0')
   })
@@ -209,7 +219,10 @@ describe('appointment time', () => {
     renderForm()
     expect(screen.queryByText(/when the task is due/)).not.toBeInTheDocument()
 
-    await setTime('09', '05')
+    await setTime('09:0')
+    expect(screen.queryByText(/when the task is due/)).not.toBeInTheDocument()
+
+    await setTime('09:05')
 
     expect(screen.getByText(/You are also alerted at 09:05/)).toBeInTheDocument()
   })
@@ -219,7 +232,7 @@ describe('appointment time', () => {
     await userEvent.selectOptions(screen.getByLabelText(/Application/), '1')
     await userEvent.type(screen.getByLabelText(/Task title/), 'Call the recruiter')
     fireEvent.change(screen.getByLabelText(/Due date/), { target: { value: '2026-12-24' } })
-    await setTime('14', '30')
+    await setTime('14:30')
     await userEvent.selectOptions(screen.getByLabelText(/Reminder/), '15')
 
     await userEvent.click(screen.getByRole('button', { name: 'Add follow-up' }))
@@ -238,7 +251,7 @@ describe('appointment time', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Add follow-up' }))
 
-    expect(screen.getByText('Choose a due time.')).toBeInTheDocument()
+    expect(screen.getByText('Choose a due time for this task.')).toBeInTheDocument()
     expect(onSave).not.toHaveBeenCalled()
   })
 })
