@@ -1,7 +1,10 @@
 const prisma = require('../../shared/config/prisma');
 const AppError = require('../../shared/utils/AppError');
 const { formatPaginatedResponse } = require('../../shared/utils/pagination');
-const { validateApplicationFieldDependencies } = require('./applications.validation');
+const {
+  validateApplicationFieldDependencies,
+  validateMilestoneDateOrder,
+} = require('./applications.validation');
 const { getTodayInVietnam, parseCalendarDate, formatDateOnly } = require('../../shared/utils/date');
 
 // Stage date that is auto-filled when an application moves to that status.
@@ -119,6 +122,7 @@ async function getApplicationById(userId, applicationId) {
  */
 async function createApplication(userId, input) {
   validateApplicationFieldDependencies(input);
+  validateMilestoneDateOrder(input);
   const row = await prisma.application.create({
     data: { ...input, ...stageDateAutoFill(input.status, null, input), userId },
   });
@@ -142,6 +146,7 @@ async function updateApplication(userId, applicationId, input) {
         }
 
         validateApplicationFieldDependencies({ ...current, ...input });
+        validateMilestoneDateOrder(input, current);
 
         const autoFill =
           input.status !== undefined && input.status !== current.status

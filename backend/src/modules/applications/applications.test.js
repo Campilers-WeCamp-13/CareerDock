@@ -863,3 +863,66 @@ describe('stage date validation (CDK-97)', () => {
     ).toThrowError('Invalid application body');
   });
 });
+
+describe('stage date before applied date (CDK-100)', () => {
+  const day = (value) => new Date(`${value}T00:00:00.000Z`);
+  const current = { appliedDate: day('2026-12-10'), interviewDate: null };
+  const check = (input, row = current) => () =>
+    applicationsValidation.validateMilestoneDateOrder(input, row);
+
+  it.each([
+    ['inProgressDate', 'In Progress date'],
+    ['interviewDate', 'Interview date'],
+    ['offerDate', 'Offer date'],
+  ])('rejects %s earlier than the stored applied date', (field, label) => {
+    expect(check({ [field]: day('2026-12-09') })).toThrowError(
+      expect.objectContaining({
+        status: 400,
+        errors: [{ field, message: `${label} cannot be before the applied date.` }],
+      }),
+    );
+  });
+
+  it('accepts the same day, a later day and a cleared date', () => {
+    expect(check({ interviewDate: day('2026-12-10') })).not.toThrow();
+    expect(check({ offerDate: day('2026-12-11') })).not.toThrow();
+    expect(check({ interviewDate: null })).not.toThrow();
+  });
+
+  it('rejects moving the applied date past a stored stage date', () => {
+    const row = { ...current, interviewDate: day('2026-12-12') };
+    expect(check({ appliedDate: day('2026-12-13') }, row)).toThrowError('Invalid application body');
+  });
+
+  it('does not block unrelated edits on a row that already has a bad date', () => {
+    const row = { ...current, interviewDate: day('2026-12-01') };
+    expect(check({ notes: 'x' }, row)).not.toThrow();
+    expect(check({ appliedDate: day('2026-12-10') }, row)).not.toThrow();
+  });
+
+  it('checks a new application against its own applied date', () => {
+    expect(check({ appliedDate: day('2026-12-10'), offerDate: day('2026-12-01') }, null)).toThrowError(
+      'Invalid application body',
+    );
+  });
+
+  it('stops a create without writing', async () => {
+    const create = vi.spyOn(prisma.application, 'create');
+    await expect(
+      applicationsService.createApplication(7, {
+        platform: 'TOPCV', appliedDate: day('2026-12-10'), inProgressDate: day('2026-12-09'),
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('stops an update without writing', async () => {
+    const tx = { application: { findUnique: vi.fn().mockResolvedValue({ ...current, platform: 'TOPCV' }), update: vi.fn() } };
+    vi.spyOn(prisma, '$transaction').mockImplementation((callback) => callback(tx));
+
+    await expect(
+      applicationsService.updateApplication(7, 12, { offerDate: day('2026-12-01') }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(tx.application.update).not.toHaveBeenCalled();
+  });
+});
