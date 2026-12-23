@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CareerDock API
-  version: 0.4.0
+  version: 0.4.1
   description: |
     Draft v0.4 of the API contract, aligned with the "CareerDock PRD" (v2.1, Sprint 1 and Sprint 2).
     This file is the single source of truth: the frontend builds against it and the backend implements it.
@@ -1115,6 +1115,28 @@ components:
       type: string
       description: 'PENDING (default), COMPLETED, CANCELLED. Labels: Pending, Completed, Cancelled. "Overdue" is not a status, see the overdue flag.'
       enum: [PENDING, COMPLETED, CANCELLED]
+    FollowUpDueTime:
+      type: string
+      nullable: true
+      pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+      example: '14:30'
+      description: |
+        Due time of a follow-up (PRD 7.2 and 7.3), always 24-hour HH:mm in Vietnam time. Required when creating; on update it may
+        be left out but not emptied. Follow-ups saved before this field existed have null and count as due at the end of the day. The 24-hour or 12-hour choice is only
+        how the frontend shows and reads the time; it is not sent to the backend. Missing: 400 "Choose a due time for this task."
+        Invalid: 400 "Enter a valid due time". "Overdue" still depends on dueDate only.
+    FollowUpReminderMinutes:
+      type: integer
+      enum: [0, 5, 10, 15, 30, 60, 1440, 2880, 4320, 11520]
+      default: 1440
+      description: |
+        Follow-up reminder (PRD 7.2 and 7.3). 0 = No reminder.
+        5, 10, 15, 30, 60 = that many minutes (60 = 1 hour) before dueTime on dueDate.
+        Whole-day reminders, shown from the start of that day: 1440 = On the due date (default), 2880 = 1 day before,
+        4320 = 2 days before, 11520 = 1 week before.
+        The backend only stores and returns it, and the frontend shows the toast. An unsupported value returns 400 with
+        "Select a valid reminder option." Blocking a reminder time that is already past (AC-EF-37) is a frontend rule;
+        the backend does not check it.
     FollowUp:
       type: object
       properties:
@@ -1124,20 +1146,24 @@ components:
         title: { type: string, example: Follow up with recruiter }
         description: { type: string, nullable: true }
         dueDate: { type: string, format: date, example: '2026-12-18' }
+        dueTime: { $ref: '#/components/schemas/FollowUpDueTime' }
         status: { $ref: '#/components/schemas/FollowUpStatus' }
+        reminderMinutes: { $ref: '#/components/schemas/FollowUpReminderMinutes' }
         overdue: { type: boolean, description: 'Calculated: status is PENDING and dueDate is before today', example: false }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     FollowUpInput:
       description: Rules and messages are in the PRD, section 7.2. A past due date is allowed (the task is then overdue).
       type: object
-      required: [applicationId, title, dueDate]
+      required: [applicationId, title, dueDate, dueTime]
       properties:
         applicationId: { type: integer, description: 'Message: Select an existing application for this follow-up.' }
         title: { type: string, minLength: 3, maxLength: 120, description: Trimmed }
         description: { type: string, maxLength: 1000, nullable: true }
         dueDate: { type: string, format: date }
+        dueTime: { $ref: '#/components/schemas/FollowUpDueTime' }
         status: { $ref: '#/components/schemas/FollowUpStatus' }
+        reminderMinutes: { $ref: '#/components/schemas/FollowUpReminderMinutes' }
     FollowUpUpdate:
       description: Same fields as FollowUpInput, but every field is optional. Only the fields you send change.
       type: object
@@ -1146,7 +1172,9 @@ components:
         title: { type: string, minLength: 3, maxLength: 120 }
         description: { type: string, maxLength: 1000, nullable: true }
         dueDate: { type: string, format: date }
+        dueTime: { $ref: '#/components/schemas/FollowUpDueTime' }
         status: { $ref: '#/components/schemas/FollowUpStatus' }
+        reminderMinutes: { $ref: '#/components/schemas/FollowUpReminderMinutes' }
     FollowUpList:
       type: object
       properties:
