@@ -4,17 +4,20 @@ import { NO_FOLLOW_UP_REMINDER } from '../followUpConstants'
 // Wire adapter for /api/follow-ups (docs/openapi.yaml, F06).
 // Keep API names and enum conversions at the feature boundary.
 //
-// `reminderMinutes` is NOT in the contract yet. Until the backend adds the
-// column, it is stored per browser so the UI stays usable, and it is only sent
-// to the API when VITE_FOLLOWUP_REMINDER_API_READY is "true". Sending an
-// unknown field to a strict validator would fail the whole create/update.
+// `reminderMinutes` and `dueTime` are NOT in the contract yet. Until the backend
+// adds the columns, they are stored per browser so the UI stays usable, and they
+// are only sent to the API when VITE_FOLLOWUP_REMINDER_API_READY is "true".
+// Sending an unknown field to a strict validator would fail the whole
+// create/update. Both fields belong to the same proposal (docs/api.md), so one
+// flag covers them.
 const REMINDER_PREFIX = 'careerdock.follow-ups.reminder.'
+const DUE_TIME_PREFIX = 'careerdock.follow-ups.due-time.'
 export const FOLLOWUP_REMINDER_API_READY =
   import.meta.env.VITE_FOLLOWUP_REMINDER_API_READY === 'true'
 
-function scopeKey(scope, id) {
+function scopeKey(scope, id, prefix = REMINDER_PREFIX) {
   if (!scope) throw new Error('Follow-up user is required.')
-  return REMINDER_PREFIX + scope + '.' + encodeURIComponent(String(id))
+  return prefix + scope + '.' + encodeURIComponent(String(id))
 }
 
 function getReminder(scope, id) {
@@ -37,6 +40,24 @@ function saveReminder(scope, id, reminderMinutes) {
   }
 }
 
+function getDueTime(scope, id) {
+  try {
+    return localStorage.getItem(scopeKey(scope, id, DUE_TIME_PREFIX))
+  } catch {
+    return null
+  }
+}
+
+function saveDueTime(scope, id, dueTime) {
+  try {
+    const key = scopeKey(scope, id, DUE_TIME_PREFIX)
+    if (dueTime) localStorage.setItem(key, String(dueTime))
+    else localStorage.removeItem(key)
+  } catch {
+    // The time is an optional UI preference, not follow-up persistence.
+  }
+}
+
 function fromWire(scope, record) {
   if (!record || !Number.isInteger(record.id) || !Number.isInteger(record.applicationId)
       || typeof record.title !== 'string' || typeof record.dueDate !== 'string') {
@@ -49,6 +70,7 @@ function fromWire(scope, record) {
     title: record.title,
     description: record.description ?? '',
     dueDate: record.dueDate,
+    dueTime: FOLLOWUP_REMINDER_API_READY ? record.dueTime ?? null : getDueTime(scope, record.id),
     status: record.status,
     // The contract calculates `overdue`; the UI recomputes it per render so a
     // page left open overnight does not show a stale flag.
@@ -69,7 +91,10 @@ function toWire(draft) {
     dueDate: draft.dueDate,
     status: draft.status,
   }
-  if (FOLLOWUP_REMINDER_API_READY) payload.reminderMinutes = Number(draft.reminderMinutes)
+  if (FOLLOWUP_REMINDER_API_READY) {
+    payload.reminderMinutes = Number(draft.reminderMinutes)
+    payload.dueTime = draft.dueTime ?? null
+  }
   return payload
 }
 
@@ -137,7 +162,12 @@ export async function persistFollowUp(scope, draft, id, original) {
   }
   if (!FOLLOWUP_REMINDER_API_READY) {
     saveReminder(scope, saved.id, draft.reminderMinutes)
-    return { ...saved, reminderMinutes: Number(draft.reminderMinutes) }
+    saveDueTime(scope, saved.id, draft.dueTime)
+    return {
+      ...saved,
+      reminderMinutes: Number(draft.reminderMinutes),
+      dueTime: draft.dueTime ?? null,
+    }
   }
   return saved
 }
@@ -152,5 +182,8 @@ export async function setFollowUpStatus(scope, id, status) {
 export async function removeFollowUp(scope, id) {
   if (!scope) throw new Error('Follow-up user is required.')
   await send('DELETE', detailPath(id))
-  if (!FOLLOWUP_REMINDER_API_READY) saveReminder(scope, id, 0)
+  if (!FOLLOWUP_REMINDER_API_READY) {
+    saveReminder(scope, id, 0)
+    saveDueTime(scope, id, null)
+  }
 }

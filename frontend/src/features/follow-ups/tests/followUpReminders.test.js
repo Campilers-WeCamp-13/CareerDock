@@ -18,7 +18,27 @@ describe('due follow-up reminders', () => {
   it('opens a wider window for an earlier reminder', () => {
     const now = DUE_END - 3 * 1440 * 60_000
     expect(due({ ...base, reminderMinutes: 1440 }, now)).toHaveLength(0)
-    expect(due({ ...base, reminderMinutes: 10080 }, now)).toHaveLength(1)
+    expect(due({ ...base, reminderMinutes: 11520 }, now)).toHaveLength(1)
+  })
+
+  it.each([
+    ['On the due date', 1440, '2026-12-20'],
+    ['1 day before', 2880, '2026-12-19'],
+    ['2 days before', 4320, '2026-12-18'],
+    ['1 week before', 11520, '2026-12-13'],
+  ])('opens %s at the start of the day it names', (_label, reminderMinutes, day) => {
+    // The window opens one millisecond before midnight, so the day it belongs
+    // to is the one that instant rolls into.
+    const dayStart = Date.parse(`${day}T00:00:00+07:00`)
+    expect(due({ ...base, reminderMinutes }, dayStart - 2)).toHaveLength(0)
+    expect(due({ ...base, reminderMinutes }, dayStart - 1)).toHaveLength(1)
+  })
+
+  it('counts a clock offset back from the end of a whole day', () => {
+    const record = { ...base, reminderMinutes: 15 }
+    expect(due(record, DUE_END - 15 * 60_000 - 1)).toHaveLength(0)
+    expect(due(record, DUE_END - 15 * 60_000)).toHaveLength(1)
+    expect(due(record, DUE_END)).toHaveLength(0)
   })
 
   it.each(['COMPLETED', 'CANCELLED'])('never reminds about a %s task', status => {
@@ -38,7 +58,7 @@ describe('due follow-up reminders', () => {
     const now = DUE_END - 1000
     const [first] = due({ ...base, reminderMinutes: 1440 }, now)
     const [sameAgain] = due({ ...base, reminderMinutes: 1440 }, now)
-    const [moved] = due({ ...base, dueDate: '2026-12-21', reminderMinutes: 10080 }, now)
+    const [moved] = due({ ...base, dueDate: '2026-12-21', reminderMinutes: 11520 }, now)
     expect(first.key).toBe(sameAgain.key)
     expect(moved.key).not.toBe(first.key)
   })
@@ -46,7 +66,7 @@ describe('due follow-up reminders', () => {
   it('sorts the earliest deadline first', () => {
     const now = DUE_END - 1000
     const reminders = getDueFollowUpReminders([
-      { ...base, id: 2, dueDate: '2026-12-21', reminderMinutes: 10080 },
+      { ...base, id: 2, dueDate: '2026-12-21', reminderMinutes: 11520 },
       { ...base, id: 1, reminderMinutes: 1440 },
     ], now)
     expect(reminders.map(reminder => reminder.title)).toHaveLength(2)
@@ -68,5 +88,87 @@ describe('reminder text', () => {
   it('falls back to a generic title when the task has none', () => {
     expect(formatFollowUpReminder({ ...reminder, title: 'Follow-up task' }, Date.parse('2026-12-20T09:00:00+07:00')))
       .toContain('Follow-up task')
+  })
+})
+
+describe('appointment alerts', () => {
+  const APPOINTMENT = Date.parse('2026-12-20T14:30:00+07:00')
+  const timed = { ...base, dueTime: '14:30', reminderMinutes: 15 }
+  const kinds = (record, now) => due(record, now).map(reminder => reminder.kind)
+
+  it('warns ahead of the appointment, then announces it when it arrives', () => {
+    expect(kinds(timed, APPOINTMENT - 16 * 60_000)).toEqual([])
+    expect(kinds(timed, APPOINTMENT - 15 * 60_000)).toEqual(['before'])
+    expect(kinds(timed, APPOINTMENT - 1)).toEqual(['before'])
+    expect(kinds(timed, APPOINTMENT)).toEqual(['due'])
+  })
+
+  it('keeps the due alert for an hour so a hidden tab does not miss it', () => {
+    expect(kinds(timed, APPOINTMENT + 59 * 60_000)).toEqual(['due'])
+    expect(kinds(timed, APPOINTMENT + 60 * 60_000)).toEqual([])
+  })
+
+  it('counts back from the appointment, not from the end of the day', () => {
+    const [reminder] = due(timed, APPOINTMENT - 60_000)
+    expect(reminder.end).toBe(APPOINTMENT)
+    expect(reminder.end).toBeLessThan(DUE_END)
+  })
+
+  it('delivers the warning and the due alert under different keys', () => {
+    const [before] = due(timed, APPOINTMENT - 60_000)
+    const [atTime] = due(timed, APPOINTMENT)
+    expect(before.key).not.toBe(atTime.key)
+    expect(atTime.expiresAt).toBe(APPOINTMENT + 60 * 60_000)
+  })
+
+  it('says nothing at all when the user opted out', () => {
+    expect(due({ ...timed, reminderMinutes: 0 }, APPOINTMENT)).toHaveLength(0)
+  })
+
+  it.each(['COMPLETED', 'CANCELLED'])('never announces a %s appointment', status => {
+    expect(due({ ...timed, status }, APPOINTMENT)).toHaveLength(0)
+  })
+
+  it('anchors a whole-day offset to the day, not to the appointment', () => {
+    // "On the due date" must still mean the morning of the due date, so it
+    // opens 1440 minutes before the end of the day, not before 14:30.
+    const record = { ...timed, reminderMinutes: 1440 }
+    const dayStart = Date.parse('2026-12-19T23:59:59.999+07:00')
+    expect(due(record, dayStart - 1)).toHaveLength(0)
+    expect(due(record, dayStart)).toHaveLength(1)
+
+    // The window still closes at the appointment, which the due alert takes over.
+    const [reminder] = due(record, APPOINTMENT - 1)
+    expect(reminder.kind).toBe('before')
+    expect(reminder.end).toBe(APPOINTMENT)
+  })
+
+  it('accepts every whole-day offset on an appointment too', () => {
+    expect(due({ ...timed, reminderMinutes: 11520 }, APPOINTMENT - 60_000)).toHaveLength(1)
+    expect(due({ ...timed, reminderMinutes: 2880 }, APPOINTMENT - 60_000)).toHaveLength(1)
+  })
+
+  it('treats an unusable time as a whole-day task', () => {
+    const broken = { ...base, dueTime: '25:00', reminderMinutes: 1440 }
+    const [reminder] = due(broken, DUE_END - 1000)
+    expect(reminder.end).toBe(DUE_END)
+    expect(reminder.dueTime).toBeNull()
+  })
+
+  it('reads in days while the appointment is more than a day away', () => {
+    const now = APPOINTMENT - 36 * 60 * 60_000
+    const [reminder] = due({ ...timed, reminderMinutes: 2880 }, now)
+    expect(formatFollowUpReminder(reminder, now))
+      .toBe('Follow-up at 14:30 tomorrow: Send thank-you email.')
+  })
+
+  it('reads as a countdown before the appointment and as an alert at the time', () => {
+    const [before] = due(timed, APPOINTMENT - 15 * 60_000)
+    expect(formatFollowUpReminder(before, APPOINTMENT - 15 * 60_000))
+      .toBe('Follow-up at 14:30 in 15 minutes: Send thank-you email.')
+
+    const [atTime] = due(timed, APPOINTMENT)
+    expect(formatFollowUpReminder(atTime, APPOINTMENT))
+      .toBe('Follow-up due now (14:30): Send thank-you email.')
   })
 })

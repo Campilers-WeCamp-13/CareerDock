@@ -57,8 +57,11 @@ export function useFollowUpReminders({ user, enabled, paused, showToast }) {
 
         const now = Date.now()
         let changed = false
-        for (const [key, end] of delivered) {
-          if (end <= now) {
+        // Entries are kept until the alert they stand for can no longer fire:
+        // the due moment for an advance notice, the end of the grace window for
+        // the "it is time" alert.
+        for (const [key, expiresAt] of delivered) {
+          if (expiresAt <= now) {
             delivered.delete(key)
             changed = true
           }
@@ -68,7 +71,7 @@ export function useFollowUpReminders({ user, enabled, paused, showToast }) {
 
         if (reminder) {
           showToast(formatFollowUpReminder(reminder, now))
-          delivered.set(reminder.key, reminder.end)
+          delivered.set(reminder.key, reminder.expiresAt)
           changed = true
         }
         if (changed) persistDelivered(scope, delivered)

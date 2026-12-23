@@ -1,7 +1,7 @@
 import { Check, Pencil, Trash2, Undo2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { FOLLOW_UP_REMINDERS, NO_FOLLOW_UP_REMINDER } from '../followUpConstants'
-import { formatFollowUpDueLabel, isFollowUpOverdue } from '../utils/followUpDates'
+import { formatFollowUpDueLabel, isFollowUpOverdue, isValidFollowUpTime } from '../utils/followUpDates'
 import { findFollowUpApplication, followUpApplicationLabel } from '../utils/followUpRecords'
 import { followUpDetailPath } from '../utils/followUpRoutes'
 
@@ -15,6 +15,7 @@ export default function FollowUpTaskItem({
   const date = new Date(`${record.dueDate}T00:00:00Z`)
   const overdue = isFollowUpOverdue(record, now)
   const completed = record.status === 'COMPLETED'
+  const timed = isValidFollowUpTime(record.dueTime)
   const reminder = FOLLOW_UP_REMINDERS.find(option =>
     option.value !== NO_FOLLOW_UP_REMINDER && option.value === String(record.reminderMinutes),
   )
@@ -34,7 +35,9 @@ export default function FollowUpTaskItem({
           <strong className="follow-up-item-title">{record.title}</strong>
           <span className="sub">{applicationLabel}</span>
           <span className="sub">
-            <time dateTime={record.dueDate}>{record.dueDate}</time>
+            <time dateTime={timed ? `${record.dueDate}T${record.dueTime}` : record.dueDate}>
+              {timed ? `${record.dueDate} at ${record.dueTime}` : record.dueDate}
+            </time>
             {' · '}
             <span className="follow-up-item-due">{formatFollowUpDueLabel(record.dueDate, now)}</span>
           </span>

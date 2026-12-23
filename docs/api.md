@@ -55,7 +55,7 @@ The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.y
 
 Notes for the frontend: interviews and follow-ups come with a short `application` object (`id`, `companyName`, `jobTitle`), so lists need no extra request. These lists have no pagination, the calendar loads a period with `from` and `to`. Interviews also have `reminderMinutes` (0 = no reminder, default 15): the backend only stores and returns it, and the frontend shows the on-screen toast. Interview overlap, past-time and midnight checks come back as `400 VALIDATION_ERROR` with the field and the message from the PRD.
 
-### Proposed, not agreed: `reminderMinutes` on follow-ups
+### Proposed, not agreed: `reminderMinutes` and `dueTime` on follow-ups
 
 > **Not in `openapi.yaml` and not built.** Raised by the Follow-up Management page: the ticket asks users to
 > configure reminders, but `FollowUp` has no reminder field (only `Interview` does).
@@ -64,13 +64,25 @@ Proposal, for the BE owner to accept or reject:
 
 - Add `reminderMinutes` (integer, nullable) to `FollowUp`, `FollowUpInput` and `FollowUpUpdate`, plus a
   `reminder_minutes` column on `follow_ups`, mirroring what `interviews` already does.
-- Allowed values: `0` (no reminder), `1440`, `2880`, `4320`, `10080`. The value counts back from the **end of
-  the due date** (23:59 GMT+7), so `1440` lands on the morning of the due date itself.
+- Allowed values, one list for every task: `0` (no reminder), `5`, `10`, `15`, `30`, `60`, `1440`, `2880`,
+  `4320` and `11520`. Two scales share the field, which is what keeps each label true:
+  - `1440` and up count back from the **end of the due date** (23:59 GMT+7), so each lands at the start of
+    the day it names. That start is one day further back than the label reads, so "n days before" is
+    `(n + 1) * 1440`: `1440` on the due date itself, `2880` a day before, `11520` a week before.
+  - Under `1440` the value counts back from the **due moment**: the appointment time when the task has one,
+    otherwise the same 23:59.
 - Like interviews, the backend would only store and return it; the frontend shows the on-screen toast.
+- Add `dueTime` (string `HH:mm`, **nullable**) to the same three schemas and a `due_time` column on
+  `follow_ups`. The task is then an appointment at that time in GMT+7: the clock offsets count back from the
+  appointment instead of from 23:59, and the frontend also raises an alert at the appointment itself.
+  The form requires a time (PRD), but the column stays nullable: every follow-up the API returns today has
+  none, and those keep behaving as whole-day tasks, due by the end of the due date, until someone edits them.
+- `overdue` stays as the contract defines it — status `PENDING` with a due **date** before today — so a time
+  that has passed earlier the same day does not make a task overdue.
 
-Until it is agreed, the frontend keeps each user's choice in `localStorage` and does **not** send the field.
-Flip `VITE_FOLLOWUP_REMINDER_API_READY=true` in `frontend/.env` once the backend ships it; no other change is
-needed. The reminder therefore does not follow a user to another browser yet.
+Until it is agreed, the frontend keeps each user's choice in `localStorage` and does **not** send either field.
+Flip `VITE_FOLLOWUP_REMINDER_API_READY=true` in `frontend/.env` once the backend ships them; no other change is
+needed. Reminder and due time therefore do not follow a user to another browser yet.
 
 ## Planned (Sprint 3, not built yet)
 
