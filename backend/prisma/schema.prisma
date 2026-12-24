@@ -17,9 +17,10 @@ model User {
   passwordHash    String         @map("password_hash") @db.VarChar(255)
   emailVerifiedAt DateTime       @default(now()) @map("email_verified_at") @db.Timestamptz
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  applications    Application[]
-  refreshTokens   RefreshToken[]
-  passwordReset   PasswordReset?
+  applications            Application[]
+  refreshTokens           RefreshToken[]
+  passwordReset           PasswordReset?
+  followUpIdempotencyKeys FollowUpIdempotencyKey[]
 
   @@map("users")
 }
@@ -138,17 +139,36 @@ model Interview {
 }
 
 model FollowUp {
-  id            Int      @id @default(autoincrement())
-  applicationId Int      @map("application_id")
-  title         String   @db.VarChar(120)
-  description   String?  @db.VarChar(1000)
-  dueDate       DateTime @map("due_date") @db.Date
-  status        String   @default("PENDING") @db.VarChar(9)
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  id              Int       @id @default(autoincrement())
+  applicationId   Int       @map("application_id")
+  title           String    @db.VarChar(120)
+  description     String?   @db.VarChar(1000)
+  dueDate         DateTime  @map("due_date") @db.Date
+  dueTime         DateTime? @map("due_time") @db.Time
+  reminderMinutes Int       @default(1440) @map("reminder_minutes")
+  status          String    @default("PENDING") @db.VarChar(9)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  application     Application              @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  idempotencyKeys FollowUpIdempotencyKey[]
 
   @@index([applicationId, dueDate], map: "idx_follow_ups_application_due_date")
   @@map("follow_ups")
+}
+
+model FollowUpIdempotencyKey {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user_id")
+  key         String   @db.VarChar(128)
+  requestHash String   @map("request_hash") @db.VarChar(64)
+  followUpId  Int?     @map("follow_up_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  followUp FollowUp? @relation(fields: [followUpId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, key], map: "uq_follow_up_idempotency_user_key")
+  @@index([followUpId], map: "idx_follow_up_idempotency_follow_up")
+  @@map("follow_up_idempotency_keys")
 }

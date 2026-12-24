@@ -57,7 +57,7 @@ Notes for the frontend: interviews and follow-ups come with a short `application
 
 ### Follow-up due time and reminders
 
-Follow-ups have `dueTime` (24-hour `HH:mm`, Vietnam time, required when creating; `null` on follow-ups saved before it existed, which count as due at the end of the day) and `reminderMinutes`:
+Follow-ups have `dueTime` (Vietnam time; accepts 24-hour `HH:mm` or 12-hour `h:mm AM/PM` on request and always returns canonical 24-hour `HH:mm`; required when creating; `null` on follow-ups saved before it existed, which count as due at the end of the day) and `reminderMinutes`:
 
 | Value | Reminder | Counts back from |
 |---|---|---|

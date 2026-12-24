@@ -21,7 +21,8 @@ async function getById(req, res) {
 
 async function create(req, res) {
   const input = followUpsValidation.validateFollowUpBody(req.body);
-  const followUp = await followUpsService.createFollowUp(req.user.id, input);
+  const idempotencyKey = followUpsValidation.validateIdempotencyKey(req.get('Idempotency-Key'));
+  const followUp = await followUpsService.createFollowUp(req.user.id, input, idempotencyKey);
   res.status(201).json(followUp);
 }
 

@@ -670,6 +670,21 @@ paths:
     post:
       tags: [Follow-ups]
       summary: Create a follow-up task (PRD 7.2). Frontend shows "Follow-up created."
+      description: |
+        Supports optional `Idempotency-Key` header for duplicate submission protection (BR-CF-21).
+        Keys are scoped to the authenticated user. The first request with a new key creates the follow-up and returns `201`.
+        Retrying with the same key and identical normalized payload returns the existing follow-up with `201` without creating a duplicate.
+        Reusing the same key with a different payload returns `409 IDEMPOTENCY_CONFLICT`.
+        Failed requests roll back cleanly without storing the key, so retrying with the same key is safe.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Optional unique key (trimmed, 1–128 characters) identifying one logical Follow-up creation request, scoped to the authenticated user. Reuse the same key when retrying the same operation; generate a new key for a different creation operation.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
       requestBody:
         required: true
         content:
@@ -677,13 +692,21 @@ paths:
             schema: { $ref: '#/components/schemas/FollowUpInput' }
       responses:
         '201':
-          description: Created
+          description: Created (or existing follow-up returned on idempotent retry with matching payload)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FollowUp' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Idempotency-Key was already used with a different request payload
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                code: IDEMPOTENCY_CONFLICT
+                message: Idempotency-Key was already used with a different request payload
 
   /api/follow-ups/summary:
     get:
@@ -1115,16 +1138,31 @@ components:
       type: string
       description: 'PENDING (default), COMPLETED, CANCELLED. Labels: Pending, Completed, Cancelled. "Overdue" is not a status, see the overdue flag.'
       enum: [PENDING, COMPLETED, CANCELLED]
-    FollowUpDueTime:
+    FollowUpTimeFormat:
+      type: string
+      enum: [24h, 12h]
+      description: |
+        Optional request validation metadata (AC-CF-34, AC-EF-38); never persisted or returned in FollowUp responses.
+        When supplied, `24h` requires `HH:mm` and `12h` requires `h:mm AM/PM`. Contradictory combinations return 400 VALIDATION_ERROR.
+        When omitted, either format is accepted.
+    FollowUpDueTimeInput:
+      type: string
+      nullable: false
+      pattern: '^(([01]\d|2[0-3]):[0-5]\d|(0?[1-9]|1[0-2]):[0-5]\d\s+[AaPp][Mm])$'
+      example: '14:30'
+      description: |
+        Due time input of a follow-up (PRD 7.2 and 7.3), Vietnam time. Accepts 24-hour `HH:mm` (e.g. `14:30`) or 12-hour `h:mm AM/PM` (e.g. `2:30 PM`),
+        normalized to canonical 24-hour `HH:mm` for persistence and responses.
+        Required on POST; optional on PATCH (if omitted, existing value is preserved; if supplied, cannot be null or empty).
+        Missing/empty: 400 "Choose a due time for this task." Invalid or mismatched with `timeFormat`: 400 "Enter a valid due time".
+    FollowUpDueTimeResponse:
       type: string
       nullable: true
       pattern: '^([01]\d|2[0-3]):[0-5]\d$'
       example: '14:30'
       description: |
-        Due time of a follow-up (PRD 7.2 and 7.3), always 24-hour HH:mm in Vietnam time. Required when creating; on update it may
-        be left out but not emptied. Follow-ups saved before this field existed have null and count as due at the end of the day. The 24-hour or 12-hour choice is only
-        how the frontend shows and reads the time; it is not sent to the backend. Missing: 400 "Choose a due time for this task."
-        Invalid: 400 "Enter a valid due time". "Overdue" still depends on dueDate only.
+        Canonical 24-hour `HH:mm` due time in Vietnam time. Returns `null` only for legacy records created before `dueTime` existed.
+        "Overdue" still depends on `dueDate` only.
     FollowUpReminderMinutes:
       type: integer
       enum: [0, 5, 10, 15, 30, 60, 1440, 2880, 4320, 11520]
@@ -1146,7 +1184,7 @@ components:
         title: { type: string, example: Follow up with recruiter }
         description: { type: string, nullable: true }
         dueDate: { type: string, format: date, example: '2026-12-18' }
-        dueTime: { $ref: '#/components/schemas/FollowUpDueTime' }
+        dueTime: { $ref: '#/components/schemas/FollowUpDueTimeResponse' }
         status: { $ref: '#/components/schemas/FollowUpStatus' }
         reminderMinutes: { $ref: '#/components/schemas/FollowUpReminderMinutes' }
         overdue: { type: boolean, description: 'Calculated: status is PENDING and dueDate is before today', example: false }
@@ -1161,7 +1199,8 @@ components:
         title: { type: string, minLength: 3, maxLength: 120, description: Trimmed }
         description: { type: string, maxLength: 1000, nullable: true }
         dueDate: { type: string, format: date }
-        dueTime: { $ref: '#/components/schemas/FollowUpDueTime' }
+        dueTime: { $ref: '#/components/schemas/FollowUpDueTimeInput' }
+        timeFormat: { $ref: '#/components/schemas/FollowUpTimeFormat' }
         status: { $ref: '#/components/schemas/FollowUpStatus' }
         reminderMinutes: { $ref: '#/components/schemas/FollowUpReminderMinutes' }
     FollowUpUpdate:
@@ -1172,7 +1211,8 @@ components:
         title: { type: string, minLength: 3, maxLength: 120 }
         description: { type: string, maxLength: 1000, nullable: true }
         dueDate: { type: string, format: date }
-        dueTime: { $ref: '#/components/schemas/FollowUpDueTime' }
+        dueTime: { $ref: '#/components/schemas/FollowUpDueTimeInput' }
+        timeFormat: { $ref: '#/components/schemas/FollowUpTimeFormat' }
         status: { $ref: '#/components/schemas/FollowUpStatus' }
         reminderMinutes: { $ref: '#/components/schemas/FollowUpReminderMinutes' }
     FollowUpList:
