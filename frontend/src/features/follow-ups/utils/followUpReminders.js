@@ -4,7 +4,7 @@ import {
   FOLLOW_UP_REMINDERS,
 } from '../followUpConstants'
 import {
-  followUpDaysUntilDue, followUpDueAt, followUpDueEnd, isValidFollowUpTime,
+  followUpDaysUntilDue, followUpDueAt, isValidFollowUpTime, toFollowUpTimestamp,
 } from './followUpDates'
 
 const reminderOffsets = new Set(FOLLOW_UP_REMINDERS.map(option => Number(option.value)))
@@ -30,9 +30,10 @@ export function getDueFollowUpReminders(records, now = Date.now()) {
     const end = followUpDueAt(record)
     if (end === null) return []
 
-    // A valid due date is implied by `end`, so the day anchor is never null.
-    const anchor = minutes >= FOLLOW_UP_DAY_OFFSET_MINUTES ? followUpDueEnd(record.dueDate) : end
     const timed = isValidFollowUpTime(record.dueTime)
+    const windowStart = minutes >= FOLLOW_UP_DAY_OFFSET_MINUTES
+      ? toFollowUpTimestamp(record.dueDate, '00:00') - (minutes / FOLLOW_UP_DAY_OFFSET_MINUTES - 1) * DAY
+      : end - minutes * MINUTE
 
     const shared = {
       end,
@@ -44,7 +45,7 @@ export function getDueFollowUpReminders(records, now = Date.now()) {
 
     // Identical schedules are delivered once; changing the due moment or the
     // selected offset permits a new delivery.
-    if (now >= anchor - minutes * MINUTE && now < end) {
+    if (windowStart < end && now >= windowStart && now < end) {
       entries.push({
         ...shared,
         kind: 'before',

@@ -9,14 +9,15 @@ const due = (record, now) => getDueFollowUpReminders([record], now)
 describe('due follow-up reminders', () => {
   it('fires once the window opens and stops when the due day ends', () => {
     const record = { ...base, reminderMinutes: 1440 }
-    expect(due(record, DUE_END - 1440 * 60_000 - 1)).toHaveLength(0)
-    expect(due(record, DUE_END - 1440 * 60_000)).toHaveLength(1)
+    const dayStart = Date.parse('2026-12-20T00:00:00.000+07:00')
+    expect(due(record, dayStart - 1)).toHaveLength(0)
+    expect(due(record, dayStart)).toHaveLength(1)
     expect(due(record, DUE_END - 1)).toHaveLength(1)
     expect(due(record, DUE_END)).toHaveLength(0)
   })
 
   it('opens a wider window for an earlier reminder', () => {
-    const now = DUE_END - 3 * 1440 * 60_000
+    const now = Date.parse('2026-12-17T00:00:00.000+07:00')
     expect(due({ ...base, reminderMinutes: 1440 }, now)).toHaveLength(0)
     expect(due({ ...base, reminderMinutes: 11520 }, now)).toHaveLength(1)
   })
@@ -26,12 +27,10 @@ describe('due follow-up reminders', () => {
     ['1 day before', 2880, '2026-12-19'],
     ['2 days before', 4320, '2026-12-18'],
     ['1 week before', 11520, '2026-12-13'],
-  ])('opens %s at the start of the day it names', (_label, reminderMinutes, day) => {
-    // The window opens one millisecond before midnight, so the day it belongs
-    // to is the one that instant rolls into.
-    const dayStart = Date.parse(`${day}T00:00:00+07:00`)
-    expect(due({ ...base, reminderMinutes }, dayStart - 2)).toHaveLength(0)
-    expect(due({ ...base, reminderMinutes }, dayStart - 1)).toHaveLength(1)
+  ])('opens %s at exact 00:00:00.000+07:00 of the day it names', (_label, reminderMinutes, day) => {
+    const dayStart = Date.parse(`${day}T00:00:00.000+07:00`)
+    expect(due({ ...base, reminderMinutes }, dayStart - 1)).toHaveLength(0)
+    expect(due({ ...base, reminderMinutes }, dayStart)).toHaveLength(1)
   })
 
   it('counts a clock offset back from the end of a whole day', () => {
@@ -129,11 +128,9 @@ describe('appointment alerts', () => {
     expect(due({ ...timed, status }, APPOINTMENT)).toHaveLength(0)
   })
 
-  it('anchors a whole-day offset to the day, not to the appointment', () => {
-    // "On the due date" must still mean the morning of the due date, so it
-    // opens 1440 minutes before the end of the day, not before 14:30.
+  it('anchors a whole-day offset to exact midnight of the named day, not to the appointment', () => {
     const record = { ...timed, reminderMinutes: 1440 }
-    const dayStart = Date.parse('2026-12-19T23:59:59.999+07:00')
+    const dayStart = Date.parse('2026-12-20T00:00:00.000+07:00')
     expect(due(record, dayStart - 1)).toHaveLength(0)
     expect(due(record, dayStart)).toHaveLength(1)
 
@@ -141,6 +138,34 @@ describe('appointment alerts', () => {
     const [reminder] = due(record, APPOINTMENT - 1)
     expect(reminder.kind).toBe('before')
     expect(reminder.end).toBe(APPOINTMENT)
+  })
+
+  it.each([
+    ['On the due date', 1440, '2026-12-20T00:00:00.000+07:00'],
+    ['1 day before', 2880, '2026-12-19T00:00:00.000+07:00'],
+    ['2 days before', 4320, '2026-12-18T00:00:00.000+07:00'],
+    ['1 week before', 11520, '2026-12-13T00:00:00.000+07:00'],
+  ])('starts timed appointment %s at exact %s', (_label, reminderMinutes, expectedStart) => {
+    const record = { ...base, dueTime: '09:30', reminderMinutes }
+    const start = Date.parse(expectedStart)
+    expect(due(record, start - 1)).toHaveLength(0)
+    expect(kinds(record, start)).toEqual(['before'])
+  })
+
+  it('preserves exact cross-midnight minute-based offset (00:03 with 5m -> prev day 23:58)', () => {
+    const record = { ...base, dueTime: '00:03', reminderMinutes: 5 }
+    const start = Date.parse('2026-12-19T23:58:00.000+07:00')
+    expect(due(record, start - 1)).toHaveLength(0)
+    expect(kinds(record, start)).toEqual(['before'])
+  })
+
+  it('omits zero-width advance reminder for 00:00 due time with reminder 1440 while keeping due alert', () => {
+    const record = { ...base, dueTime: '00:00', reminderMinutes: 1440 }
+    const midnight = Date.parse('2026-12-20T00:00:00.000+07:00')
+    expect(due(record, midnight - 1)).toHaveLength(0)
+    expect(kinds(record, midnight)).toEqual(['due'])
+    expect(kinds(record, midnight + 59 * 60_000)).toEqual(['due'])
+    expect(due(record, midnight + 60 * 60_000)).toHaveLength(0)
   })
 
   it('accepts every whole-day offset on an appointment too', () => {
