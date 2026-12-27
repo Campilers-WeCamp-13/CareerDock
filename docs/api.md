@@ -1,6 +1,6 @@
 # API contract
 
-The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.yaml)**. It is the single source of truth. If the API changes, change that file in the same pull request. Business rules and acceptance criteria come from the CareerDock PRD (v2.1, Sprint 1 and Sprint 2).
+The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.yaml)**. It is the single source of truth. If the API changes, change that file in the same pull request. Business rules and acceptance criteria come from the CareerDock PRD (v3.1, Sprint 1 to Sprint 3).
 
 ## How to view it as a nice page
 - **Local backend running:** open http://localhost:3000/api/docs
@@ -39,7 +39,7 @@ The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.y
 | POST /api/auth/forgot-password/verify-otp | step 2 of forgot password: verify the 6-digit OTP (`email`, `code`) and return a one-time `resetToken` (`200`). No login needed. |
 | POST /api/auth/forgot-password/reset | step 3 of forgot password: reset password (`resetToken`, `newPassword`, `confirmPassword`) and revoke all active refresh tokens (`200`). No login needed. |
 | PATCH /api/auth/me | account settings: change `fullName` and/or password (`currentPassword`, `newPassword`, `confirmPassword`; refresh tokens are not revoked) |
-| PATCH /api/applications/:id | now also accepts the timeline dates `inProgressDate`, `interviewDate`, `offerDate` (date or null). Moving the status to In Progress, Interview or Offer fills that stage's date with today if it is empty. |
+| PATCH /api/applications/:id | now also accepts the timeline dates `inProgressDate`, `interviewDate`, `offerDate` (date or null). Moving the status to In Progress, Interview or Offer sets that stage's date to today, replacing an existing date (changed in Sprint 3). |
 | GET /api/interviews | list interviews (query: keyword, status, applicationId, from, to, upcoming) |
 | GET /api/interviews/summary | counts for the cards: total, upcoming, completed, applications |
 | POST /api/interviews | create an interview (applicationId in the body) |
@@ -53,27 +53,31 @@ The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.y
 | PATCH /api/follow-ups/:id | edit, complete or cancel |
 | DELETE /api/follow-ups/:id | delete |
 
-Notes for the frontend: interviews and follow-ups come with a short `application` object (`id`, `companyName`, `jobTitle`), so lists need no extra request. These lists have no pagination, the calendar loads a period with `from` and `to`. Interviews also have `reminderMinutes` (0 = no reminder, default 15): the backend only stores and returns it, and the frontend shows the on-screen toast. Interview overlap, past-time and midnight checks come back as `400 VALIDATION_ERROR` with the field and the message from the PRD.
+Notes for the frontend: interviews and follow-ups come with a short `application` object (`id`, `companyName`, `jobTitle`), so lists need no extra request. These lists have no pagination, the calendar loads a period with `from` and `to`. Interviews also have `reminderMinutes` (0 = no reminder, default 15): the frontend shows the on-screen toast, and from Sprint 3 the backend also emails a reminder if the user has that switch on. Interview overlap, past-time and midnight checks come back as `400 VALIDATION_ERROR` with the field and the message from the PRD.
 
-### Follow-up due time and reminders
+## Sprint 3 (agreed, not built yet)
 
-Follow-ups have `dueTime` (Vietnam time; accepts 24-hour `HH:mm` or 12-hour `h:mm AM/PM` on request and always returns canonical 24-hour `HH:mm`; required when creating; `null` on follow-ups saved before it existed, which count as due at the end of the day) and `reminderMinutes`:
+| Method + URL | Purpose |
+|---|---|
+| GET /api/dashboard/workspace | My Workspace: counts, overdue number, this week, next 3 interviews and follow-ups |
+| GET /api/dashboard/insights | Job search insights (query: range = 30, 60, 90, all; default 60) |
+| GET /api/settings/notifications | inactivity threshold and interview email switch |
+| PATCH /api/settings/notifications | change them |
 
-| Value | Reminder | Counts back from |
-|---|---|---|
-| `0` | No reminder | |
-| `5`, `10`, `15`, `30`, `60` | that many minutes before (`60` = 1 hour) | `dueTime` on the due date |
-| `1440` (default) | On the due date | shown from the start of that day |
-| `2880`, `4320`, `11520` | 1 day, 2 days, 1 week before | shown from the start of that day |
+Changes to what is already built:
 
-The backend only stores and returns both fields. The frontend shows the on-screen toast, and another alert when the due time arrives. Blocking a reminder time that is already past (PRD AC-EF-37) is a frontend rule; the backend does not check it. The 24-hour or 12-hour choice stays in the frontend. "Overdue" still depends on the due date only.
+- **Follow-ups have no due time.** `dueTime` and `timeFormat` are removed (ignored if sent). `reminderMinutes` is now whole days only:
 
-**Not built in the backend yet.** Until it is, the frontend keeps both values in `localStorage`. The backend must add both fields together; and `VITE_FOLLOWUP_REMINDER_API_READY=true` must be set in `frontend/.env` at the same time, otherwise creating a follow-up fails for lack of `dueTime`.
+| Value | Reminder |
+|---|---|
+| `0` | No reminder |
+| `1440` (default) | On the due date |
+| `2880`, `4320`, `5760` | 1, 2, 3 days before |
+| `11520` | 7 days before |
 
-## Planned (Sprint 3, not built yet)
+- **A status change overwrites the stage's timeline date** with today.
+- **Applications return `statusUpdatedAt`**, set on every status change. When it is `null`, count from `appliedDate`.
 
-> **Do not build this yet.** It is a first draft and is **not agreed**.
+Merge order for due time: backend first. It then accepts requests with or without `dueTime`, so the old frontend keeps saving (except the minute reminders).
 
-- **Dashboard** (F07): what it shows is still to be decided with the PO.
-
-It appears in `openapi.yaml` under the tag "Planned (Sprint 3)". When it is scheduled, the contract will be reviewed and updated first, then built.
+Done in the frontend, with no new endpoint: the Awaiting filter, the notification bell and its read/unread state (`localStorage`), the new interview and follow-up filters, and the sample workspace.

@@ -1,8 +1,8 @@
-# CareerDock ERD and schema (draft v3, aligned with the PRD v2.1)
+# CareerDock ERD and schema (draft v4, aligned with the PRD v3.1)
 
-Source of truth for business rules: "CareerDock PRD" (v2.1, Sprint 1 and Sprint 2), which builds on the Sprint 1 BA document (v0.3). Sprint 1 tables: `users`, `refresh_tokens`, `applications`. Sprint 2 adds the milestone dates on `applications` and reshapes `interviews` and `follow_ups`. `status_history` is no longer needed (see below).
+Source of truth for business rules: "CareerDock PRD" (v3.1), which builds on the Sprint 1 BA document (v0.3). Sprint 1 tables: `users`, `refresh_tokens`, `applications`. Sprint 2 adds the milestone dates on `applications` and reshapes `interviews` and `follow_ups`. `status_history` is no longer needed (see below).
 
-## ERD after Sprint 2 (Mermaid: paste into mermaid.live, or GitHub draws it in a .md file)
+## ERD after Sprint 3 (Mermaid: paste into mermaid.live, or GitHub draws it in a .md file)
 
 ```mermaid
 erDiagram
@@ -18,6 +18,8 @@ erDiagram
         text email UK
         text password_hash
         timestamptz email_verified_at
+        int inactivity_threshold_days "Sprint 3"
+        boolean interview_email_enabled "Sprint 3"
         timestamptz created_at
     }
     PENDING_REGISTRATIONS {
@@ -67,6 +69,7 @@ erDiagram
         date in_progress_date "Sprint 2, timeline"
         date interview_date "Sprint 2, timeline"
         date offer_date "Sprint 2, timeline"
+        timestamptz status_updated_at "Sprint 3"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -79,6 +82,7 @@ erDiagram
         time start_time
         int duration_minutes
         int reminder_minutes
+        timestamptz reminder_sent_at "Sprint 3"
         text color
         text location_or_meeting_url
         text_array skills
@@ -102,12 +106,18 @@ erDiagram
 
 Child tables must follow the same ownership rule: they are only reachable through an application that belongs to the logged-in user (ON DELETE CASCADE from the application).
 
+### Sprint 3 changes (migration to write)
+- **`users`:** add `inactivity_threshold_days` (int, not null, default 14, CHECK 1 to 365) and `interview_email_enabled` (boolean, not null, default true).
+- **`applications`:** add `status_updated_at` (timestamptz, nullable, no backfill).
+- **`interviews`:** add `reminder_sent_at` (timestamptz, nullable), so one reminder email is sent once. Clear it when the date, start time or reminder changes. Not returned by the API.
+- **`follow_ups`:** drop `due_time`. Set `reminder_minutes` values `5, 10, 15, 30, 60` to `1440`, then replace the CHECK constraint with `0, 1440, 2880, 4320, 5760, 11520`.
+
 ### What changes compared with Sprint 1 (migration to write)
 - **`applications`:** add three nullable dates, `in_progress_date`, `interview_date`, `offer_date`. They are the timeline dates (PRD 5.2). The backend fills one automatically when the status moves to that stage (rule in the `MilestoneDate` schema in `openapi.yaml`); the user can edit them.
 - **`status_history`:** not used by the PRD (the timeline is the three dates above). Drop the table in the migration, or leave it empty and unused. Decide with the BE owner.
 - **`interviews`:** replace `interview_date_time` by two columns, `interview_date` (date) and `start_time` (time), plus `duration_minutes`. All times are Vietnam time, so there is no time zone conversion. Add `round`, `reminder_minutes` (default 15), `color` (default `BLUE`), `skills` (text array, up to 20 items), `lessons_learned`, `status` (default `SCHEDULED`) and `updated_at`. `result` is replaced by `status`. `interview_type` becomes `ONLINE | ONSITE | PHONE`. `location_or_meeting_url` is limited to 500 characters.
 - **`follow_ups`:** replace `follow_up_date_time` by `due_date` (date). Add `title` and `updated_at`. `status` values are `PENDING | COMPLETED | CANCELLED`. "Overdue" is calculated (PENDING and `due_date` before today), never stored.
-- **`follow_ups` (added 23 Dec, needs a new migration):** add `due_time` (time, nullable: existing rows have none; the API requires it for new ones) and `reminder_minutes` (int, not null, default 1440), with a CHECK constraint for `0, 5, 10, 15, 30, 60, 1440, 2880, 4320, 11520`.
+- **`follow_ups` (added 23 Dec):** `due_time` and `reminder_minutes`. Changed again in Sprint 3, see above.
 - Skills belong to the interview (PRD BR-CI-17), so there is no `skills` table and no many-to-many link. The empty `skills` module and page in the code are leftovers and can be removed.
 - Add CHECK constraints for the value lists, and index `interviews (application_id, interview_date)` and `follow_ups (application_id, due_date)`. The overlap check needs the interviews of the whole user, so also index through the application's `user_id` join.
 
@@ -120,6 +130,8 @@ Table users {
   email varchar(254) [not null, unique, note: 'trimmed, lowercase, valid email format']
   password_hash varchar(255) [not null, note: 'bcrypt or argon2 hash, never the plain password']
   email_verified_at timestamptz [not null, default: `now()`]
+  inactivity_threshold_days int [not null, default: 14, note: '1 to 365']
+  interview_email_enabled boolean [not null, default: true]
   created_at timestamptz [not null, default: `now()`]
 }
 
@@ -173,6 +185,7 @@ Table applications {
   in_progress_date date [note: 'Sprint 2, timeline milestone, null = empty']
   interview_date date [note: 'Sprint 2, timeline milestone, null = empty']
   offer_date date [note: 'Sprint 2, timeline milestone, null = empty']
+  status_updated_at timestamptz [note: 'last status change, null = use applied_date']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
 }
@@ -186,6 +199,7 @@ Table interviews {
   start_time time [not null]
   duration_minutes int [not null, note: '30 | 45 | 60 | 90 | 120']
   reminder_minutes int [not null, default: 15, note: '0 = no reminder | 5 | 10 | 15 | 30 | 60 | 1440 | 2880']
+  reminder_sent_at timestamptz [note: 'email reminder already sent']
   color varchar(6) [not null, default: 'BLUE', note: 'BLUE | GREEN | RED | PURPLE | ORANGE | TEAL | GRAY']
   location_or_meeting_url varchar(500) [note: 'required for ONLINE and ONSITE']
   skills text[] [not null, default: '{}', note: 'max 20 items, each max 60 characters']
@@ -202,9 +216,8 @@ Table follow_ups {
   title varchar(120) [not null]
   description varchar(1000)
   due_date date [not null]
-  due_time time [note: 'required by the API for new rows']
   status varchar(9) [not null, default: 'PENDING', note: 'PENDING | COMPLETED | CANCELLED']
-  reminder_minutes int [not null, default: 1440, note: '0 | 5 | 10 | 15 | 30 | 60 | 1440 | 2880 | 4320 | 11520']
+  reminder_minutes int [not null, default: 1440, note: '0 | 1440 | 2880 | 4320 | 5760 | 11520']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
 }
@@ -229,12 +242,12 @@ See [backend/prisma/schema.prisma](../backend/prisma/schema.prisma).
 - **notes:** up to 2,000 characters.
 
 ## Field rules added in Sprint 2 (from the PRD)
-- **Timeline dates (`in_progress_date`, `interview_date`, `offer_date`):** optional valid dates, can be edited or cleared. Auto-filled with today (Vietnam time) when the status moves to that stage and the date is empty. The Applied step uses `applied_date`. Rejected is shown apart from the timeline. No ordering rule is defined in the PRD.
+- **Timeline dates (`in_progress_date`, `interview_date`, `offer_date`):** optional valid dates, can be edited or cleared. Set to today (Vietnam time) when the status changes to that stage, replacing any existing date. The Applied step uses `applied_date`. Rejected is shown apart from the timeline. No ordering rule is defined in the PRD.
 - **Interview:** `round` 2 to 80 characters; type `ONLINE`, `ONSITE` or `PHONE`; duration 30, 45, 60, 90 or 120 minutes; reminder 0, 5, 10, 15 (default), 30, 60, 1440 or 2880 minutes before; color optional (default `BLUE`); link or location up to 500 characters, required for `ONLINE` (valid http or https URL) and `ONSITE`; up to 20 skills of at most 60 characters; notes and lessons learned up to 3,000 characters each; status `SCHEDULED` (default), `COMPLETED` or `CANCELLED`.
 - **Interview schedule rules:** a `SCHEDULED` interview must not start in the past; it must not end after midnight; it must not overlap another non-cancelled interview of the same user (even for another application). On update these checks run only when the date, start time, duration or status changes.
 - **Follow-up:** `title` 3 to 120 characters; `description` up to 1,000; `due_date` required (a past date is allowed); status `PENDING` (default), `COMPLETED`, `CANCELLED`. Overdue = `PENDING` and due before today.
 - **Account:** full name 2 to 100 characters. Forgot password uses a 3-step email OTP flow (`password_resets` table, migration `202612192106`): send a 6-digit OTP (SHA-256 hash of `reset:email:otp`, 15-minute TTL, max 5 attempts, 60-second resend cooldown), verify the OTP to receive a one-time `resetToken` (stored only as SHA-256 `reset_token_hash`, 10-minute TTL), then reset the password (`newPassword` 8–72 chars + `confirmPassword`), deleting the reset record and revoking all active refresh tokens.
-- **Reminder (interviews only):** `reminder_minutes` is one of 0 (no reminder), 5, 10, 15, 30, 60, 1440 or 2880, default 15. It is only a saved preference. The PRD excludes email, SMS, push notifications and calendar integrations, so the backend sends nothing; the frontend shows an on-screen toast. Follow-ups have no reminder.
+- **Reminder (interviews only):** `reminder_minutes` is one of 0 (no reminder), 5, 10, 15, 30, 60, 1440 or 2880, default 15. The frontend shows an on-screen toast, and from Sprint 3 the backend emails it when the user's switch is on. Follow-up reminders are whole days: 0, 1440 (default), 2880, 4320, 5760, 11520.
 
 ## Rules every developer must follow
 - **Ownership:** every query on applications filters by the logged-in user's id, taken from the verified token (`sub`), never from the request body or query string. A request for another user's application looks the same as "not found".
