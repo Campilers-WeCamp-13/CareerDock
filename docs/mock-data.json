@@ -61,6 +61,7 @@
         "salary": 25000000,
         "salaryCurrency": "VND",
         "notes": "Recruiter contacted me through the careers page.",
+        "statusUpdatedAt": null,
         "createdAt": "2026-12-09T09:00:00+07:00",
         "updatedAt": "2026-12-09T09:00:00+07:00"
       },
@@ -77,6 +78,7 @@
         "salary": null,
         "salaryCurrency": null,
         "notes": "Technical interview next week.",
+        "statusUpdatedAt": null,
         "createdAt": "2026-12-05T09:00:00+07:00",
         "updatedAt": "2026-12-05T09:00:00+07:00"
       },
@@ -93,6 +95,7 @@
         "salary": 800,
         "salaryCurrency": "USD",
         "notes": "Waiting for the second round.",
+        "statusUpdatedAt": null,
         "createdAt": "2026-12-01T09:00:00+07:00",
         "updatedAt": "2026-12-01T09:00:00+07:00"
       },
@@ -109,6 +112,7 @@
         "salary": null,
         "salaryCurrency": null,
         "notes": null,
+        "statusUpdatedAt": null,
         "createdAt": "2026-11-28T09:00:00+07:00",
         "updatedAt": "2026-11-28T09:00:00+07:00"
       },
@@ -125,6 +129,7 @@
         "salary": 12000000,
         "salaryCurrency": "VND",
         "notes": "Offer received, reply by 15 Dec.",
+        "statusUpdatedAt": null,
         "createdAt": "2026-11-20T09:00:00+07:00",
         "updatedAt": "2026-11-20T09:00:00+07:00"
       }
@@ -148,6 +153,7 @@
         "salary": 25000000,
         "salaryCurrency": "VND",
         "notes": "Recruiter contacted me through the careers page.",
+        "statusUpdatedAt": null,
         "createdAt": "2026-12-09T09:00:00+07:00",
         "updatedAt": "2026-12-09T09:00:00+07:00"
       },
@@ -164,6 +170,7 @@
         "salary": null,
         "salaryCurrency": null,
         "notes": null,
+        "statusUpdatedAt": null,
         "createdAt": "2026-11-28T09:00:00+07:00",
         "updatedAt": "2026-11-28T09:00:00+07:00"
       }
@@ -187,6 +194,7 @@
         "salary": null,
         "salaryCurrency": null,
         "notes": "Technical interview next week.",
+        "statusUpdatedAt": null,
         "createdAt": "2026-12-05T09:00:00+07:00",
         "updatedAt": "2026-12-05T09:00:00+07:00"
       }
@@ -216,6 +224,7 @@
         "salary": 25000000,
         "salaryCurrency": "VND",
         "notes": "Recruiter contacted me through the careers page.",
+        "statusUpdatedAt": null,
         "createdAt": "2026-12-09T09:00:00+07:00",
         "updatedAt": "2026-12-09T09:00:00+07:00"
       }
@@ -237,6 +246,7 @@
     "salary": 25000000,
     "salaryCurrency": "VND",
     "notes": "Recruiter contacted me through the careers page.",
+    "statusUpdatedAt": null,
     "createdAt": "2026-12-09T09:00:00+07:00",
     "updatedAt": "2026-12-09T09:00:00+07:00",
     "inProgressDate": "2026-12-12",
@@ -567,7 +577,6 @@
         "title": "Update CV",
         "description": null,
         "dueDate": "2026-12-14",
-        "dueTime": "09:00",
         "status": "COMPLETED",
         "reminderMinutes": 1440,
         "overdue": false,
@@ -585,7 +594,6 @@
         "title": "Follow up with recruiter",
         "description": null,
         "dueDate": "2026-12-16",
-        "dueTime": "09:00",
         "status": "PENDING",
         "reminderMinutes": 1440,
         "overdue": true,
@@ -603,7 +611,6 @@
         "title": "Send thank-you email",
         "description": null,
         "dueDate": "2026-12-18",
-        "dueTime": "09:00",
         "status": "PENDING",
         "reminderMinutes": 1440,
         "overdue": false,
@@ -625,7 +632,6 @@
         "title": "Follow up with recruiter",
         "description": null,
         "dueDate": "2026-12-16",
-        "dueTime": "09:00",
         "status": "PENDING",
         "reminderMinutes": 1440,
         "overdue": true,
@@ -647,5 +653,9 @@
   },
   "PATCH /api/follow-ups/1 (request body, complete)": {
     "status": "COMPLETED"
-  }
+  },
+  "GET /api/settings/notifications": {"inactivityThresholdDays": 14, "interviewEmailEnabled": true},
+  "PATCH /api/settings/notifications (request body)": {"inactivityThresholdDays": 30},
+  "GET /api/dashboard/workspace": {"counts": {"upcomingInterviews": 2, "pendingFollowUps": 2, "activeApplications": 3, "overdueFollowUps": 1}, "week": {"days": [{"date": "2026-12-14", "interviews": 0, "followUps": 0}, {"date": "2026-12-15", "interviews": 0, "followUps": 0}, {"date": "2026-12-16", "interviews": 0, "followUps": 0}, {"date": "2026-12-17", "interviews": 0, "followUps": 0}, {"date": "2026-12-18", "interviews": 0, "followUps": 1}, {"date": "2026-12-19", "interviews": 0, "followUps": 0}, {"date": "2026-12-20", "interviews": 0, "followUps": 0}]}, "upcomingInterviews": [{"id": 1, "applicationId": 1, "application": {"id": 1, "companyName": "Acme Vietnam", "jobTitle": "Junior Business Analyst"}, "round": "HR Interview", "interviewType": "ONLINE", "interviewDate": "2026-12-21", "startTime": "14:30", "durationMinutes": 60, "endTime": "15:30", "reminderMinutes": 15, "color": "BLUE", "locationOrMeetingUrl": "https://meet.example.com/abc", "skills": ["Communication", "Self introduction"], "notes": null, "lessonsLearned": null, "status": "SCHEDULED", "createdAt": "2026-12-17T09:00:00+07:00", "updatedAt": "2026-12-17T09:00:00+07:00"}, {"id": 2, "applicationId": 2, "application": {"id": 2, "companyName": "Globex", "jobTitle": "QA Engineer"}, "round": "Technical Interview", "interviewType": "ONSITE", "interviewDate": "2026-12-23", "startTime": "09:00", "durationMinutes": 90, "endTime": "10:30", "reminderMinutes": 60, "color": "PURPLE", "locationOrMeetingUrl": "12 Nguyen Hue, District 1", "skills": ["SQL", "Requirements analysis"], "notes": null, "lessonsLearned": null, "status": "SCHEDULED", "createdAt": "2026-12-17T09:00:00+07:00", "updatedAt": "2026-12-17T09:00:00+07:00"}], "upcomingFollowUps": [{"id": 2, "applicationId": 1, "application": {"id": 1, "companyName": "Acme Vietnam", "jobTitle": "Junior Business Analyst"}, "title": "Send thank-you email", "description": null, "dueDate": "2026-12-18", "status": "PENDING", "reminderMinutes": 1440, "overdue": false, "createdAt": "2026-12-17T09:00:00+07:00", "updatedAt": "2026-12-17T09:00:00+07:00"}]},
+  "GET /api/dashboard/insights?range=60": {"range": "60", "from": "2026-10-19", "to": "2026-12-17", "applications": 5, "interviews": {"count": 3, "applications": 2}, "offers": {"count": 1, "percent": 20}, "followUpCompletion": {"completed": 1, "tracked": 3, "percent": 33}, "breakdown": {"pipeline": {"APPLIED": 1, "IN_PROGRESS": 1, "INTERVIEW": 1, "REJECTED": 1, "OFFER": 1}, "platforms": [{"label": "LINKEDIN", "count": 2}, {"label": "Company site", "count": 1}, {"label": "ITVIEC", "count": 1}, {"label": "TOPCV", "count": 1}], "positions": [{"label": "Backend Intern", "count": 1}, {"label": "Data Analyst", "count": 1}, {"label": "Junior Business Analyst", "count": 1}, {"label": "Junior Developer", "count": 1}, {"label": "QA Intern", "count": 1}], "interviewStatus": {"SCHEDULED": 2, "COMPLETED": 1, "CANCELLED": 0}, "followUpStatus": {"COMPLETED": 1, "OVERDUE": 1, "OPEN": 1}}, "awaiting": {"thresholdDays": 14, "count": 1}, "momentum": [{"date": "2026-11-20", "count": 1}, {"date": "2026-11-28", "count": 1}, {"date": "2026-12-01", "count": 1}, {"date": "2026-12-05", "count": 1}, {"date": "2026-12-09", "count": 1}]}
 }

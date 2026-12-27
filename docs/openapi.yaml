@@ -1,15 +1,16 @@
 openapi: 3.0.3
 info:
   title: CareerDock API
-  version: 0.4.1
+  version: 0.5.0
   description: |
-    Draft v0.4 of the API contract, aligned with the "CareerDock PRD" (v2.1, Sprint 1 and Sprint 2).
+    Draft v0.5 of the API contract, aligned with the "CareerDock PRD" (v3.1, Sprint 1 to Sprint 3).
     This file is the single source of truth: the frontend builds against it and the backend implements it.
 
-    **Sprint 1 (built):** Auth (register, login, refresh, logout, me), Applications (CRUD), Search and filter.
+    **Sprint 1 and 2 (built):** Auth, Applications, search and filter, status timeline, Interviews, Follow-ups.
 
-    **Sprint 2 (this draft):** 3-step email OTP forgot password (built, F01), account settings (built, F01), status timeline milestone dates (F04),
-    Interviews (F05) and Follow-ups (F06). The dashboard (F07) stays under "Planned (Sprint 3)": do not build it yet.
+    **Sprint 3 (agreed, to be built):** My Workspace (F07), notification settings and interview reminder emails (F08),
+    Job search insights (F09), `statusUpdatedAt` for the Awaiting filter, and two changes to what is already built:
+    follow-ups no longer have a due time, and a status change now overwrites that stage's timeline date.
 
     Conventions: JSON only, camelCase fields, dates as YYYY-MM-DD, times as HH:mm (24-hour), timestamps as ISO 8601.
     All "today", "now" and "in the past" checks use the Asia/Ho_Chi_Minh time zone.
@@ -24,8 +25,10 @@ tags:
   - name: Applications
   - name: Interviews
   - name: Follow-ups
-  - name: Planned (Sprint 3)
-    description: 'NOT IN SPRINT 2: do not build yet. Draft only (dashboard, F07). Not agreed, will be reviewed before Sprint 3.'
+  - name: Dashboard
+    description: My Workspace (F07) and Job search insights (F09). Sprint 3.
+  - name: Settings
+    description: Notification preferences (F08). Sprint 3.
 
 security:
   - bearerAuth: []
@@ -516,7 +519,7 @@ paths:
       summary: Update some fields of an application (also used to change only the status)
       description: |
         Fields that are not sent stay unchanged. To clear an optional field, send it as null.
-        Changing the status can also fill a timeline date, see the `MilestoneDate` schema.
+        Changing the status also sets a timeline date and `statusUpdatedAt`, see the `MilestoneDate` schema.
       requestBody:
         required: true
         content:
@@ -768,16 +771,73 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  /api/dashboard:
+  /api/dashboard/workspace:
     get:
-      tags: [Planned (Sprint 3)]
-      summary: Numbers for the dashboard (the brief requires a dashboard/report)
+      tags: [Dashboard]
+      summary: Everything on the My Workspace page (PRD module 7)
+      description: |
+        Only the logged-in user's records. "Today" and "now" use Vietnam time.
+        - `upcomingInterviews`: status SCHEDULED and date + start time not passed.
+        - `pendingFollowUps`: all PENDING follow-ups, overdue ones included.
+        - `activeApplications`: status APPLIED, IN_PROGRESS or INTERVIEW.
+        - `overdueFollowUps`: PENDING and `dueDate` before today (shows the banner when above 0).
+        - `week.days`: always 7 days, Monday to Sunday of the current week. Counts only upcoming scheduled interviews
+          and pending follow-ups with `dueDate` today or later.
+        - The two preview lists hold at most 3 items, soonest first. Overdue follow-ups are not in the preview.
       responses:
         '200':
-          description: Dashboard data
+          description: Workspace data
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Dashboard' }
+              schema: { $ref: '#/components/schemas/Workspace' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/dashboard/insights:
+    get:
+      tags: [Dashboard]
+      summary: Numbers and chart data for Job search insights (PRD module 9)
+      description: |
+        The cohort is the applications with `appliedDate` inside `range`, up to today (`30` = today and the 29 days before).
+        Interviews and follow-ups are those linked to the cohort. `momentum` is the exception: it covers all applications
+        and ignores `range`. The frontend groups it by day, week, month or year and moves between periods itself.
+      parameters:
+        - { name: range, in: query, schema: { type: string, enum: ['30', '60', '90', all], default: '60' } }
+      responses:
+        '200':
+          description: Insights data
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Insights' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/settings/notifications:
+    get:
+      tags: [Settings]
+      summary: Notification preferences of the logged-in user (PRD module 8)
+      responses:
+        '200':
+          description: Preferences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Settings]
+      summary: Change the inactivity threshold and/or the interview email switch
+      description: Send at least one field. Fields that are not sent stay unchanged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NotificationSettings' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationSettings' }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
 components:
@@ -971,6 +1031,15 @@ components:
         inProgressDate: { type: string, format: date, nullable: true, description: 'Timeline date of the In Progress stage. See MilestoneDate. null = empty.' }
         interviewDate: { type: string, format: date, nullable: true, description: 'Timeline date of the Interview stage (not the date of an interview meeting, that is `interviewDate` on an Interview). See MilestoneDate. null = empty.' }
         offerDate: { type: string, format: date, nullable: true, description: 'Timeline date of the Offer stage. See MilestoneDate. null = empty.' }
+        statusUpdatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+          description: |
+            When the status last changed. Set by the backend on every status change, never by editing other fields.
+            null = no change since creation (or saved before this field existed). The Awaiting filter and inactivity
+            alerts then count from `appliedDate`.
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     ApplicationInput:
@@ -1016,11 +1085,12 @@ components:
       description: |
         Status timeline date (PRD 5.2). A valid YYYY-MM-DD date, or null to clear it. Must not be earlier than `appliedDate` (same day is allowed). The Applied stage uses `appliedDate`.
 
-        **Auto-fill (team decision, 18 Dec; replaces PRD rule BR-TL-07, which kept these dates manual):**
-        when an application's status changes to IN_PROGRESS, INTERVIEW or OFFER (from the Kanban board, the status dropdown or the
-        form), the backend sets that stage's date to today (Vietnam time) **only if it is empty**. The dates of the other stages
-        are not touched. Nothing is filled for APPLIED or REJECTED. If the same request sends that date, the sent value is used.
-        The user can still edit or clear any date, and saving a date never changes the status.
+        **Status change (PRD v3.1, BR-VAPP-05 and BR-KANB-06):** when an application's status changes to IN_PROGRESS,
+        INTERVIEW or OFFER (from the Kanban board, the status dropdown or the form), the backend sets that stage's date to
+        today (Vietnam time), **replacing any date already there**. Sending the same status again changes nothing. The other
+        stages are not touched and nothing is set for APPLIED or REJECTED. If the same request sends that date, the sent
+        value is used. The user can still edit or clear these three dates, and saving a date never changes the status.
+        The Applied date on the timeline is `appliedDate` itself: it can be edited but not cleared.
     ApplicationPage:
       type: object
       properties:
@@ -1045,8 +1115,9 @@ components:
       default: 15
       description: |
         How long before the interview starts the user wants to be reminded (PRD 6.2). 0 = No reminder, 5, 10, 15, 30 minutes,
-        60 = 1 hour, 1440 = 1 day, 2880 = 2 days. Default 15. It is only a saved preference: the backend does not send anything.
-        The frontend shows the on-screen toast (no email, push or WebSocket).
+        60 = 1 hour, 1440 = 1 day, 2880 = 2 days. Default 15. The frontend shows the on-screen toast.
+        Sprint 3: when `interviewEmailEnabled` is true, the backend also emails a reminder this long before a SCHEDULED
+        interview, once. Changing the date, time or reminder schedules it again.
       example: 15
     CalendarColor:
       type: string
@@ -1138,43 +1209,15 @@ components:
       type: string
       description: 'PENDING (default), COMPLETED, CANCELLED. Labels: Pending, Completed, Cancelled. "Overdue" is not a status, see the overdue flag.'
       enum: [PENDING, COMPLETED, CANCELLED]
-    FollowUpTimeFormat:
-      type: string
-      enum: [24h, 12h]
-      description: |
-        Optional request validation metadata (AC-CF-34, AC-EF-38); never persisted or returned in FollowUp responses.
-        When supplied, `24h` requires `HH:mm` and `12h` requires `h:mm AM/PM`. Contradictory combinations return 400 VALIDATION_ERROR.
-        When omitted, either format is accepted.
-    FollowUpDueTimeInput:
-      type: string
-      nullable: false
-      pattern: '^(([01]\d|2[0-3]):[0-5]\d|(0?[1-9]|1[0-2]):[0-5]\d\s+[AaPp][Mm])$'
-      example: '14:30'
-      description: |
-        Due time input of a follow-up (PRD 7.2 and 7.3), Vietnam time. Accepts 24-hour `HH:mm` (e.g. `14:30`) or 12-hour `h:mm AM/PM` (e.g. `2:30 PM`),
-        normalized to canonical 24-hour `HH:mm` for persistence and responses.
-        Required on POST; optional on PATCH (if omitted, existing value is preserved; if supplied, cannot be null or empty).
-        Missing/empty: 400 "Choose a due time for this task." Invalid or mismatched with `timeFormat`: 400 "Enter a valid due time".
-    FollowUpDueTimeResponse:
-      type: string
-      nullable: true
-      pattern: '^([01]\d|2[0-3]):[0-5]\d$'
-      example: '14:30'
-      description: |
-        Canonical 24-hour `HH:mm` due time in Vietnam time. Returns `null` only for legacy records created before `dueTime` existed.
-        "Overdue" still depends on `dueDate` only.
     FollowUpReminderMinutes:
       type: integer
-      enum: [0, 5, 10, 15, 30, 60, 1440, 2880, 4320, 11520]
+      enum: [0, 1440, 2880, 4320, 5760, 11520]
       default: 1440
       description: |
-        Follow-up reminder (PRD 7.2 and 7.3). 0 = No reminder.
-        5, 10, 15, 30, 60 = that many minutes (60 = 1 hour) before dueTime on dueDate.
-        Whole-day reminders, shown from the start of that day: 1440 = On the due date (default), 2880 = 1 day before,
-        4320 = 2 days before, 11520 = 1 week before.
-        The backend only stores and returns it, and the frontend shows the toast. An unsupported value returns 400 with
-        "Select a valid reminder option." Blocking a reminder time that is already past (AC-EF-37) is a frontend rule;
-        the backend does not check it.
+        Follow-up reminder, in whole days (PRD 7.2 and 7.3). 0 = No reminder, 1440 = On the due date (default),
+        2880 = 1 day before, 4320 = 2 days before, 5760 = 3 days before, 11520 = 7 days before.
+        The frontend shows the toast from the start of that day. An unsupported value returns 400 with
+        "Select a valid reminder option." Blocking a reminder day that is already past (AC-EF-37) is a frontend rule.
     FollowUp:
       type: object
       properties:
@@ -1184,23 +1227,20 @@ components:
         title: { type: string, example: Follow up with recruiter }
         description: { type: string, nullable: true }
         dueDate: { type: string, format: date, example: '2026-12-18' }
-        dueTime: { $ref: '#/components/schemas/FollowUpDueTimeResponse' }
         status: { $ref: '#/components/schemas/FollowUpStatus' }
         reminderMinutes: { $ref: '#/components/schemas/FollowUpReminderMinutes' }
         overdue: { type: boolean, description: 'Calculated: status is PENDING and dueDate is before today', example: false }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     FollowUpInput:
-      description: Rules and messages are in the PRD, section 7.2. A past due date is allowed (the task is then overdue).
+      description: Rules and messages are in the PRD, section 7.2. A past due date is allowed (the task is then overdue). There is no due time; `dueTime` and `timeFormat` are ignored if sent.
       type: object
-      required: [applicationId, title, dueDate, dueTime]
+      required: [applicationId, title, dueDate]
       properties:
         applicationId: { type: integer, description: 'Message: Select an existing application for this follow-up.' }
         title: { type: string, minLength: 3, maxLength: 120, description: Trimmed }
         description: { type: string, maxLength: 1000, nullable: true }
         dueDate: { type: string, format: date }
-        dueTime: { $ref: '#/components/schemas/FollowUpDueTimeInput' }
-        timeFormat: { $ref: '#/components/schemas/FollowUpTimeFormat' }
         status: { $ref: '#/components/schemas/FollowUpStatus' }
         reminderMinutes: { $ref: '#/components/schemas/FollowUpReminderMinutes' }
     FollowUpUpdate:
@@ -1211,8 +1251,6 @@ components:
         title: { type: string, minLength: 3, maxLength: 120 }
         description: { type: string, maxLength: 1000, nullable: true }
         dueDate: { type: string, format: date }
-        dueTime: { $ref: '#/components/schemas/FollowUpDueTimeInput' }
-        timeFormat: { $ref: '#/components/schemas/FollowUpTimeFormat' }
         status: { $ref: '#/components/schemas/FollowUpStatus' }
         reminderMinutes: { $ref: '#/components/schemas/FollowUpReminderMinutes' }
     FollowUpList:
@@ -1229,16 +1267,99 @@ components:
         inPeriod: { type: integer, description: Tasks with a due date between from and to (all statuses), example: 4 }
         completed: { type: integer, example: 2 }
 
-    Dashboard:
-      description: Planned (Sprint 3, F07). Exact content is to be agreed. First idea shown here.
+    NotificationSettings:
       type: object
       properties:
-        total: { type: integer }
-        byStatus:
+        inactivityThresholdDays: { type: integer, minimum: 1, maximum: 365, default: 14, description: 'Message: Enter a whole number between 1 and 365 days.' }
+        interviewEmailEnabled: { type: boolean, default: true }
+    Workspace:
+      type: object
+      properties:
+        counts:
           type: object
           properties:
-            APPLIED: { type: integer }
-            IN_PROGRESS: { type: integer }
-            INTERVIEW: { type: integer }
-            REJECTED: { type: integer }
-            OFFER: { type: integer }
+            upcomingInterviews: { type: integer }
+            pendingFollowUps: { type: integer }
+            activeApplications: { type: integer }
+            overdueFollowUps: { type: integer }
+        week:
+          type: object
+          properties:
+            days:
+              type: array
+              items:
+                type: object
+                properties:
+                  date: { type: string, format: date }
+                  interviews: { type: integer }
+                  followUps: { type: integer }
+        upcomingInterviews: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/Interview' } }
+        upcomingFollowUps: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/FollowUp' } }
+    LabelCount:
+      type: object
+      properties:
+        label: { type: string }
+        count: { type: integer }
+    Insights:
+      type: object
+      properties:
+        range: { type: string, enum: ['30', '60', '90', all] }
+        from: { type: string, format: date, nullable: true, description: null when range is all }
+        to: { type: string, format: date, description: Today }
+        applications: { type: integer }
+        interviews:
+          type: object
+          description: 'SCHEDULED or COMPLETED, dated on or after the application''s appliedDate'
+          properties:
+            count: { type: integer }
+            applications: { type: integer, description: Cohort applications with at least one of those interviews }
+        offers:
+          type: object
+          properties:
+            count: { type: integer }
+            percent: { type: integer, nullable: true, description: null when the cohort is empty }
+        followUpCompletion:
+          type: object
+          properties:
+            completed: { type: integer }
+            tracked: { type: integer, description: PENDING + COMPLETED (CANCELLED left out) }
+            percent: { type: integer, nullable: true, description: null when tracked is 0 }
+        breakdown:
+          type: object
+          properties:
+            pipeline:
+              type: object
+              properties:
+                APPLIED: { type: integer }
+                IN_PROGRESS: { type: integer }
+                INTERVIEW: { type: integer }
+                REJECTED: { type: integer }
+                OFFER: { type: integer }
+            platforms: { type: array, maxItems: 8, items: { $ref: '#/components/schemas/LabelCount' }, description: 'label = platform code, or platformOtherName for OTHER. Highest count first, then by label.' }
+            positions: { type: array, maxItems: 8, items: { $ref: '#/components/schemas/LabelCount' }, description: 'label = job title. Highest count first, then by label.' }
+            interviewStatus:
+              type: object
+              properties:
+                SCHEDULED: { type: integer }
+                COMPLETED: { type: integer }
+                CANCELLED: { type: integer }
+            followUpStatus:
+              type: object
+              properties:
+                COMPLETED: { type: integer }
+                OVERDUE: { type: integer }
+                OPEN: { type: integer, description: PENDING and not overdue }
+        awaiting:
+          type: object
+          description: Active cohort applications with no status change for at least thresholdDays
+          properties:
+            thresholdDays: { type: integer }
+            count: { type: integer }
+        momentum:
+          type: array
+          description: One entry per date that has applications, oldest first
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              count: { type: integer }
