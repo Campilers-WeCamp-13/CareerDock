@@ -1337,6 +1337,8 @@ components:
                 OFFER: { type: integer }
             platforms: { type: array, maxItems: 8, items: { $ref: '#/components/schemas/LabelCount' }, description: 'label = platform code, or platformOtherName for OTHER. Highest count first, then by label.' }
             positions: { type: array, maxItems: 8, items: { $ref: '#/components/schemas/LabelCount' }, description: 'label = job title. Highest count first, then by label.' }
+            platformsTotal: { type: integer, description: How many different platforms the cohort has, before the cut to 8 }
+            positionsTotal: { type: integer, description: How many different job titles the cohort has, before the cut to 8 }
             interviewStatus:
               type: object
               properties:
