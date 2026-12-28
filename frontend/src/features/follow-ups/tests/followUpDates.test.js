@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   followUpDaysUntilDue,
-  followUpDueAt,
   followUpDueEnd,
+  followUpDueStart,
   formatFollowUpDueLabel,
   getFollowUpToday,
   isFollowUpOverdue,
   isValidFollowUpDate,
-  isValidFollowUpTime,
-  toFollowUpTimestamp,
 } from '../utils/followUpDates'
 
 describe('follow-up date validation', () => {
@@ -35,13 +33,21 @@ describe('GMT+7 today', () => {
   })
 })
 
-describe('due end of day', () => {
+describe('the bounds of a due day', () => {
+  it('starts the due day at 00:00 GMT+7, not at UTC midnight', () => {
+    expect(followUpDueStart('2026-12-20')).toBe(Date.parse('2026-12-19T17:00:00.000Z'))
+  })
+
   it('ends the due day at 23:59:59.999 GMT+7', () => {
     expect(followUpDueEnd('2026-12-20')).toBe(Date.parse('2026-12-20T16:59:59.999Z'))
   })
 
-  it('returns null for an invalid date', () => {
-    expect(followUpDueEnd('2026-02-30')).toBe(null)
+  it('spans exactly one day', () => {
+    expect(followUpDueEnd('2026-12-20') - followUpDueStart('2026-12-20')).toBe(86_400_000 - 1)
+  })
+
+  it.each([followUpDueStart, followUpDueEnd])('returns null for an invalid date', read => {
+    expect(read('2026-02-30')).toBe(null)
   })
 })
 
@@ -82,41 +88,5 @@ describe('due labels', () => {
   it('falls back when the date is unusable', () => {
     expect(followUpDaysUntilDue('nope', now)).toBe(null)
     expect(formatFollowUpDueLabel('nope', now)).toBe('No due date')
-  })
-})
-
-describe('appointment times', () => {
-  it.each(['00:00', '09:05', '23:59'])('accepts the time %s', value => {
-    expect(isValidFollowUpTime(value)).toBe(true)
-  })
-
-  it.each(['24:00', '12:60', '9:30', '', '14:30:00', null, undefined, 930])(
-    'rejects the time %s',
-    value => {
-      expect(isValidFollowUpTime(value)).toBe(false)
-    },
-  )
-
-  it('reads the time in GMT+7, not in the machine timezone', () => {
-    expect(toFollowUpTimestamp('2026-12-20', '14:30'))
-      .toBe(Date.parse('2026-12-20T07:30:00.000Z'))
-  })
-
-  it('has no timestamp when either half is missing or malformed', () => {
-    expect(toFollowUpTimestamp('2026-12-20', '')).toBeNull()
-    expect(toFollowUpTimestamp('2026-02-30', '14:30')).toBeNull()
-    expect(toFollowUpTimestamp('2026-12-20', '24:00')).toBeNull()
-  })
-
-  it('counts a timed task from its appointment and an untimed one from midnight', () => {
-    expect(followUpDueAt({ dueDate: '2026-12-20', dueTime: '14:30' }))
-      .toBe(Date.parse('2026-12-20T14:30:00.000+07:00'))
-    expect(followUpDueAt({ dueDate: '2026-12-20' }))
-      .toBe(Date.parse('2026-12-20T23:59:59.999+07:00'))
-  })
-
-  it('falls back to the end of the day when the time is unusable', () => {
-    expect(followUpDueAt({ dueDate: '2026-12-20', dueTime: '25:00' }))
-      .toBe(Date.parse('2026-12-20T23:59:59.999+07:00'))
   })
 })

@@ -14,7 +14,7 @@ import {
   changeFollowUpStatus, deleteFollowUp, getFollowUp, getFollowUpScope, saveFollowUp,
 } from '../services/followUpService'
 import { listApplications } from '../../applications/services/applicationService'
-import { formatFollowUpDueLabel, isFollowUpOverdue, isValidFollowUpTime } from '../utils/followUpDates'
+import { formatFollowUpDueLabel, isFollowUpOverdue } from '../utils/followUpDates'
 import { findFollowUpApplication, followUpApplicationLabel } from '../utils/followUpRecords'
 import { formatDate, formatDateTime } from '../../../shared/utils/formatDate'
 
@@ -74,7 +74,6 @@ export default function FollowUpDetailPage() {
   const application = findFollowUpApplication(applications, record.applicationId)
   const overdue = isFollowUpOverdue(record)
   const completed = record.status === 'COMPLETED'
-  const timed = isValidFollowUpTime(record.dueTime)
   const reminder = FOLLOW_UP_REMINDERS.find(option =>
     option.value !== NO_FOLLOW_UP_REMINDER && option.value === String(record.reminderMinutes),
   )
@@ -104,7 +103,6 @@ export default function FollowUpDetailPage() {
       )
       : 'Application unavailable'],
     ['Due date', formatDate(record.dueDate)],
-    ['Due time', timed ? `${record.dueTime} (GMT+7)` : 'No set time'],
     ['Due', formatFollowUpDueLabel(record.dueDate)],
     ['Status', labelOf(FOLLOW_UP_STATUSES, record.status)],
     ['Reminder', reminder?.label ?? 'No reminder'],
