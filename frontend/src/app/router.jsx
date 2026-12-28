@@ -8,6 +8,7 @@ import FollowUpManagementPage from '../features/follow-ups/pages/FollowUpManagem
 import FollowUpDetailPage from '../features/follow-ups/pages/FollowUpDetailPage';
 
 import UserSettingsPage from '../features/settings/pages/UserSettingsPage';
+import MyWorkspacePage from '../features/workspace/pages/MyWorkspacePage';
 
 import AuthLayout from '../features/auth/layouts/AuthLayout';
 import RegistrationPage from '../features/auth/pages/RegistrationPage';
@@ -16,6 +17,7 @@ import ForgotPasswordPage from '../features/auth/pages/ForgotPasswordPage';
 
 import ProtectedRoute from '../features/auth/components/ProtectedRoute';
 import GuestRoute from '../features/auth/components/GuestRoute';
+import { DEFAULT_AUTHENTICATED_ROUTE } from '../features/auth/utils/postLoginRoute';
 
 export default function AppRouter() {
   return (
@@ -38,6 +40,7 @@ export default function AppRouter() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
+          <Route path="/workspace" element={<MyWorkspacePage />} />
           <Route
             path="/applications"
             element={<ApplicationsPage />}
@@ -76,7 +79,7 @@ export default function AppRouter() {
 
       <Route
         path="*"
-        element={<Navigate to="/applications" replace />}
+        element={<Navigate to={DEFAULT_AUTHENTICATED_ROUTE} replace />}
       />
     </Routes>
   );

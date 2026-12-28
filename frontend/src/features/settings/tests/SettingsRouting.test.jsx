@@ -48,6 +48,7 @@ describe('Settings routing - CDK-92', () => {
   it('renders the protected page with an active sidebar link', () => {
     renderApp()
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Notification preferences' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Applications' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Kanban board' })).toBeInTheDocument()
@@ -94,37 +95,52 @@ describe('Settings appearance - CDK-92', () => {
     expect(within(account).getByText('Your current signed-in profile.')).toBeInTheDocument()
   })
 
-  it('changes both themes and preserves the choice across navigation', async () => {
+  it('keeps one global theme toggle available across protected pages, including Settings', async () => {
     renderApp()
     const user = userEvent.setup()
-    const appearance = screen.getByRole('region', { name: 'Appearance' })
-    const themeGroup = within(appearance).getByRole('group', { name: 'Appearance preference' })
-    const light = within(themeGroup).getByRole('button', { name: 'Light theme' })
-    const dark = within(themeGroup).getByRole('button', { name: 'Dark theme' })
-    expect(light).toHaveAttribute('aria-pressed', 'true')
-    await user.click(dark)
-    expect(dark).toHaveAttribute('aria-pressed', 'true')
-    expect(light).toHaveAttribute('aria-pressed', 'false')
+    const tools = screen.getByRole('group', { name: 'Workspace controls' })
+    expect(screen.queryByRole('region', { name: 'Appearance' })).not.toBeInTheDocument()
+    expect(within(tools).getAllByRole('button', { name: /Switch to (light|dark) mode/ })).toHaveLength(1)
+    expect(within(tools).getByRole('button', { name: /^Notifications/ })).toBeInTheDocument()
+
+    await user.click(within(tools).getByRole('button', { name: 'Switch to dark mode' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(localStorage.getItem('careerdock.theme')).toBe('dark')
+    expect(within(tools).getByRole('button', { name: 'Switch to light mode' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: 'Applications' }))
     await screen.findByText('Acme Vietnam')
-    expect(screen.queryByRole('button', { name: 'Dark theme' })).not.toBeInTheDocument()
-    expect(document.documentElement.dataset.theme).toBe('dark')
-    await user.click(screen.getByRole('link', { name: 'Settings' }))
-    expect(screen.getByRole('button', { name: 'Dark theme' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(screen.getByRole('button', { name: 'Light theme' }))
+    expect(screen.getByRole('group', { name: 'Workspace controls' })).toBe(tools)
+    expect(screen.getByRole('button', { name: 'Switch to light mode' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Switch to light mode' }))
     expect(document.documentElement.dataset.theme).toBe('light')
     expect(localStorage.getItem('careerdock.theme')).toBe('light')
-    expect(screen.getByRole('button', { name: 'Light theme' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('link', { name: 'Settings' }))
+    expect(screen.getByRole('button', { name: 'Switch to dark mode' })).toBeInTheDocument()
+
+    for (const [link, heading] of [['Interviews', 'Interview schedule'], ['Follow-ups', 'Follow-up tasks']]) {
+      await user.click(screen.getByRole('link', { name: link }))
+      expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+      expect(screen.getByRole('group', { name: 'Workspace controls' })).toBe(tools)
+      expect(within(tools).getAllByRole('button', { name: /Switch to (light|dark) mode/ })).toHaveLength(1)
+      expect(within(tools).getByRole('button', { name: /^Notifications/ })).toBeInTheDocument()
+    }
   })
 
-  it('initializes from the theme already applied by the document', () => {
+  it('initializes the global icon from the theme already applied by the document', () => {
     document.documentElement.dataset.theme = 'dark'
     localStorage.setItem('careerdock.theme', 'dark')
     renderApp()
-    expect(screen.getByRole('button', { name: 'Dark theme' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Light theme' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Switch to light mode' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Switch to dark mode' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the guest theme control and does not mount the dashboard tools on login', async () => {
+    renderApp('/settings', { user: null, isAuthenticated: false })
+    await screen.findByRole('heading', { name: 'Welcome back!' })
+    expect(screen.queryByRole('group', { name: 'Workspace controls' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Light theme' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dark theme' })).toBeInTheDocument()
   })
 })

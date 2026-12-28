@@ -11,10 +11,11 @@ import FollowUpNotifications from '../components/FollowUpNotifications'
 import FollowUpTaskList from '../components/FollowUpTaskList'
 import OverdueFollowUps from '../components/OverdueFollowUps'
 import { getFollowUpScope } from '../services/followUpService'
+import { OVERDUE_FILTER_VALUE } from '../followUpConstants'
 import { filterFollowUps, followUpFiltersFromSearch } from '../utils/followUpFilters'
 import { isFollowUpDraftUnchanged } from '../utils/followUpFormValues'
 import { calendarPeriodRange } from '../utils/followUpCalendar'
-import { getFollowUpToday } from '../utils/followUpDates'
+import { getFollowUpToday, isValidFollowUpDate } from '../utils/followUpDates'
 import { findFollowUpApplication, getFollowUpSummary } from '../utils/followUpRecords'
 
 import '../styles/follow-up-management.css'
@@ -59,21 +60,19 @@ function FollowUpSummary({ records, now, period }) {
   )
 }
 
-function FollowUpWorkspace({ scope }) {
+function FollowUpWorkspace({ scope, initialStatus, initialDate, initialView }) {
   const { showToast } = useOutletContext()
   const { data, loadError, retry, save, setStatus, remove } = useFollowUpData(scope)
   const [form, setForm] = useState(null)
   const [deleting, setDeleting] = useState(null)
-  // ?application=<id> is how the Kanban board's "Review follow-up" link arrives
-  // (AC-KANB-04, 08): the board cannot open this page's dialog across features,
-  // so it hands over a filter instead. Read once, as the starting filters --
-  // the user is free to change them from here, and clearing one should not be
-  // undone by the URL it was opened with.
   const [params] = useSearchParams()
-  const [filters, setFilters] = useState(() => followUpFiltersFromSearch(params))
+  const [filters, setFilters] = useState(() => ({
+    ...followUpFiltersFromSearch(params),
+    status: initialStatus,
+  }))
   const [now, setNow] = useState(Date.now)
-  const [view, setView] = useState('month')
-  const [anchor, setAnchor] = useState(() => getFollowUpToday())
+  const [view, setView] = useState(initialView)
+  const [anchor, setAnchor] = useState(() => initialDate ?? getFollowUpToday())
   const [busyId, setBusyId] = useState(null)
   const statusPending = useRef(false)
 
@@ -216,9 +215,23 @@ function FollowUpWorkspace({ scope }) {
 
 export default function FollowUpManagementPage() {
   const { user } = useAuth()
+  const [searchParams] = useSearchParams()
+  const date = searchParams.get('date')
+  const initialDate = isValidFollowUpDate(date) ? date : null
+  const initialStatus = searchParams.get('status') === OVERDUE_FILTER_VALUE ? OVERDUE_FILTER_VALUE : 'ALL'
+  // Overdue uses an unrestricted task list and a year calendar; a specific
+  // date opens Day view, and Workspace's pending KPI opens the current Week.
+  const initialView = initialStatus === OVERDUE_FILTER_VALUE ? 'year'
+    : initialDate ? 'day' : searchParams.get('view') === 'week' ? 'week' : 'month'
 
   // A fresh workspace per user prevents stale drafts and lists crossing logins.
   if (!user) return <PageHeader />
   const scope = getFollowUpScope(user)
-  return <FollowUpWorkspace key={scope} scope={scope} />
+  return <FollowUpWorkspace
+    key={JSON.stringify([scope, initialStatus, initialDate, initialView, searchParams.get('application')])}
+    scope={scope}
+    initialStatus={initialStatus}
+    initialDate={initialDate}
+    initialView={initialView}
+  />
 }

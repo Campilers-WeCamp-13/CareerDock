@@ -168,7 +168,10 @@ describe('CDK-84 calendar drag and drop integration', () => {
     const payload = dragStart()
     expect(payload.setData).toHaveBeenCalledWith('text/plain', original.id)
     dropOn(container, '2099-12-18', '16:00', payload, 'dragOver')
-    expect(container.querySelector('.interview-calendar-drop-preview')).toBeInTheDocument()
+    const preview = container.querySelector('.interview-calendar-drop-preview')
+    expect(preview).toHaveAttribute('data-conflict', 'false')
+    expect(preview).toHaveStyle({ height: '72px' })
+    expect(preview).toHaveTextContent('16:00')
     dropOn(container, '2099-12-18', '16:00', payload)
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Interview rescheduled.'))
     expect(source()).toHaveAccessibleName(/2099-12-18 4:00 PM/)
@@ -203,12 +206,34 @@ describe('CDK-84 calendar drag and drop integration', () => {
     await ready()
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search interviews' }), { target: { value: 'Technical' } })
     expect(calendar().queryByRole('button', { name: /Edit Hidden conflict/ })).not.toBeInTheDocument()
+    listApplications.mockClear()
     const payload = dragStart()
-    dropOn(container, '2099-12-18', '16:00', payload)
+    // 15:30 itself is unoccupied, but the 60-minute event overlaps 16:00.
+    dropOn(container, '2099-12-18', '15:30', payload, 'dragOver')
+    const preview = container.querySelector('.interview-calendar-drop-preview')
+    expect(preview).toHaveAttribute('data-conflict', 'true')
+    expect(preview).toHaveTextContent('15:30 · Conflict')
+    expect(preview).toHaveStyle({ height: '72px' })
+    dropOn(container, '2099-12-18', '15:30', payload)
     expect(await screen.findByRole('alert')).toHaveTextContent('overlaps with “Hidden conflict”')
+    expect(screen.getByRole('alert')).toHaveTextContent('Your interview was not moved.')
     expect(source()).toHaveAccessibleName(/2099-12-17 2:30 PM/)
     expect(await listInterviews(SCOPE)).toEqual([first, other])
+    expect(listApplications).not.toHaveBeenCalled()
     expect(showToast).not.toHaveBeenCalled()
+    expect(container.querySelector('.interview-calendar-drop-layer')).toBeNull()
+
+    // A second attempt at an exactly adjacent time succeeds, no nearest-slot rewrite.
+    const nextPayload = dragStart()
+    dropOn(container, '2099-12-18', '17:00', nextPayload, 'dragOver')
+    expect(container.querySelector('.interview-calendar-drop-preview')).toHaveAttribute('data-conflict', 'false')
+    dropOn(container, '2099-12-18', '17:00', nextPayload)
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Interview rescheduled.'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(source()).toHaveAccessibleName(/2099-12-18 5:00 PM/)
+    expect(await listInterviews(SCOPE)).toEqual([
+      expect.objectContaining({ id: first.id, interviewDate: '2099-12-18', interviewTime: '17:00' }), other,
+    ])
   })
 
   it('blocks a past or midnight destination without moving the event', async () => {
