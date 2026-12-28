@@ -88,6 +88,7 @@ model Application {
   inProgressDate    DateTime?       @map("in_progress_date") @db.Date
   interviewDate     DateTime?       @map("interview_date") @db.Date
   offerDate         DateTime?       @map("offer_date") @db.Date
+  statusUpdatedAt   DateTime?       @map("status_updated_at") @db.Timestamptz
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
