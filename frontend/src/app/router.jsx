@@ -6,6 +6,7 @@ import ApplicationDetailPage from '../features/applications/pages/ApplicationDet
 import ApplicationsPage from '../features/applications/pages/ApplicationsPage';
 import FollowUpManagementPage from '../features/follow-ups/pages/FollowUpManagementPage';
 import FollowUpDetailPage from '../features/follow-ups/pages/FollowUpDetailPage';
+import JobSearchInsightsPage from '../features/insights/pages/JobSearchInsightsPage';
 
 import UserSettingsPage from '../features/settings/pages/UserSettingsPage';
 
@@ -54,6 +55,11 @@ export default function AppRouter() {
           <Route
             path="/interviews/:id"
             element={<InterviewDetailPage />}
+          />
+
+          <Route
+            path="/insights"
+            element={<JobSearchInsightsPage />}
           />
 
           <Route path="/settings" element={<UserSettingsPage />} />

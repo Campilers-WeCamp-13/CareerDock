@@ -2,6 +2,7 @@ import {
   BriefcaseBusiness,
   SquareKanban,
   CalendarDays,
+  ChartNoAxesColumn,
   ListTodo,
   Settings,
   LogOut,
@@ -112,6 +113,18 @@ export default function DashboardLayout() {
               aria-hidden="true"
             />
             <span>Follow-ups</span>
+          </NavLink>
+
+          <NavLink
+            to="/insights"
+            className="nav-link"
+            aria-label="Job search insights"
+          >
+            <ChartNoAxesColumn
+              size={18}
+              aria-hidden="true"
+            />
+            <span>Insights</span>
           </NavLink>
         </nav>
 

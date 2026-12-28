@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest'
+import {
+  groupMomentum, momentumBucketLabel, momentumBucketStart, momentumBucketTitle, momentumWindow,
+} from '../utils/insightsMomentum'
+
+const entry = (date, count = 1) => ({ date, count })
+
+describe('bucketing a date', () => {
+  it.each([
+    ['day', '2026-12-23', '2026-12-23'],
+    ['month', '2026-12-23', '2026-12-01'],
+    ['year', '2026-12-23', '2026-01-01'],
+    // 23 Dec 2026 is a Wednesday, so its week starts on Monday the 21st.
+    ['week', '2026-12-23', '2026-12-21'],
+    ['week', '2026-12-21', '2026-12-21'],
+    // A Sunday belongs to the week that began the Monday before it.
+    ['week', '2026-12-27', '2026-12-21'],
+    ['week', '2026-12-28', '2026-12-28'],
+  ])('puts %s %s in the bucket starting %s', (grouping, date, expected) => {
+    expect(momentumBucketStart(date, grouping)).toBe(expected)
+  })
+
+  it('crosses a month and a year boundary inside one week', () => {
+    expect(momentumBucketStart('2027-01-01', 'week')).toBe('2026-12-28')
+  })
+})
+
+describe('grouping', () => {
+  it('adds up the days inside each bucket, oldest first', () => {
+    const grouped = groupMomentum(
+      [entry('2026-12-23', 2), entry('2026-12-21'), entry('2026-11-30', 4)],
+      'month',
+    )
+    expect(grouped).toEqual([
+      { start: '2026-11-01', count: 4 },
+      { start: '2026-12-01', count: 3 },
+    ])
+  })
+
+  it('invents no empty bucket for a stretch with nothing recorded', () => {
+    const grouped = groupMomentum([entry('2026-09-10'), entry('2026-12-10')], 'month')
+    expect(grouped.map(bucket => bucket.start)).toEqual(['2026-09-01', '2026-12-01'])
+  })
+
+  it.each([null, undefined, [{}], [entry('nope')], [{ date: '2026-12-10', count: 'two' }]])(
+    'ignores unusable input %s',
+    entries => {
+      expect(groupMomentum(entries, 'day')).toEqual([])
+    },
+  )
+})
+
+describe('the window', () => {
+  // One application a day for 40 days, ending 2026-12-28.
+  const forty = Array.from({ length: 40 }, (_, index) => {
+    const day = new Date(Date.parse('2026-11-19T00:00:00Z') + index * 86_400_000)
+    return entry(day.toISOString().slice(0, 10))
+  })
+
+  it('shows the most recent buckets first, newest last in the window', () => {
+    const window = momentumWindow(forty, 'day')
+    expect(window.items).toHaveLength(14)
+    expect(window.items.at(-1).start).toBe('2026-12-28')
+    expect(window.items[0].start).toBe('2026-12-15')
+    expect(window.offset).toBe(0)
+    expect(window.hasNewer).toBe(false)
+    expect(window.hasOlder).toBe(true)
+  })
+
+  it('steps back a whole window at a time', () => {
+    const window = momentumWindow(forty, 'day', 1)
+    expect(window.items.at(-1).start).toBe('2026-12-14')
+    expect(window.items[0].start).toBe('2026-12-01')
+    expect(window.hasNewer).toBe(true)
+  })
+
+  it('stops at the oldest window rather than running off the end', () => {
+    const window = momentumWindow(forty, 'day', 99)
+    expect(window.offset).toBe(window.windows - 1)
+    expect(window.items[0].start).toBe('2026-11-19')
+    expect(window.hasOlder).toBe(false)
+  })
+
+  it('reports the total and the peak of the window it shows', () => {
+    const window = momentumWindow([entry('2026-12-20', 3), entry('2026-12-21', 5)], 'day')
+    expect(window.total).toBe(8)
+    expect(window.peak).toBe(5)
+  })
+
+  it('survives having nothing to show', () => {
+    const window = momentumWindow([], 'month')
+    expect(window.items).toEqual([])
+    expect(window.windows).toBe(1)
+    expect(window.peak).toBe(0)
+    expect(window.hasOlder).toBe(false)
+    expect(window.hasNewer).toBe(false)
+  })
+})
+
+describe('bucket labels', () => {
+  it.each([
+    ['day', '2026-12-23', '23 Dec', '23 Dec 2026'],
+    ['week', '2026-12-21', '21 Dec', 'Week of 21 Dec 2026'],
+    ['month', '2026-12-01', 'Dec 26', 'Dec 2026'],
+    ['year', '2026-01-01', '2026', '2026'],
+  ])('labels a %s bucket', (grouping, start, short, full) => {
+    expect(momentumBucketLabel(start, grouping)).toBe(short)
+    expect(momentumBucketTitle(start, grouping)).toBe(full)
+  })
+})

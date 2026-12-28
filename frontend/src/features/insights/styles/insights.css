@@ -1,0 +1,237 @@
+/* Job search insights (F09).
+ *
+ * The chart colours are their own tokens, not the status badge colours: a badge
+ * sits behind text and needs a pale fill, a mark is the data and needs a
+ * saturated one. Both sets were checked for colour-vision separation on their
+ * own surface; the order below is the funnel order, with Offer between
+ * Interview and Rejected so green and red are never neighbours. Text never
+ * wears a series colour - the bar beside it carries the identity. */
+:root {
+  --series-applied: #1d4ed8;
+  --series-progress: #d97706;
+  --series-interview: #166534;
+  --series-offer: #7954bd;
+  --series-rejected: #c04454;
+  --series-neutral: #1d4ed8;
+}
+
+[data-theme='dark'] {
+  --series-applied: #3b82f6;
+  --series-progress: #d97706;
+  --series-interview: #10a37f;
+  --series-offer: #a855f7;
+  --series-rejected: #ef4444;
+  --series-neutral: #3b82f6;
+}
+
+.insights-range,
+.insights-grouping {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.insights-range-label,
+.insights-grouping-label {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.insights-range select,
+.insights-grouping select {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+/* Headline numbers */
+.insights-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.insights-stat { min-width: 0; margin: 0; padding: 16px; }
+
+.insights-stat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.insights-stat-head svg { color: var(--link); flex: none; }
+.insights-stat h2 { margin: 8px 0 0; font-size: 28px; }
+.insights-stat-detail { font-size: 12px; }
+.insights-stat[data-tone='warn'] { border-inline-start: 4px solid var(--series-progress); }
+
+/* Panels */
+.insights-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+
+.insights-panel { min-width: 0; padding: 16px; }
+
+.insights-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.insights-card-head h2 { margin: 0; }
+.insights-card-head > div { min-width: 0; }
+
+.insights-subhead {
+  margin: 16px 0 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.insights-subhead:first-of-type { margin-top: 0; }
+.insights-empty { font-size: 13px; }
+
+/* Bars: thin marks, a rounded data-end, square where they leave the baseline.
+ * Rows are separated by space, never by a border drawn round the fill. */
+.insights-bars { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
+
+.insights-bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 7rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.insights-bar-label {
+  overflow: hidden;
+  color: var(--secondary-text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insights-bar-track {
+  overflow: hidden;
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+  background: var(--disabled-bg);
+}
+
+.insights-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--series-neutral);
+}
+
+.insights-bar-fill[data-series='APPLIED'] { background: var(--series-applied); }
+.insights-bar-fill[data-series='IN_PROGRESS'] { background: var(--series-progress); }
+.insights-bar-fill[data-series='INTERVIEW'] { background: var(--series-interview); }
+.insights-bar-fill[data-series='OFFER'] { background: var(--series-offer); }
+.insights-bar-fill[data-series='REJECTED'] { background: var(--series-rejected); }
+/* The two state lists take amber, not red, for the state that needs attention:
+ * red beside green is the one pair a red-green reader cannot separate, and in
+ * these short lists the two would always be neighbours. Red stays in the
+ * pipeline, where Offer sits between the green and the red. */
+.insights-bar-fill[data-series='SCHEDULED'] { background: var(--series-applied); }
+.insights-bar-fill[data-series='COMPLETED'] { background: var(--series-interview); }
+.insights-bar-fill[data-series='CANCELLED'] { background: var(--series-progress); }
+.insights-bar-fill[data-series='OPEN'] { background: var(--series-applied); }
+.insights-bar-fill[data-series='OVERDUE'] { background: var(--series-progress); }
+
+.insights-bar-value { font-variant-numeric: tabular-nums; font-weight: 600; }
+.insights-bar-unit { color: var(--text-muted); font-weight: 400; }
+
+/* Momentum */
+.insights-momentum { padding: 16px; }
+
+.insights-momentum-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+
+.insights-momentum-steps { display: flex; gap: 4px; }
+.insights-momentum-steps .icon-btn:disabled { color: var(--disabled-text); cursor: default; }
+.insights-momentum-steps .icon-btn:disabled:hover { background: none; }
+
+.insights-momentum-total {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.insights-plot { position: relative; }
+.insights-columns { display: block; width: 100%; }
+.insights-axis { stroke: var(--line); stroke-width: 1; }
+
+.insights-column { outline: none; }
+.insights-column-hit { fill: transparent; }
+.insights-column-fill { fill: var(--series-neutral); }
+.insights-column:hover .insights-column-fill,
+.insights-column[data-active] .insights-column-fill { fill: var(--primary); }
+.insights-column:focus-visible .insights-column-fill { stroke: var(--focus); stroke-width: 2; }
+
+.insights-column-labels {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  text-align: center;
+}
+
+.insights-column-labels li { display: grid; gap: 2px; min-width: 0; }
+
+.insights-column-label {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insights-column-peak { font-size: 11px; font-weight: 700; }
+
+.insights-tooltip {
+  position: absolute;
+  top: -8px;
+  right: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 4px 12px #0f172a1f;
+  font-size: 13px;
+}
+
+.insights-tooltip strong { font-size: 15px; }
+.insights-tooltip-label { display: block; color: var(--text-muted); font-size: 11px; }
+
+.insights-table { margin-top: 16px; }
+.insights-table summary { color: var(--link); cursor: pointer; font-size: 13px; font-weight: 600; }
+.insights-table table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 13px; }
+.insights-table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.insights-table th, .insights-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.insights-table td { font-variant-numeric: tabular-nums; text-align: right; }
+
+@media (max-width: 1100px) {
+  .insights-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .insights-grid { grid-template-columns: minmax(0, 1fr); }
+}

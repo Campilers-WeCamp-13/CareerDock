@@ -1,0 +1,57 @@
+// Frontend option values for Job search insights (F09).
+// API field mapping belongs in the service layer (services/insightsApi.js).
+
+// The cohort window the API accepts. "all" has no start date.
+export const INSIGHT_RANGES = [
+  { value: '30', label: 'Last 30 days' },
+  { value: '60', label: 'Last 60 days' },
+  { value: '90', label: 'Last 90 days' },
+  { value: 'all', label: 'All time' },
+]
+
+export const DEFAULT_INSIGHT_RANGE = '60'
+
+// Momentum is grouped and paged in the frontend (the API returns one entry per
+// day). `size` is how many buckets a window shows: enough to read a trend, few
+// enough that every column keeps a label.
+export const MOMENTUM_GROUPINGS = [
+  { value: 'day', label: 'Day', size: 14 },
+  { value: 'week', label: 'Week', size: 12 },
+  { value: 'month', label: 'Month', size: 12 },
+  { value: 'year', label: 'Year', size: 6 },
+]
+
+export const DEFAULT_MOMENTUM_GROUPING = 'month'
+
+// The pipeline in funnel order, which is not the order the contract lists the
+// keys in: Offer sits between Interview and Rejected so the two hues that a
+// red-green reader cannot separate are never neighbours (see styles/insights.css).
+export const PIPELINE_STAGES = [
+  { key: 'APPLIED', label: 'Applied' },
+  { key: 'IN_PROGRESS', label: 'In Progress' },
+  { key: 'INTERVIEW', label: 'Interview' },
+  { key: 'OFFER', label: 'Offer' },
+  { key: 'REJECTED', label: 'Rejected' },
+]
+
+export const INTERVIEW_STATES = [
+  { key: 'SCHEDULED', label: 'Scheduled' },
+  { key: 'COMPLETED', label: 'Completed' },
+  { key: 'CANCELLED', label: 'Cancelled' },
+]
+
+export const FOLLOW_UP_STATES = [
+  { key: 'OPEN', label: 'Open' },
+  { key: 'OVERDUE', label: 'Overdue' },
+  { key: 'COMPLETED', label: 'Completed' },
+]
+
+// How many rows the API returns for the two "top" lists.
+export const BREAKDOWN_LIMIT = 8
+
+// Used when the notification settings endpoint has not answered: the contract's
+// own default for inactivityThresholdDays.
+export const DEFAULT_INACTIVITY_THRESHOLD_DAYS = 14
+
+// Insights read the same fixed GMT+7 calendar as the rest of the app.
+export const INSIGHT_OFFSET_MINUTES = 7 * 60
