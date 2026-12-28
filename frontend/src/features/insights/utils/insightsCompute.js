@@ -48,11 +48,12 @@ function topLabels(records, read) {
   return { items: sorted.slice(0, BREAKDOWN_LIMIT), total: sorted.length }
 }
 
-// `label = platform code, or platformOtherName for OTHER`, straight from the
-// contract. The display name for a code is the page's business, not this one's.
-const platformLabel = application => (application.platform === 'OTHER'
-  ? application.platformOtherName?.trim() || 'Other'
-  : application.platform)
+// "label = platform code. All custom platforms count together as OTHER, so a
+// bar matches GET /api/applications?platform=" - straight from the contract.
+// A typed-in platform name is not a label here: it would make a bar that the
+// applications filter cannot reproduce. The display name for a code is the
+// page's business, not this one's.
+const platformLabel = application => application.platform
 
 // A follow-up is overdue when it is pending and was due before today; the same
 // derivation the Follow-ups page uses, never a stored flag.

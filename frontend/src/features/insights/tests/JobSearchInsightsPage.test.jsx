@@ -21,7 +21,7 @@ const PAYLOAD = {
   followUpCompletion: { completed: 3, tracked: 5, percent: 60 },
   breakdown: {
     pipeline: { APPLIED: 6, IN_PROGRESS: 2, INTERVIEW: 2, OFFER: 1, REJECTED: 1 },
-    platforms: [{ label: 'LINKEDIN', count: 7 }, { label: 'VietnamWorks', count: 5 }],
+    platforms: [{ label: 'LINKEDIN', count: 7 }, { label: 'OTHER', count: 5 }],
     positions: [{ label: 'Backend Intern', count: 9 }],
     platformsTotal: 2,
     positionsTotal: 1,
@@ -120,9 +120,35 @@ describe('the insights page', () => {
       .toEqual(['6', '2', '2', '1', '1'])
 
     const platforms = within(screen.getByLabelText('Applications by platform'))
-    expect(platforms.getByRole('row', { name: /VietnamWorks/ })).toBeInTheDocument()
+    expect(platforms.getByRole('row', { name: /Other/ })).toBeInTheDocument()
     expect(within(screen.getByLabelText('Applications by position'))
       .getByRole('row', { name: /Backend Intern/ })).toBeInTheDocument()
+  })
+
+  // The API sends the code the contract defines; the reader should see the
+  // name the Applications page uses for it.
+  it('shows a platform under the name the rest of the app gives it', async () => {
+    getInsights.mockResolvedValue({
+      ...PAYLOAD,
+      breakdown: {
+        ...PAYLOAD.breakdown,
+        platforms: [
+          { label: 'LINKEDIN', count: 7 },
+          { label: 'TOPCV', count: 4 },
+          { label: 'ITVIEC', count: 2 },
+          { label: 'OTHER', count: 1 },
+          // Not a code this build knows: it is printed as it arrived.
+          { label: 'NEWBOARD', count: 1 },
+        ],
+      },
+    })
+    renderPage()
+    await screen.findByText('30 Oct 2026 \u2013 28 Dec 2026')
+
+    const platforms = within(screen.getByLabelText('Applications by platform'))
+    expect(platforms.getAllByRole('row').slice(1)
+      .map(row => row.textContent.replace(/\s*\(small sample\)/, '').replace(/\d+$/, '')))
+      .toEqual(['LinkedIn', 'TopCV', 'ITviec', 'Other', 'NEWBOARD'])
   })
 
   it('says how many rows were cut from a top list', async () => {

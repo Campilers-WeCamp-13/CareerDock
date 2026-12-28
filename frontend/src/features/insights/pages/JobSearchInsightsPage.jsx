@@ -12,6 +12,7 @@ import {
 } from '../insightsConstants'
 import { useInsights } from '../hooks/useInsights'
 import { formatDate } from '../../../shared/utils/formatDate'
+import { PLATFORMS, labelOf } from '../../applications/constants'
 
 // The sample workspace is mock-mode only and is fetched on click, so its data
 // never reaches a production bundle.
@@ -66,6 +67,11 @@ function rows(states, counts) {
     series: state.key,
   }))
 }
+
+// The API sends the platform code the contract defines; the reader sees the
+// name the Applications page gives it. An unknown code passes through as it is.
+const namePlatforms = rows =>
+  rows.map(row => ({ ...row, label: labelOf(PLATFORMS, row.label) }))
 
 // "Top 8 of 14 platforms" when the API cut the list, otherwise what the rows are.
 const listNote = (shown, total, noun, fallback) =>
@@ -211,7 +217,7 @@ function InsightsWorkspace({ user }) {
           </header>
           <InsightsBreakdownTable
             head="Platform"
-            items={breakdown.platforms}
+            items={namePlatforms(breakdown.platforms)}
             caption="Counted from the platform recorded on each application."
             empty="No applications in this period."
           />

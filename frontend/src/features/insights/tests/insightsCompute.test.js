@@ -136,17 +136,23 @@ describe('the breakdowns', () => {
     })
   })
 
-  it('names a platform by its code, and an "other" one by what the user typed', () => {
+  // "All custom platforms count together as OTHER, so a bar matches
+  // GET /api/applications?platform=": a bar labelled VietnamWorks would send
+  // the reader to a filter that cannot reproduce it.
+  it('labels a platform by its code and counts every custom one as OTHER', () => {
     const result = compute({
       applications: [
         application(1, { platform: 'TOPCV' }),
         application(2, { platform: 'OTHER', platformOtherName: ' VietnamWorks ' }),
-        application(3, { platform: 'OTHER', platformOtherName: '  ' }),
+        application(3, { platform: 'OTHER', platformOtherName: 'Glints' }),
+        application(4, { platform: 'OTHER', platformOtherName: '  ' }),
       ],
     })
-    expect(result.breakdown.platforms.map(row => row.label)).toEqual([
-      'Other', 'TOPCV', 'VietnamWorks',
+    expect(result.breakdown.platforms).toEqual([
+      { label: 'OTHER', count: 3 },
+      { label: 'TOPCV', count: 1 },
     ])
+    expect(result.breakdown.platformsTotal).toBe(2)
   })
 
   it('cuts the top lists to eight but reports how many there were', () => {

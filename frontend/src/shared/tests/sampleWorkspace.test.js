@@ -46,10 +46,13 @@ describe('the sample workspace', () => {
     for (const count of Object.values(pipeline)) expect(count).toBeGreaterThan(0)
   })
 
-  it('has more platforms and titles than the top lists hold, so the cut shows', () => {
+  // Platforms are one of four codes, so that list is never cut; job titles are
+  // free text, so they are what has to overflow for the "Top 8 of N" note.
+  it('uses every platform code, and more job titles than the top list holds', () => {
     const { breakdown } = insights()
-    expect(breakdown.platforms).toHaveLength(8)
-    expect(breakdown.platformsTotal).toBeGreaterThan(8)
+    expect(breakdown.platforms.map(row => row.label).sort())
+      .toEqual(['ITVIEC', 'LINKEDIN', 'OTHER', 'TOPCV'])
+    expect(breakdown.positions).toHaveLength(8)
     expect(breakdown.positionsTotal).toBeGreaterThan(8)
   })
 
