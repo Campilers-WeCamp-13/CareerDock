@@ -57,6 +57,18 @@ function validateListQuery(query = {}) {
     }
   }
 
+  let platform;
+  if (query.platform !== undefined && query.platform !== '') {
+    if (typeof query.platform !== 'string' || !PLATFORMS.includes(query.platform)) {
+      errors.push({
+        field: 'platform',
+        message: `Platform must be one of: ${PLATFORMS.join(', ')}`,
+      });
+    } else {
+      platform = query.platform;
+    }
+  }
+
   let appliedFrom;
   if (query.appliedFrom !== undefined && query.appliedFrom !== '') {
     const parsed = parsePastOrTodayDate(query.appliedFrom);
@@ -100,6 +112,7 @@ function validateListQuery(query = {}) {
   return {
     keyword,
     status,
+    platform,
     appliedFrom,
     appliedTo,
     page: pagination.page,
