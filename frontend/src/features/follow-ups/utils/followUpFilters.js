@@ -10,6 +10,17 @@ export const DEFAULT_FOLLOW_UP_FILTERS = {
   dueTo: '',
 }
 
+// The Kanban board's "Review follow-up" link arrives as ?application=<id>
+// (AC-KANB-04, 08). It cannot open this page's dialog from another feature, so
+// it hands over a filter instead, and anything else in the URL is ignored:
+// only this one is a documented way in.
+export function followUpFiltersFromSearch(params) {
+  const applicationId = params?.get?.('application')
+  return applicationId
+    ? { ...DEFAULT_FOLLOW_UP_FILTERS, applicationId }
+    : DEFAULT_FOLLOW_UP_FILTERS
+}
+
 export function hasActiveFollowUpFilters(filters) {
   return Object.keys(DEFAULT_FOLLOW_UP_FILTERS)
     .some(key => filters[key] !== DEFAULT_FOLLOW_UP_FILTERS[key])

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatFollowUpReminder, getDueFollowUpReminders } from '../utils/followUpReminders'
+import { followUpNotification, formatFollowUpReminder, getDueFollowUpReminders } from '../utils/followUpReminders'
 
 const DUE_END = Date.parse('2026-12-20T23:59:59.999+07:00')
 const base = { id: 1, title: 'Send thank-you email', dueDate: '2026-12-20', status: 'PENDING' }
@@ -90,6 +90,76 @@ describe('due follow-up reminders', () => {
     ], now)
     expect(reminders).toHaveLength(2)
     expect(reminders[0].end).toBeLessThan(reminders[1].end)
+  })
+})
+
+describe('overdue follow-ups', () => {
+  const kinds = (record, now) => due(record, now).map(reminder => reminder.kind)
+  const pending = { ...base, reminderMinutes: 1440 }
+  const NEXT_DAY = Date.parse('2026-12-21T00:00:00.000+07:00')
+
+  it('says nothing until the due day is over', () => {
+    expect(kinds(pending, DUE_END - 1)).toEqual(['before'])
+    expect(kinds(pending, DUE_END)).toEqual([])
+    expect(kinds(pending, DUE_END + 1)).toEqual(['overdue'])
+  })
+
+  it('keeps saying it while the task is still pending', () => {
+    expect(kinds(pending, NEXT_DAY + 7 * 24 * 60 * 60_000)).toEqual(['overdue'])
+  })
+
+  it.each(['COMPLETED', 'CANCELLED'])('drops the alert once the task is %s', status => {
+    expect(due({ ...pending, status }, NEXT_DAY)).toHaveLength(0)
+  })
+
+  it('respects an opt-out, like every other follow-up alert', () => {
+    expect(due({ ...pending, reminderMinutes: 0 }, NEXT_DAY)).toHaveLength(0)
+  })
+
+  it('delivers once per due moment, so a reschedule earns a new alert', () => {
+    const [first] = due(pending, NEXT_DAY)
+    const [again] = due(pending, NEXT_DAY + 60_000)
+    const [moved] = due({ ...pending, dueDate: '2026-12-18' }, NEXT_DAY)
+    expect(first.key).toBe(again.key)
+    expect(moved.key).not.toBe(first.key)
+  })
+
+  it('counts the days late', () => {
+    const [reminder] = due(pending, NEXT_DAY)
+    expect(formatFollowUpReminder(reminder, NEXT_DAY))
+      .toBe('Follow-up overdue by 1 day: Send thank-you email.')
+
+    const later = NEXT_DAY + 2 * 24 * 60 * 60_000
+    expect(formatFollowUpReminder(due(pending, later)[0], later))
+      .toBe('Follow-up overdue by 3 days: Send thank-you email.')
+  })
+
+  it('lets a task happening now jump the queue of tasks already missed', () => {
+    const now = Date.parse('2026-12-22T09:00:00+07:00')
+    const reminders = getDueFollowUpReminders([
+      { ...base, id: 1, dueDate: '2026-12-20', reminderMinutes: 1440 },
+      { ...base, id: 2, dueDate: '2026-12-22', reminderMinutes: 1440, title: 'Call the recruiter' },
+    ], now)
+    expect(reminders.map(reminder => reminder.kind)).toEqual(['before', 'overdue'])
+  })
+})
+
+describe('notification centre entries', () => {
+  it('turns a reminder into an entry the bell can keep', () => {
+    const [reminder] = due({ ...base, reminderMinutes: 1440 }, DUE_END - 1000)
+    const entry = followUpNotification(reminder, DUE_END - 1000)
+    expect(entry.id).toBe(`follow-up-${reminder.key}`)
+    expect(entry.kind).toBe('reminder')
+    expect(entry.title).toBe('Follow-up reminder')
+    expect(entry.meta).toBe('Due 20 Dec 2026')
+    expect(entry.target).toEqual({ kind: 'follow-up', id: 1 })
+  })
+
+  it('files an overdue task as a warning, not a heads-up', () => {
+    const now = Date.parse('2026-12-21T00:00:00.000+07:00')
+    const entry = followUpNotification(due({ ...base, reminderMinutes: 1440 }, now)[0], now)
+    expect(entry.kind).toBe('warning')
+    expect(entry.title).toBe('Follow-up overdue')
   })
 })
 

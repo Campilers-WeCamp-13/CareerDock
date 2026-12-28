@@ -1,0 +1,127 @@
+/* Notification centre: the bell, its unread indicator and the panel.
+   Geometry and type scale follow the Sprint 3 prototype. */
+
+.notification-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-bottom: 18px; }
+
+.notification-wrap { position: relative; display: inline-flex; flex: 0 0 auto; }
+
+.notification-bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.notification-bell:hover,
+.notification-bell[aria-expanded='true'] { border-color: var(--primary); background: var(--selected); color: var(--link); }
+
+/* The count is the indicator: a number, not only a colour, so it reads without
+   hue. aria-label on the button carries the same fact for a screen reader. */
+.notification-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+  background: var(--notification-badge);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.notification-popover {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(390px, calc(100vw - 48px));
+  max-height: min(560px, calc(100vh - 140px));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--popover-shadow);
+  overflow: hidden;
+}
+
+.notification-popover-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.notification-popover-head h2 { font-size: 15px; font-weight: 700; }
+.notification-popover-head .icon-btn:disabled { background: none; color: var(--disabled-text); cursor: not-allowed; }
+
+.notification-list { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+
+.notification-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.notification-item:last-child { border-bottom: 0; }
+.notification-item[data-unread] { background: var(--notification-unread-bg); }
+
+.notification-symbol {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--selected);
+  color: var(--link);
+}
+
+.notification-symbol[data-tone='warning'] {
+  border: 1px solid var(--warning-border);
+  background: var(--warning-bg);
+  color: var(--warning-symbol-text);
+}
+
+.notification-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.notification-copy strong { display: block; margin-bottom: 3px; font-size: 13px; font-weight: 600; }
+.notification-copy p { color: var(--text-muted); font-size: 12px; }
+.notification-copy small { color: var(--text-muted); font-size: 11px; }
+
+.notification-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; }
+
+.notification-meta .inline-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: underline;
+}
+
+.notification-unread { flex: 0 0 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--notification-badge); }
+
+.notification-empty { padding: 32px 18px; color: var(--text-muted); font-size: 13px; text-align: center; }
+
+@media (max-width: 700px) {
+  .notification-popover { width: min(390px, calc(100vw - 32px)); }
+}

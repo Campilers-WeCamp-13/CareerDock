@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, CalendarRange, CheckCircle2, ListTodo, Plus } from 'lucide-react'
-import { useOutletContext } from 'react-router-dom'
+import { useOutletContext, useSearchParams } from 'react-router-dom'
 
 import { useAuth } from '../../auth/hooks/useAuth'
 import { useFollowUpData } from '../hooks/useFollowUpData'
@@ -11,7 +11,7 @@ import FollowUpNotifications from '../components/FollowUpNotifications'
 import FollowUpTaskList from '../components/FollowUpTaskList'
 import OverdueFollowUps from '../components/OverdueFollowUps'
 import { getFollowUpScope } from '../services/followUpService'
-import { DEFAULT_FOLLOW_UP_FILTERS, filterFollowUps } from '../utils/followUpFilters'
+import { filterFollowUps, followUpFiltersFromSearch } from '../utils/followUpFilters'
 import { isFollowUpDraftUnchanged } from '../utils/followUpFormValues'
 import { calendarPeriodRange } from '../utils/followUpCalendar'
 import { getFollowUpToday } from '../utils/followUpDates'
@@ -64,7 +64,13 @@ function FollowUpWorkspace({ scope }) {
   const { data, loadError, retry, save, setStatus, remove } = useFollowUpData(scope)
   const [form, setForm] = useState(null)
   const [deleting, setDeleting] = useState(null)
-  const [filters, setFilters] = useState(DEFAULT_FOLLOW_UP_FILTERS)
+  // ?application=<id> is how the Kanban board's "Review follow-up" link arrives
+  // (AC-KANB-04, 08): the board cannot open this page's dialog across features,
+  // so it hands over a filter instead. Read once, as the starting filters --
+  // the user is free to change them from here, and clearing one should not be
+  // undone by the URL it was opened with.
+  const [params] = useSearchParams()
+  const [filters, setFilters] = useState(() => followUpFiltersFromSearch(params))
   const [now, setNow] = useState(Date.now)
   const [view, setView] = useState('month')
   const [anchor, setAnchor] = useState(() => getFollowUpToday())

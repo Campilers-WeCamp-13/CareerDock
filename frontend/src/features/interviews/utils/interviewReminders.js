@@ -1,5 +1,6 @@
 import { INTERVIEW_REMINDERS } from '../interviewConstants'
 import { toInterviewTimestamp } from './interviewDateTime'
+import { formatDate } from '../../../shared/utils/formatDate'
 
 const reminderOptions = new Set(INTERVIEW_REMINDERS.map(option => Number(option.value)))
 const MINUTE = 60_000
@@ -18,8 +19,11 @@ export function getDueInterviewReminders(records, now = Date.now()) {
     // Identical schedules are delivered once; rescheduling or changing the
     // selected reminder offset permits a new delivery.
     return [{
+      id: String(record.id),
       key: JSON.stringify([String(record.id), start, minutes]),
       start,
+      interviewDate: record.interviewDate,
+      interviewTime: record.interviewTime,
       round: record.round?.trim() || 'Interview',
     }]
   }).sort((a, b) => a.start - b.start || a.key.localeCompare(b.key))
@@ -40,4 +44,18 @@ export function formatInterviewReminder(reminder, now = Date.now()) {
     }
   }
   return `Upcoming interview: ${reminder.round} starts in ${time}.`
+}
+
+// The notification-centre entry for a reminder. Built from the reminder's own
+// key, which is already the rule for "the same alert at the same schedule", so
+// the centre keeps one entry per delivery however often a poll rediscovers it.
+export function interviewNotification(reminder, now = Date.now()) {
+  return {
+    id: `interview-${reminder.key}`,
+    kind: 'reminder',
+    title: 'Interview reminder',
+    body: formatInterviewReminder(reminder, now),
+    meta: `${formatDate(reminder.interviewDate)} at ${reminder.interviewTime}`,
+    target: { kind: 'interview', id: reminder.id },
+  }
 }

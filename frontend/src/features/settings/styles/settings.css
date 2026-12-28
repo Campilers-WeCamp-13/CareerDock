@@ -113,3 +113,50 @@
   width: 100%;
   padding-right: 48px;
 }
+
+/* The inactivity threshold: a label, a short number field with its unit, and
+   the Save that commits it. The field is narrow on purpose -- three digits is
+   the whole range -- so the row reads as one sentence. */
+.threshold-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.threshold-form > label {
+  font-weight: 600;
+}
+
+.threshold-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.threshold-row input {
+  width: 96px;
+}
+
+.threshold-form .subtitle,
+.threshold-form .field-error {
+  margin: 0;
+}
+
+/* The same warning tone the board card and the bell use, so the example looks
+   like what it is an example of. */
+.threshold-preview {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--warning-border);
+  border-radius: 10px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: 13px;
+}
+
+.threshold-preview b {
+  display: block;
+}
