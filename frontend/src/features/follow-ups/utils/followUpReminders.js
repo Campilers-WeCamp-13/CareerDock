@@ -4,12 +4,25 @@ import {
   FOLLOW_UP_REMINDERS,
 } from '../followUpConstants'
 import {
-  followUpDaysUntilDue, followUpDueAt, isValidFollowUpTime, toFollowUpTimestamp,
+  followUpDaysUntilDue, followUpDueAt, followUpDueEnd, isValidFollowUpTime,
+  toFollowUpTimestamp,
 } from './followUpDates'
+import { formatDate } from '../../../shared/utils/formatDate'
 
 const reminderOffsets = new Set(FOLLOW_UP_REMINDERS.map(option => Number(option.value)))
 const MINUTE = 60_000
 const DAY = FOLLOW_UP_DAY_OFFSET_MINUTES * MINUTE
+
+// How long an overdue alert stays deduplicated. Long enough that a task left
+// undone for weeks is not announced again every session, short enough that the
+// stored delivery list cannot grow without bound.
+const OVERDUE_DEDUPE_DAYS = 30
+
+// The hook delivers one alert per check, so the order here decides what a user
+// sees first. Something happening now outranks a warning, which outranks a task
+// that has already slipped: a backlog of overdue tasks must not delay the
+// appointment that starts in a minute.
+const KIND_ORDER = { due: 0, before: 1, overdue: 2 }
 
 // A reminder is eligible only while the task is still pending. The window
 // always closes at the due moment -- the appointment time when the task has
@@ -36,6 +49,7 @@ export function getDueFollowUpReminders(records, now = Date.now()) {
       : end - minutes * MINUTE
 
     const shared = {
+      id: String(record.id),
       end,
       dueDate: record.dueDate,
       dueTime: timed ? record.dueTime : null,
@@ -66,8 +80,25 @@ export function getDueFollowUpReminders(records, now = Date.now()) {
       }
     }
 
+    // Overdue: the due day has passed and the task is still pending. This is
+    // the one alert with no deadline of its own, because the work it names has
+    // not gone away -- it is delivered once per due moment, so rescheduling
+    // the task earns a new alert and polling earns none. A task set to "No
+    // reminder" stays silent here too: that choice opts out of being chased,
+    // not only of being warned early (the offset check above drops it).
+    const dayEnd = followUpDueEnd(record.dueDate)
+    if (dayEnd !== null && now > dayEnd) {
+      entries.push({
+        ...shared,
+        kind: 'overdue',
+        key: JSON.stringify([String(record.id), end, 'overdue']),
+        expiresAt: dayEnd + OVERDUE_DEDUPE_DAYS * DAY,
+      })
+    }
+
     return entries
-  }).sort((a, b) => a.end - b.end || a.key.localeCompare(b.key))
+  }).sort((a, b) =>
+    KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.end - b.end || a.key.localeCompare(b.key))
 }
 
 function countdown(remaining) {
@@ -93,6 +124,11 @@ export function formatFollowUpReminder(reminder, now = Date.now()) {
     return `Follow-up due now (${reminder.dueTime}): ${reminder.title}.`
   }
 
+  if (reminder.kind === 'overdue') {
+    const late = Math.abs(followUpDaysUntilDue(reminder.dueDate, now) ?? 0)
+    return `Follow-up overdue by ${late} ${late === 1 ? 'day' : 'days'}: ${reminder.title}.`
+  }
+
   // Hours and minutes are only worth reading out on the last day; further out,
   // and for a task with no time at all, the day itself is the useful part.
   const when = reminder.dueTime && reminder.end - now < DAY
@@ -102,4 +138,25 @@ export function formatFollowUpReminder(reminder, now = Date.now()) {
   return reminder.dueTime
     ? `Follow-up at ${reminder.dueTime} ${when}: ${reminder.title}.`
     : `Follow-up due ${when}: ${reminder.title}.`
+}
+
+// The notification-centre entry for a reminder. The reminder's own key is
+// already the rule for "the same alert", so the id is built from it: the centre
+// then stores one entry per alert for good, even across reloads, while the
+// hook's session list only stops it being toasted twice.
+export function followUpNotification(reminder, now = Date.now()) {
+  const overdue = reminder.kind === 'overdue'
+  const when = reminder.dueTime
+    ? `Due ${formatDate(reminder.dueDate)} at ${reminder.dueTime}`
+    : `Due ${formatDate(reminder.dueDate)}`
+
+  return {
+    id: `follow-up-${reminder.key}`,
+    // An overdue task is a warning about work left undone, not a heads-up.
+    kind: overdue ? 'warning' : 'reminder',
+    title: overdue ? 'Follow-up overdue' : 'Follow-up reminder',
+    body: formatFollowUpReminder(reminder, now),
+    meta: when,
+    target: { kind: 'follow-up', id: reminder.id },
+  }
 }

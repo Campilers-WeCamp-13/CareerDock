@@ -74,7 +74,7 @@ describe('Interview reminders in a protected workspace', () => {
     store([RECORD])
     open()
     await flush()
-    expect(showToast).toHaveBeenCalledExactlyOnceWith(MESSAGE)
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(MESSAGE, expect.objectContaining({ title: 'Interview reminder' }))
     await advance(30_000)
     await focus()
     expect(showToast).toHaveBeenCalledTimes(1)
@@ -87,7 +87,7 @@ describe('Interview reminders in a protected workspace', () => {
     await flush()
     expect(showToast).not.toHaveBeenCalled()
     await advance(5_000)
-    expect(showToast).toHaveBeenCalledExactlyOnceWith(MESSAGE)
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(MESSAGE, expect.objectContaining({ title: 'Interview reminder' }))
   })
 
   it('does not repeat after unmount and reload in the same tab', async () => {
@@ -175,7 +175,7 @@ describe('Interview reminders in a protected workspace', () => {
     open()
     await flush()
     expect(listInterviews).toHaveBeenCalledExactlyOnceWith(getInterviewScope(USER), { upcoming: true })
-    expect(showToast).toHaveBeenCalledExactlyOnceWith(MESSAGE)
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(MESSAGE, expect.objectContaining({ title: 'Interview reminder' }))
     await advance(29_999)
     expect(listInterviews).toHaveBeenCalledTimes(1)
     await advance(1)
@@ -188,10 +188,10 @@ describe('Interview reminders in a protected workspace', () => {
     store([{ ...RECORD, round: 'Other interview' }], OTHER)
     const view = open()
     await flush()
-    expect(showToast).toHaveBeenCalledExactlyOnceWith(MESSAGE)
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(MESSAGE, expect.objectContaining({ title: 'Interview reminder' }))
     view.rerender({ user: OTHER, enabled: true, paused: false, showToast })
     await flush()
-    expect(showToast).toHaveBeenLastCalledWith('Upcoming interview: Other interview starts in 5 minutes.')
+    expect(showToast).toHaveBeenLastCalledWith('Upcoming interview: Other interview starts in 5 minutes.', expect.any(Object))
     view.rerender({ user: USER, enabled: true, paused: false, showToast })
     await flush()
     expect(showToast).toHaveBeenCalledTimes(2)
@@ -234,7 +234,7 @@ describe('Interview reminders in a protected workspace', () => {
     store([RECORD])
     open()
     await flush()
-    expect(showToast).toHaveBeenCalledExactlyOnceWith(MESSAGE)
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(MESSAGE, expect.objectContaining({ title: 'Interview reminder' }))
   })
 
   it('deduplicates in memory even if saving delivery state fails', async () => {

@@ -12,8 +12,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
 import { useAuth } from '../../features/auth/hooks/useAuth'
+import { getUserIdentity } from '../../features/auth/utils/userIdentity'
 import { useInterviewReminders } from '../../features/interviews/hooks/useInterviewReminders'
 import { useFollowUpReminders } from '../../features/follow-ups/hooks/useFollowUpReminders'
+import { useInactivityWarnings } from '../../features/applications/hooks/useInactivityWarnings'
+import NotificationCenter from '../notifications/NotificationCenter'
+import { addNotification, buildNotificationScope } from '../notifications/notificationStore'
 
 import './dashboard-auth.css'
 
@@ -28,23 +32,33 @@ export default function DashboardLayout() {
     logoutError,
   } = useAuth()
 
-  const showToast = useCallback(message => {
+  const active = isAuthenticated && !isLoggingOut && !logoutError
+  const scope = active ? buildNotificationScope(user?.id, getUserIdentity(user)) : null
+
+  // Pages call this with a message alone; a reminder also passes the entry to
+  // keep. One call site for both means the bell can never miss an alert that
+  // was toasted, and the toast stays the only thing that interrupts.
+  const showToast = useCallback((message, notification) => {
+    if (notification) addNotification(scope, notification)
     setToast({ message })
-  }, [])
+  }, [scope])
 
   useInterviewReminders({
     user,
-    enabled: isAuthenticated && !isLoggingOut && !logoutError,
+    enabled: active,
     paused: Boolean(toast),
     showToast,
   })
 
   useFollowUpReminders({
     user,
-    enabled: isAuthenticated && !isLoggingOut && !logoutError,
+    enabled: active,
     paused: Boolean(toast),
     showToast,
   })
+
+  // Inactivity warnings go straight to the bell, so a toast does not pause them.
+  useInactivityWarnings({ scope, enabled: active })
 
   useEffect(() => {
     if (!toast) return
@@ -176,7 +190,16 @@ export default function DashboardLayout() {
               : 'Please retry logout to continue.'}
           </div>
         ) : (
-          <Outlet context={{ showToast }} />
+          <>
+            {/* The prototype injects the bell into each page's head actions.
+                One toolbar above the outlet puts it in the same place on every
+                page without every page having to know about it. */}
+            <div className="notification-toolbar">
+              <NotificationCenter scope={scope} />
+            </div>
+
+            <Outlet context={{ showToast }} />
+          </>
         )}
       </main>
 

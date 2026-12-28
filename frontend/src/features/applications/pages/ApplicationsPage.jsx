@@ -14,6 +14,9 @@ import DeleteApplicationDialog from '../components/DeleteApplicationDialog'
 import ApplicationFilterBar from '../components/ApplicationFilterBar'
 import ApplicationPagination from '../components/ApplicationPagination'
 
+import { DEFAULT_INACTIVITY_THRESHOLD_DAYS } from '../constants'
+import { applicationToday, awaitingApplications } from '../utils/applicationInactivity'
+
 import {
   INITIAL_FILTERS,
   normalizeKeyword,
@@ -25,6 +28,11 @@ import {
 import '../styles/applications.css'
 
 const SEARCH_DELAY = 300
+
+// GET /api/settings/notifications is agreed but not built yet (docs/api.md,
+// Sprint 3), so the board uses the contract's own default threshold. When the
+// endpoint ships, this is the single place the board reads it from.
+const INACTIVITY_THRESHOLD_DAYS = DEFAULT_INACTIVITY_THRESHOLD_DAYS
 
 function ApplicationSummary({ applications }) {
   const cards = [
@@ -70,6 +78,9 @@ export default function ApplicationsPage({ board = false }) {
   })
 
   const [page, setPage] = useState(1)
+
+  // Kanban only: show every card, or just the ones awaiting an update.
+  const [awaitingOnly, setAwaitingOnly] = useState(false)
 
   // Derived values.
   const errors = validateFilters(filters)
@@ -225,10 +236,16 @@ export default function ApplicationsPage({ board = false }) {
   }
 
   async function changeStatus(application, nextStatus) {
+    // The optimistic record carries the new statusUpdatedAt as well, because
+    // that is what the server sets on a status change. Without it the card
+    // would keep its awaiting mark until the reload answered, which reads as
+    // "I moved this and nothing happened".
+    const movedAt = new Date().toISOString()
+
     const updateRecords = (records) =>
       records.map((record) =>
         record.id === application.id
-          ? { ...record, status: nextStatus }
+          ? { ...record, status: nextStatus, statusUpdatedAt: movedAt }
           : record
       )
 
@@ -273,6 +290,14 @@ export default function ApplicationsPage({ board = false }) {
     onEdit: (application) => setForm({ application }),
     onDelete: setDeleting,
   }
+
+  // Awaiting is derived on every render, never stored: moving a card out of its
+  // stale state has to clear the mark in the same interaction that moved it.
+  const boardToday = applicationToday()
+
+  const awaiting = board
+    ? awaitingApplications(applications ?? [], INACTIVITY_THRESHOLD_DAYS, boardToday)
+    : []
 
   return (
     <>
@@ -340,10 +365,54 @@ export default function ApplicationsPage({ board = false }) {
             </button>
           </div>
         ) : (
-          <ApplicationBoard
-            applications={applications}
-            {...viewProps}
-          />
+          <>
+            <div
+              className="board-review"
+              role="group"
+              aria-label="Board review filter"
+            >
+              <button
+                type="button"
+                className="btn btn-secondary"
+                aria-pressed={!awaitingOnly}
+                onClick={() => setAwaitingOnly(false)}
+              >
+                All applications · {applications.length}
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-secondary"
+                aria-pressed={awaitingOnly}
+                onClick={() => setAwaitingOnly(true)}
+              >
+                Awaiting · {awaiting.length}
+              </button>
+
+              <p className="board-review-copy">
+                {awaitingOnly
+                  ? `Open applications with no recorded status change for ${INACTIVITY_THRESHOLD_DAYS}+ days, longest wait first.`
+                  : `Awaiting is a review filter, not a status. Threshold: ${INACTIVITY_THRESHOLD_DAYS} days.`}
+              </p>
+            </div>
+
+            {awaitingOnly && awaiting.length === 0 ? (
+              <div className="card state">
+                <h2>Nothing is waiting on you</h2>
+
+                <p>
+                  No open application has gone {INACTIVITY_THRESHOLD_DAYS} days
+                  without a recorded status change.
+                </p>
+              </div>
+            ) : (
+              <ApplicationBoard
+                applications={awaitingOnly ? awaiting : applications}
+                thresholdDays={INACTIVITY_THRESHOLD_DAYS}
+                {...viewProps}
+              />
+            )}
+          </>
         )
       ) : (
         <>

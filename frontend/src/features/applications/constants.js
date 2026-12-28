@@ -36,5 +36,16 @@ export const PLATFORM_CHOICES = [
 
 export const CURRENCIES = ['VND', 'USD'];
 
+// Inactivity detection (PRD module 8). Only an open application can go stale:
+// a rejection is an answer, and an offer is a result. Keep this list out of
+// STATUSES, which is the contract's enum and has no notion of "open".
+export const ACTIVE_STATUSES = ['APPLIED', 'IN_PROGRESS', 'INTERVIEW'];
+
+// The contract's own default and bounds for inactivityThresholdDays
+// (GET /api/settings/notifications). Used until that endpoint answers.
+export const DEFAULT_INACTIVITY_THRESHOLD_DAYS = 14;
+export const MIN_INACTIVITY_THRESHOLD_DAYS = 1;
+export const MAX_INACTIVITY_THRESHOLD_DAYS = 365;
+
 export const labelOf = (options, value) =>
   options.find((option) => option.value === value)?.label ?? value;
