@@ -5,6 +5,7 @@ export const APPLICATIONS_PER_PAGE = 5;
 export const INITIAL_FILTERS = {
   keyword: '',
   status: '',
+  platform: '',
   appliedFrom: '',
   appliedTo: '',
 };
@@ -19,6 +20,7 @@ export function hasActiveFilters(filters) {
   return Boolean(
     normalizeKeyword(filters.keyword) ||
     filters.status ||
+    filters.platform ||
     filters.appliedFrom ||
     filters.appliedTo
   );
