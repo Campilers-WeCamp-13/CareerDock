@@ -50,6 +50,26 @@ describe('follow-up task list', () => {
     expect(within(item).getByText('Nova Tech — Backend Intern')).toBeInTheDocument()
   })
 
+  // CDK-99: a task finished last week kept telling the reader to act on it,
+  // while the row's own styling already said it was done.
+  it('does not tell a completed task it is overdue', () => {
+    const done = { ...RECORD, dueDate: '2026-12-15', status: 'COMPLETED' }
+    renderList([done])
+
+    const item = screen.getByRole('listitem')
+    expect(within(item).queryByText(/Overdue/)).not.toBeInTheDocument()
+    expect(within(item).getByText('Due 5 days ago')).toBeInTheDocument()
+    expect(item).not.toHaveAttribute('data-overdue')
+  })
+
+  it('still says overdue while the task is pending', () => {
+    renderList([{ ...RECORD, dueDate: '2026-12-15' }])
+
+    const item = screen.getByRole('listitem')
+    expect(within(item).getByText('Overdue by 5 days')).toBeInTheDocument()
+    expect(item).toHaveAttribute('data-overdue')
+  })
+
   it('links each task to its detail page', () => {
     renderList([RECORD])
     expect(screen.getByRole('link', { name: /Send thank-you email/ }))

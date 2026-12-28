@@ -39,7 +39,7 @@ export default function FollowUpTaskItem({
               {timed ? `${record.dueDate} at ${record.dueTime}` : record.dueDate}
             </time>
             {' · '}
-            <span className="follow-up-item-due">{formatFollowUpDueLabel(record.dueDate, now)}</span>
+            <span className="follow-up-item-due">{formatFollowUpDueLabel(record, now)}</span>
           </span>
           {reminder && <span className="sub">Reminder {reminder.label}</span>}
         </div>
