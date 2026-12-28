@@ -22,14 +22,10 @@ const DAY = 86_400_000
 
 const key = scope => KEY_PREFIX + scope
 
-// One list per account, keyed the same way the interview and follow-up stores
-// key theirs, so two accounts on one browser never see each other's alerts.
-// Takes the pieces rather than the user object: this module stays free of any
-// feature import.
-export function buildNotificationScope(userId, identity) {
-  if (userId == null || typeof identity !== 'string' || !identity.trim()) return null
-  return encodeURIComponent(JSON.stringify([String(userId), identity.trim()]))
-}
+// One list per account. The scope is the account's, not the bell's -- the
+// threshold preference is stored under the same one -- so it is built in
+// shared/account and only named for notifications here, where callers look.
+export { buildAccountScope as buildNotificationScope } from '../account/accountScope'
 
 // useSyncExternalStore compares snapshots by reference, so every read of an
 // unchanged scope has to return the very same array. The cache is also what
@@ -55,12 +51,19 @@ function isNotification(item) {
 }
 
 // Newest first, expired entries dropped, never longer than the limit.
+//
+// Alerts found in the same check carry the same createdAt, so the second key
+// is what orders them: a producer sets sortKey to say which of its own alerts
+// matters most (BR-NT-07 asks for the longest-inactive application first).
+// Without one the id keeps the order stable rather than arbitrary.
 function tidy(items, now) {
   const oldest = now - NOTIFICATION_MAX_AGE_DAYS * DAY
   const seen = new Set()
   return items
     .filter(item => isNotification(item) && item.createdAt > oldest && !seen.has(item.id) && seen.add(item.id))
-    .sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id))
+    .sort((a, b) => b.createdAt - a.createdAt
+      || (b.sortKey ?? 0) - (a.sortKey ?? 0)
+      || a.id.localeCompare(b.id))
     .slice(0, NOTIFICATION_LIMIT)
 }
 
@@ -109,6 +112,26 @@ export function addNotification(scope, item, now = Date.now()) {
 
   save(scope, tidy([entry, ...current], now))
   return true
+}
+
+// The other half of addNotification: a producer that no longer stands behind
+// an alert takes it back. `owns` picks out the alerts this producer is
+// responsible for and `liveIds` is every one it would raise right now, so an
+// application whose status moved -- or that was deleted -- loses its awaiting
+// warning instead of sitting in the bell as a claim that is no longer true
+// (AC-NT-15). Alerts from other producers are never touched, and neither is a
+// read flag: only removal is at stake here.
+//
+// Returns how many were dropped, which is what a test asserts on.
+export function retainNotifications(scope, owns, liveIds, now = Date.now()) {
+  if (!scope || typeof owns !== 'function') return 0
+
+  const current = readNotifications(scope, now)
+  const keep = current.filter(item => !owns(item) || liveIds.has(item.id))
+  if (keep.length === current.length) return 0
+
+  save(scope, keep)
+  return current.length - keep.length
 }
 
 export function markAllNotificationsRead(scope, now = Date.now()) {

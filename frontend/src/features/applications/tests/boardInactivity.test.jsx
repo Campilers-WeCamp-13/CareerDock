@@ -141,3 +141,86 @@ test('the warning is filed under the application it is about', async () => {
   expect(await screen.findByRole('heading', { name: 'Orion Software' })).toBeInTheDocument()
   expect(bell).toHaveAccessibleName('Notifications, 2 unread')
 })
+
+// AC-NT-15: a warning is a claim about the record, so it cannot outlive it.
+test('the warning leaves the bell when the status is changed', async () => {
+  await ready()
+  const bell = screen.getByRole('button', { name: /^Notifications/ })
+  await waitFor(() => expect(bell).toHaveAccessibleName('Notifications, 3 unread'))
+
+  fireEvent.change(within(card('Acme Vietnam')).getByRole('combobox'), {
+    target: { value: 'IN_PROGRESS' },
+  })
+  await screen.findByText('Application status updated.')
+
+  await waitFor(() => expect(bell).toHaveAccessibleName('Notifications, 2 unread'))
+  fireEvent.click(bell)
+  expect(screen.queryByText(
+    'Backend Engineer at Acme Vietnam has no recorded status change for 19 days.',
+  )).not.toBeInTheDocument()
+  expect(screen.getAllByText('Awaiting application update')).toHaveLength(2)
+})
+
+test('the warning leaves the bell when the application is deleted', async () => {
+  await ready()
+  const bell = screen.getByRole('button', { name: /^Notifications/ })
+  await waitFor(() => expect(bell).toHaveAccessibleName('Notifications, 3 unread'))
+
+  fireEvent.click(within(card('Orion Software')).getByRole('button', { name: 'Delete Orion Software' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete application' }))
+  await screen.findByText('Application deleted.')
+
+  await waitFor(() => expect(bell).toHaveAccessibleName('Notifications, 2 unread'))
+  fireEvent.click(bell)
+  expect(screen.queryByText(
+    'Junior Developer at Orion Software has no recorded status change for 27 days.',
+  )).not.toBeInTheDocument()
+})
+
+// BR-NT-07: the bell leads with the application that has waited longest, not
+// with whichever one the check happened to look at last.
+test('lists the warnings longest wait first', async () => {
+  await ready()
+  const bell = screen.getByRole('button', { name: /^Notifications/ })
+  await waitFor(() => expect(bell).toHaveAccessibleName('Notifications, 3 unread'))
+
+  fireEvent.click(bell)
+  expect(screen.getAllByText(/has no recorded status change for/)
+    .map(node => node.textContent.match(/for (\d+) days/)[1]))
+    .toEqual(['27', '23', '19'])
+})
+
+// AC-KANB-02: the threshold is a choice, so the board says where it is made.
+test('points at the setting that decides the threshold', async () => {
+  await ready()
+  expect(review().getByRole('link', { name: 'Configure threshold' }))
+    .toHaveAttribute('href', '/settings')
+})
+
+test('measures against the threshold this account chose', async () => {
+  localStorage.setItem(
+    'careerdock.settings.inactivity-threshold.' + encodeURIComponent(JSON.stringify(['1', 'testuser'])),
+    '24',
+  )
+  await ready()
+
+  // Only the 27-day card clears 24 days; the 23-day and 19-day ones no longer do.
+  expect(review().getByRole('button', { name: 'Awaiting · 1' })).toBeInTheDocument()
+  expect(card('Orion Software')).toHaveAttribute('data-awaiting', 'true')
+  expect(card('Nova Tech')).not.toHaveAttribute('data-awaiting')
+  expect(card('Acme Vietnam')).not.toHaveAttribute('data-awaiting')
+  expect(screen.getByText(/Threshold: 24 days\./)).toBeInTheDocument()
+})
+
+// AC-KANB-04, 08: the mark says something is waiting, so the card offers the
+// one action that answers it.
+test('a marked card offers the follow-up it is asking for', async () => {
+  await ready()
+
+  const link = within(card('Acme Vietnam')).getByRole('link', { name: /Review the follow-up/ })
+  expect(link).toHaveTextContent('Review follow-up →')
+  expect(link).toHaveAttribute('href', '/follow-ups?application=1')
+
+  // An application nobody is waiting on is not asked about.
+  expect(within(card('Bluewave')).queryByText(/Review follow-up/)).not.toBeInTheDocument()
+})

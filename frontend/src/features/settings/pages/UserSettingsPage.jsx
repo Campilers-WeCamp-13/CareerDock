@@ -1,5 +1,6 @@
 import { useOutletContext } from 'react-router-dom'
 import AccountProfile from '../components/AccountProfile'
+import InactivityThresholdSetting from '../components/InactivityThresholdSetting'
 import { useAuth } from '../../auth/hooks/useAuth'
 import ThemeSwitch from '../../../shared/layouts/ThemeSwitch'
 
@@ -24,6 +25,8 @@ export default function UserSettingsPage() {
         <p className="subtitle">Choose how CareerDock looks on this device.</p>
         <ThemeSwitch variant="appearance" />
       </section>
+
+      <InactivityThresholdSetting key={`threshold-${user?.id}`} user={user} />
 
       <AccountProfile key={user?.id} user={user} updateAccount={updateAccount} showToast={showToast} />
     </>

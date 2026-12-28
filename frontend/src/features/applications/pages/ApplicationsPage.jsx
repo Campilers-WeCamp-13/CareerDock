@@ -1,6 +1,6 @@
 import { Plus, Layers, Clock, MessagesSquare, Award } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 
 import {
   listApplications,
@@ -14,8 +14,9 @@ import DeleteApplicationDialog from '../components/DeleteApplicationDialog'
 import ApplicationFilterBar from '../components/ApplicationFilterBar'
 import ApplicationPagination from '../components/ApplicationPagination'
 
-import { DEFAULT_INACTIVITY_THRESHOLD_DAYS } from '../constants'
 import { applicationToday, awaitingApplications } from '../utils/applicationInactivity'
+import { syncInactivityWarnings } from '../hooks/useInactivityWarnings'
+import { useInactivityThreshold } from '../../../shared/settings/useInactivityThreshold'
 
 import {
   INITIAL_FILTERS,
@@ -28,11 +29,6 @@ import {
 import '../styles/applications.css'
 
 const SEARCH_DELAY = 300
-
-// GET /api/settings/notifications is agreed but not built yet (docs/api.md,
-// Sprint 3), so the board uses the contract's own default threshold. When the
-// endpoint ships, this is the single place the board reads it from.
-const INACTIVITY_THRESHOLD_DAYS = DEFAULT_INACTIVITY_THRESHOLD_DAYS
 
 function ApplicationSummary({ applications }) {
   const cards = [
@@ -60,7 +56,12 @@ function ApplicationSummary({ applications }) {
 }
 
 export default function ApplicationsPage({ board = false }) {
-  const { showToast } = useOutletContext()
+  const { showToast, notificationScope } = useOutletContext()
+
+  // GET/PATCH /api/settings/notifications is agreed but not built yet
+  // (docs/api.md, Sprint 3), so the threshold is the frontend's own stored
+  // preference, written on the Settings page this board links to.
+  const [thresholdDays] = useInactivityThreshold(notificationScope)
 
   // Application data.
   const [applications, setApplications] = useState(null)
@@ -117,6 +118,16 @@ export default function ApplicationsPage({ board = false }) {
       active = false
     }
   }, [reloadKey])
+
+  // AC-NT-15: the bell has to agree with the board. `applications` is always
+  // the complete list -- filtering goes through searchResult -- so a warning
+  // retires here the moment its application stops awaiting an update, whether
+  // the status was changed (the optimistic record lands in this list at once)
+  // or the record was deleted (the reload drops it).
+  useEffect(() => {
+    if (!notificationScope || !applications) return
+    syncInactivityWarnings(notificationScope, applications, thresholdDays)
+  }, [notificationScope, applications, thresholdDays])
 
   // Search, status and date filtering through the API.
   useEffect(() => {
@@ -296,7 +307,7 @@ export default function ApplicationsPage({ board = false }) {
   const boardToday = applicationToday()
 
   const awaiting = board
-    ? awaitingApplications(applications ?? [], INACTIVITY_THRESHOLD_DAYS, boardToday)
+    ? awaitingApplications(applications ?? [], thresholdDays, boardToday)
     : []
 
   return (
@@ -391,9 +402,15 @@ export default function ApplicationsPage({ board = false }) {
 
               <p className="board-review-copy">
                 {awaitingOnly
-                  ? `Open applications with no recorded status change for ${INACTIVITY_THRESHOLD_DAYS}+ days, longest wait first.`
-                  : `Awaiting is a review filter, not a status. Threshold: ${INACTIVITY_THRESHOLD_DAYS} days.`}
+                  ? `Open applications with no recorded status change for ${thresholdDays}+ days, longest wait first.`
+                  : `Awaiting is a review filter, not a status. Threshold: ${thresholdDays} days.`}
               </p>
+
+              {/* AC-KANB-02: the number above is a choice, so the board says
+                * where it is made rather than reading as a fixed rule. */}
+              <Link className="inline-link board-review-settings" to="/settings">
+                Configure threshold
+              </Link>
             </div>
 
             {awaitingOnly && awaiting.length === 0 ? (
@@ -401,14 +418,14 @@ export default function ApplicationsPage({ board = false }) {
                 <h2>Nothing is waiting on you</h2>
 
                 <p>
-                  No open application has gone {INACTIVITY_THRESHOLD_DAYS} days
+                  No open application has gone {thresholdDays} days
                   without a recorded status change.
                 </p>
               </div>
             ) : (
               <ApplicationBoard
                 applications={awaitingOnly ? awaiting : applications}
-                thresholdDays={INACTIVITY_THRESHOLD_DAYS}
+                thresholdDays={thresholdDays}
                 {...viewProps}
               />
             )}

@@ -80,4 +80,4 @@ Changes to what is already built:
 
 Merge order for due time: backend first. It then accepts requests with or without `dueTime`, so the old frontend keeps saving (except the minute reminders).
 
-Done in the frontend, with no new endpoint: the Awaiting filter, the notification bell and its read/unread state (`localStorage`), the new interview and follow-up filters, and the sample workspace.
+Done in the frontend, with no new endpoint: the Awaiting filter, the notification bell and its read/unread state (`localStorage`), the inactivity threshold the Settings page writes (`localStorage`, the contract's own default of 14 days and bounds of 1-365, until `GET/PATCH /api/settings/notifications` answers), the new interview and follow-up filters, and the sample workspace.

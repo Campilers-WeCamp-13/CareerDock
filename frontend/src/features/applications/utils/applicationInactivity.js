@@ -1,9 +1,9 @@
-import {
-  ACTIVE_STATUSES,
-  DEFAULT_INACTIVITY_THRESHOLD_DAYS,
-  MAX_INACTIVITY_THRESHOLD_DAYS,
-  MIN_INACTIVITY_THRESHOLD_DAYS,
-} from '../constants';
+import { ACTIVE_STATUSES, DEFAULT_INACTIVITY_THRESHOLD_DAYS } from '../constants';
+// The bounds live with the stored preference, which owns them: a threshold is
+// only trusted inside them, and anything else reads as the default.
+import { normalizeInactivityThreshold } from '../../../shared/settings/inactivityThreshold';
+
+export { normalizeInactivityThreshold };
 
 // Inactivity detection for the Kanban board (PRD module 8).
 //
@@ -61,17 +61,6 @@ export function applicationInactiveDays(application, today = applicationToday())
   return Math.max(0, days);
 }
 
-// A threshold from outside the frontend is only trusted inside the contract's
-// own bounds; anything else falls back to the documented default.
-export function normalizeInactivityThreshold(value) {
-  const days = Number(value);
-  return Number.isInteger(days)
-    && days >= MIN_INACTIVITY_THRESHOLD_DAYS
-    && days <= MAX_INACTIVITY_THRESHOLD_DAYS
-    ? days
-    : DEFAULT_INACTIVITY_THRESHOLD_DAYS;
-}
-
 // "Awaiting" is a review verdict, not a status: it never changes the record,
 // and an application leaves the set the moment its status moves.
 export function isApplicationAwaiting(
@@ -119,16 +108,31 @@ export function formatInactivityWarning(application, today = applicationToday())
 // One alert per application per stale period. Keying on the day the clock
 // counts from means a status change retires the old alert and a later stall
 // raises a new one, while repeated polling raises nothing.
+const inactivityNotificationId = (application) =>
+  `application-${application.id}-awaiting-${applicationActivityDate(application)}`;
+
 export function inactivityNotification(application, today = applicationToday()) {
   const warning = formatInactivityWarning(application, today);
   if (warning === null) return null;
 
   return {
-    id: `application-${application.id}-awaiting-${applicationActivityDate(application)}`,
+    id: inactivityNotificationId(application),
     kind: 'warning',
+    // The bell shows the longest wait first, not the one found last
+    // (BR-NT-07). Every alert of one check shares a createdAt, so the day
+    // count is what breaks the tie.
+    sortKey: warning.days,
     title: warning.title,
     body: warning.body,
     meta: warning.meta,
     target: { kind: 'application', id: application.id },
   };
+}
+
+// Which stored alerts this producer owns, so it can take back the ones it
+// would no longer raise (see retainNotifications). Matching the id's shape is
+// enough: no other producer writes an id that looks like this.
+export function isInactivityNotification(item) {
+  return typeof item?.id === 'string'
+    && /^application-.+-awaiting-\d{4}-\d{2}-\d{2}$/.test(item.id);
 }

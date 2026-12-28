@@ -16,6 +16,7 @@ import { getUserIdentity } from '../../features/auth/utils/userIdentity'
 import { useInterviewReminders } from '../../features/interviews/hooks/useInterviewReminders'
 import { useFollowUpReminders } from '../../features/follow-ups/hooks/useFollowUpReminders'
 import { useInactivityWarnings } from '../../features/applications/hooks/useInactivityWarnings'
+import { useInactivityThreshold } from '../settings/useInactivityThreshold'
 import NotificationCenter from '../notifications/NotificationCenter'
 import { addNotification, buildNotificationScope } from '../notifications/notificationStore'
 
@@ -58,7 +59,11 @@ export default function DashboardLayout() {
   })
 
   // Inactivity warnings go straight to the bell, so a toast does not pause them.
-  useInactivityWarnings({ scope, enabled: active })
+  // One threshold for the whole session: the Settings page writes it, the poll
+  // below measures against it, and the board reads it from the same store.
+  const [thresholdDays] = useInactivityThreshold(scope)
+
+  useInactivityWarnings({ scope, enabled: active, thresholdDays })
 
   useEffect(() => {
     if (!toast) return
@@ -198,7 +203,7 @@ export default function DashboardLayout() {
               <NotificationCenter scope={scope} />
             </div>
 
-            <Outlet context={{ showToast }} />
+            <Outlet context={{ showToast, notificationScope: scope }} />
           </>
         )}
       </main>

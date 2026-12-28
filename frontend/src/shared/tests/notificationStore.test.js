@@ -7,6 +7,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   NOTIFICATION_LIMIT,
+  retainNotifications,
   NOTIFICATION_MAX_AGE_DAYS,
   readNotifications,
   resetNotificationCache,
@@ -137,5 +138,72 @@ describe('clearing', () => {
     clearNotifications(SCOPE)
     expect(readNotifications(SCOPE)).toHaveLength(0)
     expect(readNotifications(OTHER)).toHaveLength(1)
+  })
+})
+
+describe('retiring an alert the producer no longer stands behind', () => {
+  const owns = item => item.id.startsWith('application-')
+
+  it('drops the ones missing from the live set and keeps the rest', () => {
+    addNotification(SCOPE, entry('application-1-awaiting-2026-12-09'), NOW)
+    addNotification(SCOPE, entry('application-2-awaiting-2026-12-01'), NOW)
+    addNotification(SCOPE, entry('follow-up-7'), NOW)
+
+    const removed = retainNotifications(SCOPE, owns, new Set(['application-2-awaiting-2026-12-01']), NOW)
+
+    expect(removed).toBe(1)
+    expect(readNotifications(SCOPE, NOW).map(item => item.id))
+      .toEqual(['application-2-awaiting-2026-12-01', 'follow-up-7'])
+  })
+
+  it('never touches another producer, even with nothing live of its own', () => {
+    addNotification(SCOPE, entry('follow-up-7'), NOW)
+    addNotification(SCOPE, entry('interview-3'), NOW)
+
+    expect(retainNotifications(SCOPE, owns, new Set(), NOW)).toBe(0)
+    expect(readNotifications(SCOPE, NOW)).toHaveLength(2)
+  })
+
+  it('leaves the stored list alone when every owned alert is still live', () => {
+    addNotification(SCOPE, entry('application-1-awaiting-2026-12-09'), NOW)
+    const before = readNotifications(SCOPE, NOW)
+
+    expect(retainNotifications(SCOPE, owns, new Set(['application-1-awaiting-2026-12-09']), NOW)).toBe(0)
+    // The very same array: an unchanged snapshot must not re-render the bell.
+    expect(readNotifications(SCOPE, NOW)).toBe(before)
+  })
+
+  it('does nothing without a scope or a predicate', () => {
+    addNotification(SCOPE, entry('application-1-awaiting-2026-12-09'), NOW)
+    expect(retainNotifications(null, owns, new Set(), NOW)).toBe(0)
+    expect(retainNotifications(SCOPE, undefined, new Set(), NOW)).toBe(0)
+    expect(readNotifications(SCOPE, NOW)).toHaveLength(1)
+  })
+})
+
+// BR-NT-07: one check raises its alerts together, so createdAt cannot order
+// them. The producer says which matters most and the store honours it.
+describe('ordering alerts found in the same check', () => {
+  it('puts the highest sortKey first, whatever order they arrived in', () => {
+    addNotification(SCOPE, entry('application-1-awaiting-2026-12-20', { sortKey: 8 }), NOW)
+    addNotification(SCOPE, entry('application-2-awaiting-2026-12-01', { sortKey: 27 }), NOW)
+    addNotification(SCOPE, entry('application-3-awaiting-2026-12-10', { sortKey: 18 }), NOW)
+
+    expect(readNotifications(SCOPE, NOW).map(item => item.sortKey)).toEqual([27, 18, 8])
+  })
+
+  it('still puts a newer check above an older one, whatever it ranks', () => {
+    addNotification(SCOPE, entry('application-1-awaiting-2026-12-01', { sortKey: 27 }), NOW - DAY)
+    addNotification(SCOPE, entry('application-2-awaiting-2026-12-20', { sortKey: 8 }), NOW)
+
+    expect(readNotifications(SCOPE, NOW).map(item => item.sortKey)).toEqual([8, 27])
+  })
+
+  it('orders an alert without a sortKey as zero, never as missing', () => {
+    addNotification(SCOPE, entry('follow-up-7'), NOW)
+    addNotification(SCOPE, entry('application-1-awaiting-2026-12-01', { sortKey: 27 }), NOW)
+
+    expect(readNotifications(SCOPE, NOW).map(item => item.id))
+      .toEqual(['application-1-awaiting-2026-12-01', 'follow-up-7'])
   })
 })

@@ -1,5 +1,6 @@
 import { AlertTriangle } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { DEFAULT_INACTIVITY_THRESHOLD_DAYS, STATUSES } from '../constants'
 import { formatDate } from '../../../shared/utils/formatDate'
 import { platformText } from '../utils/platform'
@@ -13,6 +14,11 @@ import StatusSelect from './StatusSelect'
 // An open application with no recorded status change for thresholdDays or more
 // is marked awaiting (PRD module 8). The mark is a review prompt, not a stage:
 // the card keeps its column and its status, so nothing about the record changes.
+//
+// A marked card also offers the one action the prompt implies: chase it
+// (AC-KANB-04, 08). That opens the Follow-ups page filtered to this
+// application, where the task can be read or added, rather than reaching into
+// the follow-ups feature from here.
 export default function ApplicationBoard({
   applications,
   thresholdDays = DEFAULT_INACTIVITY_THRESHOLD_DAYS,
@@ -78,10 +84,19 @@ export default function ApplicationBoard({
                   <p className="sub">{platformText(application)}</p>
                   <p className="sub">{formatDate(application.appliedDate)}</p>
                   {awaiting && (
-                    <span className="awaiting-tag">
-                      <AlertTriangle size={13} aria-hidden="true" />
-                      {awaiting.tag}
-                    </span>
+                    <>
+                      <span className="awaiting-tag">
+                        <AlertTriangle size={13} aria-hidden="true" />
+                        {awaiting.tag}
+                      </span>
+                      <Link
+                        className="inline-link awaiting-follow"
+                        to={`/follow-ups?application=${application.id}`}
+                        aria-label={`Review the follow-up for ${application.jobTitle} at ${application.companyName}`}
+                      >
+                        Review follow-up →
+                      </Link>
+                    </>
                   )}
                   <StatusSelect
                     application={application}

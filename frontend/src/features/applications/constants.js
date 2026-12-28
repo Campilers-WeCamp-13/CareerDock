@@ -42,10 +42,14 @@ export const CURRENCIES = ['VND', 'USD'];
 export const ACTIVE_STATUSES = ['APPLIED', 'IN_PROGRESS', 'INTERVIEW'];
 
 // The contract's own default and bounds for inactivityThresholdDays
-// (GET /api/settings/notifications). Used until that endpoint answers.
-export const DEFAULT_INACTIVITY_THRESHOLD_DAYS = 14;
-export const MIN_INACTIVITY_THRESHOLD_DAYS = 1;
-export const MAX_INACTIVITY_THRESHOLD_DAYS = 365;
+// (GET /api/settings/notifications). The value itself is a stored preference
+// the Settings page writes and this board reads, so it lives in shared/ and is
+// only re-exported here, where the rest of the feature already looks.
+export {
+  DEFAULT_INACTIVITY_THRESHOLD_DAYS,
+  MAX_INACTIVITY_THRESHOLD_DAYS,
+  MIN_INACTIVITY_THRESHOLD_DAYS,
+} from '../../shared/settings/inactivityThreshold';
 
 export const labelOf = (options, value) =>
   options.find((option) => option.value === value)?.label ?? value;
