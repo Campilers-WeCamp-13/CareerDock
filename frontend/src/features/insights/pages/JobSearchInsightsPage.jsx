@@ -1,14 +1,16 @@
 import {
-  BriefcaseBusiness, CalendarCheck, Clock, ListChecks, Trophy,
+  BriefcaseBusiness, CalendarCheck, ListChecks, Trophy,
 } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../../auth/hooks/useAuth'
 import InsightsBarList from '../components/InsightsBarList'
-import InsightsBreakdownTable from '../components/InsightsBreakdownTable'
 import InsightsStat from '../components/InsightsStat'
 import MomentumChart from '../components/MomentumChart'
 import {
-  FOLLOW_UP_STATES, INSIGHT_RANGES, INTERVIEW_STATES, PIPELINE_STAGES,
+  BREAKDOWN_DIMENSIONS, DEFAULT_BREAKDOWN_DIMENSION, FOLLOW_UP_STATES, INSIGHT_RANGES,
+  INTERVIEW_STATES, PIPELINE_STAGES, SMALL_SAMPLE_LIMIT,
 } from '../insightsConstants'
 import { useInsights } from '../hooks/useInsights'
 import { formatDate } from '../../../shared/utils/formatDate'
@@ -69,16 +71,66 @@ function rows(states, counts) {
 }
 
 // The API sends the platform code the contract defines; the reader sees the
-// name the Applications page gives it. An unknown code passes through as it is.
-const namePlatforms = rows =>
-  rows.map(row => ({ ...row, label: labelOf(PLATFORMS, row.label) }))
+// name the Applications page gives it, and the link back carries the code.
+// An unknown code passes through as it is.
+const platformRows = rows => rows.map(row => ({
+  key: row.label,
+  label: labelOf(PLATFORMS, row.label),
+  count: row.count,
+}))
+
+const positionRows = rows => rows.map(row => ({
+  key: row.label,
+  label: row.label,
+  count: row.count,
+}))
 
 // "Top 8 of 14 platforms" when the API cut the list, otherwise what the rows are.
 const listNote = (shown, total, noun, fallback) =>
   (total > shown ? `Top ${shown} of ${total} ${noun}` : fallback)
 
+// A row under three applications is too small to read a rate into, so the
+// caption says so rather than letting the bars imply one.
+const smallSampleNote = rows =>
+  (rows.some(row => row.count < SMALL_SAMPLE_LIMIT)
+    ? ` A row under ${SMALL_SAMPLE_LIMIT} applications is a small sample.`
+    : '')
+
+// Everything the breakdown panel needs for one dimension: the rows, what the
+// subtitle says about them, and the Applications filter a bar opens.
+function breakdownView(dimension, breakdown) {
+  const option = BREAKDOWN_DIMENSIONS.find(item => item.value === dimension)
+    ?? BREAKDOWN_DIMENSIONS[0]
+
+  if (option.value === 'position') {
+    const rows = positionRows(breakdown.positions)
+    return {
+      ...option,
+      rows,
+      note: listNote(rows.length, breakdown.positionsTotal, option.noun,
+        'Grouped by recorded job title, ignoring capitalization'),
+      caption: 'Different titles are not automatically grouped into the same role,'
+        + ' and a bar opens the applications whose title matches it.'
+        + smallSampleNote(rows),
+    }
+  }
+
+  const rows = platformRows(breakdown.platforms)
+  return {
+    ...option,
+    rows,
+    note: listNote(rows.length, breakdown.platformsTotal, option.noun,
+      'By the platform recorded on each application'),
+    caption: 'Counted from the platform recorded on each application;'
+      + ' every custom platform counts as Other.'
+      + smallSampleNote(rows),
+  }
+}
+
 function InsightsWorkspace({ user }) {
   const { range, setRange, data, loadError, retry } = useInsights(user)
+  const [dimension, setDimension] = useState(DEFAULT_BREAKDOWN_DIMENSION)
+  const navigate = useNavigate()
 
   // Replacing the mock stores throws away whatever is in them, so it asks.
   async function loadSample() {
@@ -116,6 +168,8 @@ function InsightsWorkspace({ user }) {
   }
 
   const { awaiting, breakdown, followUpCompletion, offers } = data
+
+  const current = breakdownView(dimension, breakdown)
   const cohortLabel = data.from
     ? `${formatDate(data.from)} – ${formatDate(data.to)}`
     : 'All recorded applications'
@@ -158,13 +212,6 @@ function InsightsWorkspace({ user }) {
           detail={`${followUpCompletion.completed} of ${followUpCompletion.tracked} tracked tasks in cohort`}
           Icon={ListChecks}
         />
-        <InsightsStat
-          label="Awaiting update"
-          value={awaiting.count}
-          detail={`No recorded change for ${awaiting.thresholdDays}+ days`}
-          Icon={Clock}
-          tone={awaiting.count > 0 ? 'warn' : undefined}
-        />
       </section>
 
       <div className="insights-grid">
@@ -185,6 +232,8 @@ function InsightsWorkspace({ user }) {
               series: stage.key,
             }))}
             empty="No applications in this period."
+            onSelect={stage => navigate(`/applications?status=${stage.key}`)}
+            selectLabel={label => `Show ${label} applications`}
           />
           <p className="insights-caption">
             Each record appears once at its current status; no inferred stage conversion.
@@ -194,58 +243,57 @@ function InsightsWorkspace({ user }) {
               {plural(awaiting.count, 'ongoing application')} in this cohort
             </b>{' '}
             {awaiting.count === 1 ? 'has' : 'have'} no recorded status change for at least{' '}
-            {awaiting.thresholdDays} days. This does not prove rejection.
+            {awaiting.thresholdDays} days. This does not prove rejection.{' '}
+            <Link className="insights-link" to="/board?awaiting=1">
+              Review all Awaiting in Kanban →
+            </Link>
           </p>
         </section>
 
+        {/* AC-INS-11, 12, 16: one breakdown, the dimension chosen from the
+          * dropdown, each bar a way into the list it stands for. Two panels
+          * side by side asked the reader to compare counts that are not
+          * comparable; one panel asks what they want to break the cohort by. */}
         <section
           className="insights-panel insights-panel-wide"
-          aria-labelledby="insights-platforms-title"
+          aria-labelledby="insights-breakdown-title"
         >
           <header className="insights-card-head">
             <div>
-              <h2 id="insights-platforms-title">Applications by platform</h2>
-              <p className="subtitle">
-                {listNote(
-                  breakdown.platforms.length,
-                  breakdown.platformsTotal,
-                  'platforms',
-                  'By the platform recorded on each application',
-                )}
-              </p>
+              <h2 id="insights-breakdown-title">Breakdown</h2>
+              <p className="subtitle">{current.note}</p>
+            </div>
+            <div className="insights-momentum-controls">
+              <div className="insights-controls">
+                <label htmlFor="insights-breakdown">Break down by</label>
+                <select
+                  id="insights-breakdown"
+                  value={dimension}
+                  onChange={event => setDimension(event.target.value)}
+                >
+                  {BREAKDOWN_DIMENSIONS.map(option => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => navigate('/applications')}
+              >
+                All applications
+              </button>
             </div>
           </header>
-          <InsightsBreakdownTable
-            head="Platform"
-            items={namePlatforms(breakdown.platforms)}
-            caption="Counted from the platform recorded on each application."
-            empty="No applications in this period."
-          />
-        </section>
 
-        <section
-          className="insights-panel insights-panel-wide"
-          aria-labelledby="insights-positions-title"
-        >
-          <header className="insights-card-head">
-            <div>
-              <h2 id="insights-positions-title">Applications by position</h2>
-              <p className="subtitle">
-                {listNote(
-                  breakdown.positions.length,
-                  breakdown.positionsTotal,
-                  'job titles',
-                  'Grouped by recorded job title, ignoring capitalization',
-                )}
-              </p>
-            </div>
-          </header>
-          <InsightsBreakdownTable
-            head="Position"
-            items={breakdown.positions}
-            caption="Different titles are not automatically grouped into the same role, and a small sample is not evidence of fit."
+          <InsightsBarList
+            items={current.rows}
             empty="No applications in this period."
+            onSelect={row => navigate(`/applications?${current.filter}=${encodeURIComponent(row.key)}`)}
+            selectLabel={label => `Show applications for ${label}`}
           />
+
+          <p className="insights-caption">{current.caption}</p>
         </section>
 
         <section className="insights-panel" aria-labelledby="insights-interviews-title">

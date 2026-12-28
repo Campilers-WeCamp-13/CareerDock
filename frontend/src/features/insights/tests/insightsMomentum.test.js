@@ -38,9 +38,35 @@ describe('grouping', () => {
     ])
   })
 
-  it('invents no empty bucket for a stretch with nothing recorded', () => {
+  // AC-INS-08: a period with nothing recorded is a zero, not a gap. Leaving it
+  // out would draw a flat line across a pause and read as steady activity.
+  it('fills a stretch with nothing recorded with zeros', () => {
     const grouped = groupMomentum([entry('2026-09-10'), entry('2026-12-10')], 'month')
-    expect(grouped.map(bucket => bucket.start)).toEqual(['2026-09-01', '2026-12-01'])
+    expect(grouped).toEqual([
+      { start: '2026-09-01', count: 1 },
+      { start: '2026-10-01', count: 0 },
+      { start: '2026-11-01', count: 0 },
+      { start: '2026-12-01', count: 1 },
+    ])
+  })
+
+  it('steps a period correctly across a year boundary', () => {
+    const grouped = groupMomentum([entry('2026-12-10'), entry('2027-02-10')], 'month')
+    expect(grouped.map(bucket => bucket.start))
+      .toEqual(['2026-12-01', '2027-01-01', '2027-02-01'])
+  })
+
+  it.each([
+    ['day', ['2026-12-28', '2026-12-29', '2026-12-30']],
+    ['week', ['2026-12-28', '2027-01-04']],
+    ['year', ['2026-01-01', '2027-01-01']],
+  ])('fills %s periods without a gap', (grouping, expected) => {
+    const grouped = groupMomentum(
+      [entry(grouping === 'year' ? '2026-03-10' : '2026-12-28'),
+        entry(grouping === 'day' ? '2026-12-30' : grouping === 'week' ? '2027-01-05' : '2027-06-10')],
+      grouping,
+    )
+    expect(grouped.map(bucket => bucket.start)).toEqual(expected)
   })
 
   it.each([null, undefined, [{}], [entry('nope')], [{ date: '2026-12-10', count: 'two' }]])(
@@ -60,9 +86,10 @@ describe('the window', () => {
 
   it('shows the most recent buckets first, newest last in the window', () => {
     const window = momentumWindow(forty, 'day')
-    expect(window.items).toHaveLength(14)
+    // AC-INS-07: a day window is 30 periods.
+    expect(window.items).toHaveLength(30)
     expect(window.items.at(-1).start).toBe('2026-12-28')
-    expect(window.items[0].start).toBe('2026-12-15')
+    expect(window.items[0].start).toBe('2026-11-29')
     expect(window.offset).toBe(0)
     expect(window.hasNewer).toBe(false)
     expect(window.hasOlder).toBe(true)
@@ -70,8 +97,8 @@ describe('the window', () => {
 
   it('steps back a whole window at a time', () => {
     const window = momentumWindow(forty, 'day', 1)
-    expect(window.items.at(-1).start).toBe('2026-12-14')
-    expect(window.items[0].start).toBe('2026-12-01')
+    expect(window.items.at(-1).start).toBe('2026-11-28')
+    expect(window.items[0].start).toBe('2026-11-19')
     expect(window.hasNewer).toBe(true)
   })
 

@@ -1,19 +1,25 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { MOMENTUM_GROUPINGS } from '../insightsConstants'
+import { DEFAULT_MOMENTUM_GROUPING, MOMENTUM_GROUPINGS } from '../insightsConstants'
 import {
   momentumBucketLabel, momentumBucketTitle, momentumPace, momentumWindow,
 } from '../utils/insightsMomentum'
 
-// Columns, because this is change over time and the reader compares one period
-// with the next. One series, so there is no legend: the heading says what is
-// plotted. The peak is labelled directly and every value is in the table view,
-// so the tooltip only ever saves a click.
-const VIEW_HEIGHT = 160
-const COLUMN_MAX = 24
+// A line, because this is one quantity over evenly spaced periods and the
+// reader follows its shape rather than comparing two columns (AC-INS-08).
+// One series, so there is no legend: the heading says what is plotted. Every
+// period is a real point, zeros included, so a pause in the search shows as a
+// dip to the axis instead of a gap the line would smooth over.
+//
+// The plot is HTML positioned over an SVG line: the line stretches with the
+// panel, the points do not, so a marker stays round at any width.
+const PLOT_HEIGHT = 170
+
+// Labels thin out rather than overlap; a 30-day window cannot carry 30 of them.
+const MAX_LABELS = 8
 
 export default function MomentumChart({ entries, today }) {
-  const [grouping, setGrouping] = useState('month')
+  const [grouping, setGrouping] = useState(DEFAULT_MOMENTUM_GROUPING)
   const [offset, setOffset] = useState(0)
   const [active, setActive] = useState(null)
 
@@ -23,8 +29,8 @@ export default function MomentumChart({ entries, today }) {
   const pace = today ? momentumPace(entries, today) : null
   const { items, peak } = window
   // A flat row of ones should not look like a full-height wall, so the axis
-  // keeps a little headroom above the tallest column.
-  const top = Math.max(peak + (peak > 0 ? 1 : 1), 2)
+  // keeps a little headroom above the tallest point.
+  const top = Math.max(peak + 1, 2)
 
   function changeGrouping(next) {
     setGrouping(next)
@@ -38,6 +44,11 @@ export default function MomentumChart({ entries, today }) {
   }
 
   const activeBucket = items.find(item => item.start === active)
+  const labelEvery = Math.ceil(items.length / MAX_LABELS)
+
+  // Percentages, so the plot keeps its shape at any panel width.
+  const xOf = index => (items.length < 2 ? 50 : (index / (items.length - 1)) * 100)
+  const yOf = count => (count / top) * 100
 
   return (
     <section className="insights-panel insights-momentum" aria-labelledby="insights-momentum-title">
@@ -103,28 +114,65 @@ export default function MomentumChart({ entries, today }) {
                 </span>
               </p>
             )}
-            <svg
-              className="insights-columns"
-              viewBox={`0 0 ${items.length * 48} ${VIEW_HEIGHT}`}
-              preserveAspectRatio="none"
-              role="presentation"
-              style={{ height: VIEW_HEIGHT }}
-            >
-              <line
-                className="insights-axis"
-                x1="0"
-                y1={VIEW_HEIGHT - 0.5}
-                x2={items.length * 48}
-                y2={VIEW_HEIGHT - 0.5}
-              />
-              {items.map((bucket, index) => {
-                const height = Math.round((bucket.count / top) * (VIEW_HEIGHT - 8))
-                const slot = index * 48
-                return (
-                  <g
+
+            <div className="insights-line-plot" style={{ height: PLOT_HEIGHT }}>
+              <div className="insights-line-area">
+                <svg
+                  className="insights-line-svg"
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  role="presentation"
+                >
+                  <line className="insights-axis" x1="0" y1="100" x2="100" y2="100" />
+                  <polyline
+                    className="insights-line-path"
+                    vectorEffect="non-scaling-stroke"
+                    points={items.map((bucket, index) =>
+                      `${xOf(index)},${100 - yOf(bucket.count)}`).join(' ')}
+                  />
+                </svg>
+
+                {activeBucket && (
+                  <span
+                    className="insights-crosshair"
+                    style={{ left: `${xOf(items.indexOf(activeBucket))}%` }}
+                    aria-hidden="true"
+                  />
+                )}
+
+                {items.map((bucket, index) => (
+                  <span
                     key={bucket.start}
-                    className="insights-column"
+                    className="insights-point"
                     data-active={bucket.start === active || undefined}
+                    style={{ left: `${xOf(index)}%`, bottom: `${yOf(bucket.count)}%` }}
+                    aria-hidden="true"
+                  />
+                ))}
+
+                {/* The busiest period is labelled on the plot, so the one value
+                  * worth reading off it needs no hover and no table. */}
+                {peak > 0 && (
+                  <span
+                    className="insights-column-peak"
+                    style={{
+                      left: `${xOf(items.findIndex(bucket => bucket.count === peak))}%`,
+                      bottom: `${yOf(peak)}%`,
+                    }}
+                  >
+                    {peak}
+                  </span>
+                )}
+
+                {/* The hit target is a whole slot of the plot, not the 8px dot. */}
+                {items.map((bucket, index) => (
+                  <span
+                    key={bucket.start}
+                    className="insights-point-hit"
+                    style={{
+                      left: `${xOf(index)}%`,
+                      width: `${items.length < 2 ? 100 : 100 / (items.length - 1)}%`,
+                    }}
                     tabIndex={0}
                     role="img"
                     aria-label={`${momentumBucketTitle(bucket.start, grouping)}: ${bucket.count} ${bucket.count === 1 ? 'application' : 'applications'}`}
@@ -132,29 +180,18 @@ export default function MomentumChart({ entries, today }) {
                     onPointerLeave={() => setActive(current => (current === bucket.start ? null : current))}
                     onFocus={() => setActive(bucket.start)}
                     onBlur={() => setActive(current => (current === bucket.start ? null : current))}
-                  >
-                    {/* The hit target is the whole slot, not the painted column. */}
-                    <rect className="insights-column-hit" x={slot} y="0" width="48" height={VIEW_HEIGHT} />
-                    <rect
-                      className="insights-column-fill"
-                      x={slot + (48 - COLUMN_MAX) / 2}
-                      y={VIEW_HEIGHT - height}
-                      width={COLUMN_MAX}
-                      height={Math.max(height, bucket.count > 0 ? 2 : 0)}
-                      rx="4"
-                    />
-                  </g>
-                )
-              })}
-            </svg>
-            <ol className="insights-column-labels">
-              {items.map(bucket => (
-                <li key={bucket.start}>
-                  <span className="insights-column-label">
-                    {momentumBucketLabel(bucket.start, grouping)}
-                  </span>
-                  {bucket.count === peak && peak > 0 && (
-                    <span className="insights-column-peak">{bucket.count}</span>
+                  />
+                ))}
+              </div>
+            </div>
+
+            <ol className="insights-line-labels">
+              {items.map((bucket, index) => (
+                <li key={bucket.start} style={{ left: `${xOf(index)}%` }}>
+                  {(index % labelEvery === 0 || index === items.length - 1) && (
+                    <span className="insights-column-label">
+                      {momentumBucketLabel(bucket.start, grouping)}
+                    </span>
                   )}
                 </li>
               ))}

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 
 import { AuthContext } from '../../auth/context/AuthContext'
 import JobSearchInsightsPage from '../pages/JobSearchInsightsPage'
@@ -10,6 +10,13 @@ import { getInsights } from '../services/insightsService'
 vi.mock('../services/insightsService', () => ({ getInsights: vi.fn() }))
 
 const USER = { id: 1, email: 'tester@example.com' }
+
+// A bar is a way into the filtered list, so the tests have to see where a click
+// went. Rendering the probe beside the page is enough: nothing here routes.
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid="location">{location.pathname + location.search}</output>
+}
 
 const PAYLOAD = {
   range: '60',
@@ -47,6 +54,7 @@ function renderPage(user = USER) {
     <AuthContext.Provider value={{ user }}>
       <MemoryRouter>
         <JobSearchInsightsPage />
+        <LocationProbe />
       </MemoryRouter>
     </AuthContext.Provider>,
   )
@@ -72,8 +80,6 @@ describe('the insights page', () => {
     expect(stat('Current offers').getByText('8% of selected applications')).toBeInTheDocument()
     expect(stat('Follow-up completion').getByRole('heading')).toHaveTextContent('60%')
     expect(stat('Follow-up completion').getByText('3 of 5 tracked tasks in cohort'))
-      .toBeInTheDocument()
-    expect(stat('Awaiting update').getByText('No recorded change for 14+ days'))
       .toBeInTheDocument()
   })
 
@@ -109,7 +115,7 @@ describe('the insights page', () => {
     expect(stat('Follow-up completion').getByRole('heading')).toHaveTextContent('—')
   })
 
-  it('breaks the cohort down by stage, platform and job title', async () => {
+  it('breaks the cohort down by stage, and by the chosen dimension', async () => {
     renderPage()
     await screen.findByText('30 Oct 2026 – 28 Dec 2026')
 
@@ -119,10 +125,16 @@ describe('the insights page', () => {
     expect(pipeline.getAllByRole('listitem').map(row => row.textContent.replace(/\D+/g, '')))
       .toEqual(['6', '2', '2', '1', '1'])
 
-    const platforms = within(screen.getByLabelText('Applications by platform'))
-    expect(platforms.getByRole('row', { name: /Other/ })).toBeInTheDocument()
-    expect(within(screen.getByLabelText('Applications by position'))
-      .getByRole('row', { name: /Backend Intern/ })).toBeInTheDocument()
+    // One panel, not two: the dropdown picks what the bars count (AC-INS-11).
+    const chooser = screen.getByRole('combobox', { name: 'Break down by' })
+    expect(chooser).toHaveValue('platform')
+    expect(within(screen.getByLabelText('Breakdown')).getByText('Other')).toBeInTheDocument()
+
+    await userEvent.selectOptions(chooser, 'position')
+    expect(within(screen.getByLabelText('Breakdown')).getByText('Backend Intern'))
+      .toBeInTheDocument()
+    expect(screen.getByText('Grouped by recorded job title, ignoring capitalization'))
+      .toBeInTheDocument()
   })
 
   // The API sends the code the contract defines; the reader should see the
@@ -145,10 +157,44 @@ describe('the insights page', () => {
     renderPage()
     await screen.findByText('30 Oct 2026 \u2013 28 Dec 2026')
 
-    const platforms = within(screen.getByLabelText('Applications by platform'))
-    expect(platforms.getAllByRole('row').slice(1)
-      .map(row => row.textContent.replace(/\s*\(small sample\)/, '').replace(/\d+$/, '')))
+    const platforms = within(screen.getByLabelText('Breakdown'))
+    expect(platforms.getAllByRole('listitem').map(row => row.textContent.replace(/\d+$/, '')))
       .toEqual(['LinkedIn', 'TopCV', 'ITviec', 'Other', 'NEWBOARD'])
+  })
+
+  // AC-INS-13: every bar is a way into the applications it counts.
+  it('opens the matching filtered list from a bar', async () => {
+    renderPage()
+    await screen.findByText('30 Oct 2026 \u2013 28 Dec 2026')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show Applied applications' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/applications?status=APPLIED')
+
+    // The link carries the platform code the API filters on, not its label.
+    await userEvent.click(screen.getByRole('button', { name: 'Show applications for LinkedIn' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/applications?platform=LINKEDIN')
+
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Break down by' }), 'position',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show applications for Backend Intern' }),
+    )
+    expect(screen.getByTestId('location'))
+      .toHaveTextContent('/applications?keyword=Backend%20Intern')
+  })
+
+  // AC-INS-12 and AC-INS-14, 15: the two ways out of the page that do not
+  // depend on which bar was clicked.
+  it('offers the unfiltered list and the Awaiting view in the board', async () => {
+    renderPage()
+    await screen.findByText('30 Oct 2026 \u2013 28 Dec 2026')
+
+    await userEvent.click(screen.getByRole('button', { name: 'All applications' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/applications')
+
+    expect(screen.getByRole('link', { name: /Review all Awaiting in Kanban/ }))
+      .toHaveAttribute('href', '/board?awaiting=1')
   })
 
   it('says how many rows were cut from a top list', async () => {

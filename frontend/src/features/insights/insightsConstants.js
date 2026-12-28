@@ -12,16 +12,27 @@ export const INSIGHT_RANGES = [
 export const DEFAULT_INSIGHT_RANGE = '60'
 
 // Momentum is grouped and paged in the frontend (the API returns one entry per
-// day). `size` is how many buckets a window shows: enough to read a trend, few
-// enough that every column keeps a label.
+// day). `size` is how many periods a window shows, set by AC-INS-07: 30 days,
+// 8 weeks, 12 months, 5 years.
 export const MOMENTUM_GROUPINGS = [
-  { value: 'day', label: 'Day', size: 14 },
-  { value: 'week', label: 'Week', size: 12 },
+  { value: 'day', label: 'Day', size: 30 },
+  { value: 'week', label: 'Week', size: 8 },
   { value: 'month', label: 'Month', size: 12 },
-  { value: 'year', label: 'Year', size: 6 },
+  { value: 'year', label: 'Year', size: 5 },
 ]
 
-export const DEFAULT_MOMENTUM_GROUPING = 'month'
+// AC-INS-07. Weeks are the scale a job search is actually paced in.
+export const DEFAULT_MOMENTUM_GROUPING = 'week'
+
+// AC-INS-11, 12. One breakdown panel; the dropdown picks what is counted.
+// `filter` is the Applications filter a bar opens (AC-INS-13): a platform is a
+// filter of its own, a job title is reachable only through the keyword search.
+export const BREAKDOWN_DIMENSIONS = [
+  { value: 'platform', label: 'Platform', filter: 'platform', noun: 'platforms' },
+  { value: 'position', label: 'Position', filter: 'keyword', noun: 'job titles' },
+]
+
+export const DEFAULT_BREAKDOWN_DIMENSION = 'platform'
 
 // The pipeline in funnel order, which is not the order the contract lists the
 // keys in: Offer sits between Interview and Rejected so the two hues that a

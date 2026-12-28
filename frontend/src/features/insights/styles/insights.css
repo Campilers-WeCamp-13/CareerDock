@@ -154,6 +154,10 @@
 
 /* A sentence under a panel saying what the numbers above do and do not mean.
  * It carries the caveats that a bar cannot. */
+/* The one link inside a readout sentence: it has to read as a link without
+   breaking the line of prose it sits in. */
+.insights-link { font-weight: 600; white-space: nowrap; }
+
 .insights-readout {
   margin-top: 14px;
   padding: 12px;
@@ -181,6 +185,23 @@
   gap: 10px;
   font-size: 12px;
 }
+
+/* A clickable row keeps the shape of a plain one: the affordance is the hover
+   and the pointer, not a different layout. */
+.insights-bar-button {
+  width: 100%;
+  padding: 4px;
+  margin: -4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.insights-bar-button:hover { background: var(--selected); }
+.insights-bar-button:hover .insights-bar-label { color: var(--link); }
 
 .insights-bar-label {
   overflow: hidden;
@@ -220,39 +241,6 @@
 
 .insights-bar-value { font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
 
-/* Breakdown tables: a platform or a title carries more than one measure, so the
- * rows are a table, not a bar. Numbers right-aligned, labels left. */
-.insights-table-wrap { overflow-x: auto; }
-
-.insights-breakdown {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-
-.insights-breakdown th,
-.insights-breakdown td {
-  padding: 11px 9px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-}
-
-.insights-breakdown caption {
-  caption-side: bottom;
-  margin: 14px 0 0;
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.5;
-  text-align: left;
-}
-
-.insights-breakdown th { color: var(--text-muted); font-weight: 700; }
-.insights-breakdown td:first-child { color: var(--text); font-weight: 650; }
-.insights-breakdown th:not(:first-child),
-.insights-breakdown td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
-.insights-breakdown tr:last-child td { border-bottom: 0; }
-.insights-small-sample { color: var(--text-muted); font-weight: 400; }
-
 /* Momentum: the panel geometry comes from .insights-panel; only the chart's own
  * parts are below. */
 
@@ -274,37 +262,80 @@
 }
 
 .insights-plot { position: relative; }
-.insights-columns { display: block; width: 100%; }
 .insights-axis { stroke: var(--line); stroke-width: 1; }
 
-.insights-column { outline: none; }
-.insights-column-hit { fill: transparent; }
-.insights-column-fill { fill: var(--series-neutral); }
-.insights-column:hover .insights-column-fill,
-.insights-column[data-active] .insights-column-fill { fill: var(--primary); }
-.insights-column:focus-visible .insights-column-fill { stroke: var(--focus); stroke-width: 2; }
+/* The line stretches with the panel; the points sit on top of it in HTML, so a
+   marker stays round whatever the panel is wide. */
+.insights-line-plot { padding: 10px 12px 0; }
+.insights-line-area { position: relative; height: 100%; }
+.insights-line-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
-.insights-column-labels {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-  text-align: center;
+.insights-line-path {
+  fill: none;
+  stroke: var(--series-neutral);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.insights-column-labels li { display: grid; gap: 2px; min-width: 0; }
+.insights-point {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--series-neutral);
+  /* A 2px ring in the panel colour keeps two close points apart. */
+  box-shadow: 0 0 0 2px var(--surface);
+  transform: translate(-50%, 50%);
+  pointer-events: none;
+}
+
+.insights-point[data-active] { width: 12px; height: 12px; background: var(--primary); }
+
+.insights-column-peak {
+  position: absolute;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  transform: translate(-50%, -8px);
+  pointer-events: none;
+}
+
+.insights-crosshair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+
+.insights-point-hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 24px;
+  transform: translateX(-50%);
+}
+
+.insights-point-hit:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+.insights-line-labels {
+  position: relative;
+  height: 18px;
+  margin: 6px 0 0;
+  padding: 0 12px;
+  list-style: none;
+}
+
+.insights-line-labels li { position: absolute; transform: translateX(-50%); }
 
 .insights-column-label {
-  overflow: hidden;
+  display: block;
   color: var(--text-muted);
   font-size: 11px;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.insights-column-peak { font-size: 11px; font-weight: 700; }
 
 .insights-tooltip {
   position: absolute;
@@ -349,6 +380,5 @@
   .insights-stat { padding: 14px; }
   .insights-stat h2 { font-size: 24px; }
   .insights-panel { padding: 15px; }
-  .insights-breakdown { min-width: 520px; }
   .insights-controls { width: 100%; }
 }

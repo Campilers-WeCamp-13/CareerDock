@@ -20,9 +20,22 @@ export function momentumBucketStart(date, grouping) {
   return shiftInsightDate(date, -((weekday + 6) % 7))
 }
 
-// Buckets with at least one application, oldest first. A bucket with none is
-// not invented: an empty stretch shows as a gap in the window, not as a zero
-// the user never recorded.
+// The period that follows `start`, as the date that starts it.
+export function momentumBucketNext(start, grouping) {
+  if (grouping === 'day') return shiftInsightDate(start, 1)
+  if (grouping === 'week') return shiftInsightDate(start, 7)
+
+  const [year, month] = start.split('-').map(Number)
+  if (grouping === 'year') return `${year + 1}-01-01`
+  return month === 12
+    ? `${year + 1}-01-01`
+    : `${year}-${String(month + 1).padStart(2, '0')}-01`
+}
+
+// Every period from the first recorded application to the last, oldest first,
+// with no gaps (AC-INS-08). A week nobody applied in is a real zero - it is the
+// shape of the search, and leaving it out would draw a flat line over a pause
+// and make a gap look like steady activity.
 export function groupMomentum(entries, grouping) {
   const totals = new Map()
   for (const entry of entries ?? []) {
@@ -30,9 +43,15 @@ export function groupMomentum(entries, grouping) {
     const start = momentumBucketStart(entry.date, grouping)
     totals.set(start, (totals.get(start) ?? 0) + entry.count)
   }
-  return [...totals]
-    .map(([start, count]) => ({ start, count }))
-    .sort((a, b) => a.start.localeCompare(b.start))
+  if (totals.size === 0) return []
+
+  const starts = [...totals.keys()].sort((a, b) => a.localeCompare(b))
+  const last = starts[starts.length - 1]
+  const buckets = []
+  for (let start = starts[0]; start <= last; start = momentumBucketNext(start, grouping)) {
+    buckets.push({ start, count: totals.get(start) ?? 0 })
+  }
+  return buckets
 }
 
 // One window of buckets. `offset` counts windows back from the most recent one,
