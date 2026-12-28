@@ -145,7 +145,6 @@ model FollowUp {
   title           String    @db.VarChar(120)
   description     String?   @db.VarChar(1000)
   dueDate         DateTime  @map("due_date") @db.Date
-  dueTime         DateTime? @map("due_time") @db.Time
   reminderMinutes Int       @default(1440) @map("reminder_minutes")
   status          String    @default("PENDING") @db.VarChar(9)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz

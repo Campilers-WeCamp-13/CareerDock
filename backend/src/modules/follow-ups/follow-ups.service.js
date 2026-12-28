@@ -14,16 +14,6 @@ const APPLICATION_SUMMARY_SELECT = {
   jobTitle: true,
 };
 
-function formatTimeOnly(value) {
-  if (value instanceof Date) {
-    return value.toISOString().slice(11, 16);
-  }
-  if (typeof value === 'string') {
-    return value.slice(0, 5);
-  }
-  return null;
-}
-
 /**
  * Map a Prisma FollowUp row (with application summary) into the API contract JSON shape.
  */
@@ -42,7 +32,6 @@ function formatFollowUp(row) {
     title: row.title,
     description: row.description,
     dueDate,
-    dueTime: formatTimeOnly(row.dueTime),
     reminderMinutes: row.reminderMinutes ?? 1440,
     status: row.status,
     overdue: isFollowUpOverdue(row.status, dueDate),
@@ -77,7 +66,6 @@ function hashCreateRequest(input) {
     title: input.title,
     description: input.description ?? null,
     dueDate: formatDateOnly(input.dueDate),
-    dueTime: formatTimeOnly(input.dueTime),
     reminderMinutes: input.reminderMinutes ?? 1440,
     status: input.status ?? 'PENDING',
   });
@@ -139,7 +127,6 @@ async function createFollowUp(userId, input, idempotencyKey) {
     title: input.title,
     description: input.description ?? null,
     dueDate: input.dueDate,
-    dueTime: input.dueTime ?? null,
     reminderMinutes: input.reminderMinutes ?? 1440,
     status: input.status,
   };
@@ -238,7 +225,7 @@ async function listFollowUps(userId, { keyword, status, applicationId, from, to,
 
   const rows = await prisma.followUp.findMany({
     where: { AND: andConditions },
-    orderBy: [{ dueDate: 'asc' }, { dueTime: 'asc' }, { id: 'asc' }],
+    orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
     include: {
       application: { select: APPLICATION_SUMMARY_SELECT },
     },
