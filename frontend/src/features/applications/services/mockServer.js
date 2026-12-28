@@ -241,17 +241,9 @@ export async function mockRequest(method, path, body = {}) {
   const now = new Date().toISOString();
   const today = now.slice(0, 10);
   if (method === 'POST') {
-    const filled = withAutoFilledMilestone(null, body, today);
+    const filled = withStageDate(null, body, today);
     // Creating a record is not a status change: statusUpdatedAt stays null and
     // the inactivity clock counts from appliedDate (contract: Application).
-    const record = {
-      ...filled,
-      id: Date.now(),
-      statusUpdatedAt: null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    const filled = withStageDate(null, body, today);
     const record = { ...filled, id: Date.now(), statusUpdatedAt: null, createdAt: now, updatedAt: now };
     write([...records, record]);
     return record;
@@ -259,16 +251,10 @@ export async function mockRequest(method, path, body = {}) {
 
   const index = findIndex(records, id);
   if (method === 'PATCH') {
-    const filled = withAutoFilledMilestone(records[index], body, today);
+    const filled = withStageDate(records[index], body, today);
     // statusUpdatedAt moves on a real status change only, never when another
     // field is edited: it is what inactivity warnings and the Awaiting filter
     // count from, so editing the notes must not reset the clock.
-    const moved = 'status' in filled && filled.status !== records[index].status;
-    records[index] = {
-      ...records[index],
-      ...filled,
-      ...(moved ? { statusUpdatedAt: now } : {}),
-    const filled = withStageDate(records[index], body, today);
     const statusChanged = body.status !== undefined && body.status !== records[index].status;
     records[index] = {
       ...records[index],
