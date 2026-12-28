@@ -68,7 +68,7 @@ function LinkedFollowUps({ applicationId, scope }) {
               <div>
                 <strong>{record.title}</strong>
                 <p className="subtitle">
-                  {record.dueDate} · {formatFollowUpDueLabel(record.dueDate)}
+                  {record.dueDate} · {formatFollowUpDueLabel(record)}
                   {' · '}{labelOf(FOLLOW_UP_STATUSES, record.status)}
                 </p>
               </div>
