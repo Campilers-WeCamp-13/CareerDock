@@ -40,6 +40,16 @@
   --offer-text: #7954bd;
   --rejected-bg: #fff0f1;
   --rejected-text: #c04454;
+  /* Inactivity warnings and the notification centre (Sprint 3). Amber is the
+     warning hue everywhere: it is not one of the five status colours, so a
+     stale card is never mistaken for a stage. */
+  --warning-bg: #fff7ed;
+  --warning-border: #fed7aa;
+  --warning-text: #9a3412;
+  --warning-symbol-text: #c2410c;
+  --notification-badge: #dc2626;
+  --notification-unread-bg: #eff6ff;
+  --popover-shadow: 0 18px 45px #18203929;
 }
 
 [data-theme='dark'] {
@@ -77,4 +87,11 @@
   --offer-text: #e9d5ff;
   --rejected-bg: #7f1d1d;
   --rejected-text: #fecaca;
+  --warning-bg: #451a03;
+  --warning-border: #92400e;
+  --warning-text: #fde68a;
+  --warning-symbol-text: #fbbf24;
+  --notification-badge: #ef4444;
+  --notification-unread-bg: #1e3a8a66;
+  --popover-shadow: 0 18px 45px #00000066;
 }

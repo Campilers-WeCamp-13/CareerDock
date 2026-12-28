@@ -24,6 +24,7 @@ const seed = [
     salary: 25000000,
     salaryCurrency: 'VND',
     notes: 'Recruiter contacted me through the careers page.',
+    statusUpdatedAt: null,
     createdAt: '2026-12-09T09:00:00+07:00',
     updatedAt: '2026-12-09T09:00:00+07:00',
   },
@@ -40,6 +41,7 @@ const seed = [
     salary: null,
     salaryCurrency: null,
     notes: 'Technical interview next week.',
+    statusUpdatedAt: null,
     createdAt: '2026-12-05T09:00:00+07:00',
     updatedAt: '2026-12-05T09:00:00+07:00',
   },
@@ -56,6 +58,7 @@ const seed = [
     salary: null,
     salaryCurrency: null,
     notes: null,
+    statusUpdatedAt: null,
     createdAt: '2026-11-28T09:00:00+07:00',
     updatedAt: '2026-11-28T09:00:00+07:00',
   },
@@ -72,6 +75,7 @@ const seed = [
     salary: 800,
     salaryCurrency: 'USD',
     notes: 'Waiting for the second round.',
+    statusUpdatedAt: null,
     createdAt: '2026-12-01T09:00:00+07:00',
     updatedAt: '2026-12-01T09:00:00+07:00',
   },
@@ -88,6 +92,7 @@ const seed = [
     salary: 12000000,
     salaryCurrency: 'VND',
     notes: 'Offer received, reply by 15 Dec.',
+    statusUpdatedAt: null,
     createdAt: '2026-11-20T09:00:00+07:00',
     updatedAt: '2026-11-20T09:00:00+07:00',
   },
@@ -237,6 +242,8 @@ export async function mockRequest(method, path, body = {}) {
   const today = now.slice(0, 10);
   if (method === 'POST') {
     const filled = withStageDate(null, body, today);
+    // Creating a record is not a status change: statusUpdatedAt stays null and
+    // the inactivity clock counts from appliedDate (contract: Application).
     const record = { ...filled, id: Date.now(), statusUpdatedAt: null, createdAt: now, updatedAt: now };
     write([...records, record]);
     return record;
@@ -245,6 +252,9 @@ export async function mockRequest(method, path, body = {}) {
   const index = findIndex(records, id);
   if (method === 'PATCH') {
     const filled = withStageDate(records[index], body, today);
+    // statusUpdatedAt moves on a real status change only, never when another
+    // field is edited: it is what inactivity warnings and the Awaiting filter
+    // count from, so editing the notes must not reset the clock.
     const statusChanged = body.status !== undefined && body.status !== records[index].status;
     records[index] = {
       ...records[index],

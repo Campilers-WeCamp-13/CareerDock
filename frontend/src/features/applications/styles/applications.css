@@ -8,6 +8,22 @@
 .board-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow-wrap: anywhere; cursor: grab; }
 .board-card .status-select { margin-top: 8px; }
 
+/* Inactivity warning (PRD module 8). An amber edge and a tag that names the
+   number of days: the colour alone is never the message, and amber is not one
+   of the five status hues, so a stale card is not read as a stage. */
+.board-card[data-awaiting] { border-left: 3px solid var(--warning-symbol-text); }
+/* The action the mark implies, directly under it: one line, left-aligned with
+   the rest of the card, and only on a marked card. */
+.awaiting-follow { margin: 0 0 4px; }
+
+.awaiting-tag { display: inline-flex; align-items: center; gap: 5px; margin: 4px 0; padding: 4px 7px; border: 1px solid var(--warning-border); border-radius: 6px; background: var(--warning-bg); color: var(--warning-text); font-size: 11px; font-weight: 600; }
+
+.board-review { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; padding: 14px 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.board-review .btn { min-height: 36px; }
+.board-review .btn[aria-pressed='true'] { border-color: var(--focus); background: var(--selected); color: var(--link); }
+.board-review-copy { flex: 1; min-width: 220px; color: var(--text-muted); font-size: 12px; }
+.board-review-settings { white-space: nowrap; }
+
 /* Status pill */
 .pill { display: inline-block; padding: 4px 12px; border: 0; border-radius: 999px; font-size: 12px; font-weight: 600; }
 .status-select { position: relative; padding: 0; }

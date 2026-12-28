@@ -13,8 +13,10 @@ describe('Interview reminder eligibility', () => {
   })
 
   it('delivers exactly at the threshold using GMT+7', () => {
+    // toMatchObject, not toEqual: the reminder also carries the fields the
+    // notification centre needs (id, date, time), which this test does not police.
     expect(getDueInterviewReminders([record], start - 300_000))
-      .toEqual([{ key: JSON.stringify(['one', start, 5]), start, round: record.round }])
+      .toMatchObject([{ key: JSON.stringify(['one', start, 5]), start, round: record.round }])
   })
 
   it('catches up during the reminder window', () => {
