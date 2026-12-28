@@ -104,6 +104,8 @@ export default function FollowUpDetailPage() {
       : 'Application unavailable'],
     ['Due date', formatDate(record.dueDate)],
     ['Due', formatFollowUpDueLabel(record.dueDate)],
+    ['Due time', timed ? `${record.dueTime} (GMT+7)` : 'No set time'],
+    ['Due', formatFollowUpDueLabel(record)],
     ['Status', labelOf(FOLLOW_UP_STATUSES, record.status)],
     ['Reminder', reminder?.label ?? 'No reminder'],
     ['Created', record.createdAt && formatDateTime(record.createdAt)],

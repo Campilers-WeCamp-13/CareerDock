@@ -66,12 +66,18 @@ export function followUpDaysUntilDue(dueDate, now = Date.now()) {
   return Math.round((Date.parse(`${dueDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
 }
 
-export function formatFollowUpDueLabel(dueDate, now = Date.now()) {
-  const days = followUpDaysUntilDue(dueDate, now)
+// Takes the record, not the date: "Overdue" is a verdict about work still
+// outstanding, so only a pending task earns it. A completed or cancelled task
+// gets the same fact without the alarm - the day it fell due, not a demand to
+// act on it - which is what isFollowUpOverdue has always said about it.
+export function formatFollowUpDueLabel(record, now = Date.now()) {
+  const days = followUpDaysUntilDue(record?.dueDate, now)
   if (days === null) return 'No due date'
   if (days === 0) return 'Due today'
   if (days === 1) return 'Due tomorrow'
-  if (days === -1) return 'Overdue by 1 day'
-  if (days < 0) return `Overdue by ${Math.abs(days)} days`
-  return `Due in ${days} days`
+  if (days > 0) return `Due in ${days} days`
+
+  const late = Math.abs(days)
+  if (record?.status !== 'PENDING') return `Due ${late} ${late === 1 ? 'day' : 'days'} ago`
+  return `Overdue by ${late} ${late === 1 ? 'day' : 'days'}`
 }
