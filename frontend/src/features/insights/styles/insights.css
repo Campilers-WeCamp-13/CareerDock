@@ -34,7 +34,9 @@
   --insights-card-shadow: 0 4px 16px rgb(0 0 0 / 28%);
 }
 
-/* Page head */
+/* The range picker in the page head and the grouping picker in the chart are
+ * one control format: a small muted label beside a select, never a label at
+ * body size competing with the heading above it. */
 .insights-controls {
   display: flex;
   flex-wrap: wrap;
@@ -45,6 +47,7 @@
 .insights-controls label { color: var(--text-muted); font-size: 12px; font-weight: 600; }
 
 .insights-controls select {
+  flex: none;
   width: auto;
   min-width: 120px;
   min-height: 36px;

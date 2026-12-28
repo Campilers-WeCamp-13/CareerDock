@@ -177,7 +177,7 @@ function InsightsWorkspace({ user }) {
         >
           <header className="insights-card-head">
             <div>
-              <h2 id="insights-platforms-title">Performance by platform</h2>
+              <h2 id="insights-platforms-title">Applications by platform</h2>
               <p className="subtitle">
                 {listNote(
                   breakdown.platforms.length,
@@ -191,7 +191,7 @@ function InsightsWorkspace({ user }) {
           <InsightsBreakdownTable
             head="Platform"
             items={breakdown.platforms}
-            caption="Interviews and offers are the current state of those applications, not a conversion rate."
+            caption="Counted from the platform recorded on each application."
             empty="No applications in this period."
           />
         </section>
@@ -202,7 +202,7 @@ function InsightsWorkspace({ user }) {
         >
           <header className="insights-card-head">
             <div>
-              <h2 id="insights-positions-title">Performance by position</h2>
+              <h2 id="insights-positions-title">Applications by position</h2>
               <p className="subtitle">
                 {listNote(
                   breakdown.positions.length,

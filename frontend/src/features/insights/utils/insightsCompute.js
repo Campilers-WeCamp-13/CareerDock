@@ -34,23 +34,15 @@ const countBy = (keys, records, read) => {
 
 // Highest count first, then by label, cut to the eight the contract returns.
 // The total is counted before the cut, so the page can say "8 of 14".
-//
-// `interviewApplications` and `offers` ride along beside the count the contract
-// defines: the prototype's breakdown tables compare three measures per row, and
-// a platform's count alone says nothing about whether it led anywhere. They are
-// extra fields, never a replacement - a payload without them still renders.
-function topLabels(records, read, { interviewed }) {
+function topLabels(records, read) {
   const totals = new Map()
   for (const record of records) {
     const label = read(record)
     if (!label) continue
-    const row = totals.get(label) ?? { label, count: 0, interviewApplications: 0, offers: 0 }
-    row.count += 1
-    row.interviewApplications += interviewed.has(record.id) ? 1 : 0
-    row.offers += record.status === 'OFFER' ? 1 : 0
-    totals.set(label, row)
+    totals.set(label, (totals.get(label) ?? 0) + 1)
   }
-  const sorted = [...totals.values()]
+  const sorted = [...totals]
+    .map(([label, count]) => ({ label, count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
 
   return { items: sorted.slice(0, BREAKDOWN_LIMIT), total: sorted.length }
@@ -112,8 +104,8 @@ export function computeInsights({
   }).length
 
   const interviewed = new Set(countedInterviews.map(interview => interview.applicationId))
-  const platforms = topLabels(cohort, platformLabel, { interviewed })
-  const positions = topLabels(cohort, application => application.jobTitle?.trim(), { interviewed })
+  const platforms = topLabels(cohort, platformLabel)
+  const positions = topLabels(cohort, application => application.jobTitle?.trim())
 
   // Momentum covers every application and ignores the range, so a short range
   // still shows the whole history behind it.

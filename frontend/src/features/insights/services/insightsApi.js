@@ -12,24 +12,9 @@ const counts = (keys, source) => Object.fromEntries(
 )
 
 // Only a whole number is a count; anything else reads as nothing recorded.
-// `interviewApplications` and `offers` are the two extra measures the Sprint 3
-// breakdown tables show. They are not in the agreed schema yet, so they are
-// read when a payload carries them and left off when it does not: the table
-// drops those columns rather than printing a zero nobody counted.
-const extra = value => (Number.isFinite(value) ? { value: Number(value) } : null)
-
 const labelCounts = items => (Array.isArray(items) ? items : [])
   .filter(item => typeof item?.label === 'string' && Number.isFinite(item.count))
-  .map(item => {
-    const interviewApplications = extra(item.interviewApplications)
-    const offers = extra(item.offers)
-    return {
-      label: item.label,
-      count: Number(item.count),
-      ...(interviewApplications ? { interviewApplications: interviewApplications.value } : {}),
-      ...(offers ? { offers: offers.value } : {}),
-    }
-  })
+  .map(item => ({ label: item.label, count: Number(item.count) }))
 
 // A percentage is null when there is nothing to divide by, which the page shows
 // as a dash rather than as 0%.

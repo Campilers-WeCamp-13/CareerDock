@@ -49,14 +49,19 @@ export default function MomentumChart({ entries, today }) {
           </p>
         </div>
         <div className="insights-momentum-controls">
-          <label className="insights-grouping">
-            <span className="insights-grouping-label">Group by</span>
-            <select value={grouping} onChange={event => changeGrouping(event.target.value)}>
+          {/* Same control format as the range picker in the page head. */}
+          <div className="insights-controls">
+            <label htmlFor="insights-grouping">Group by</label>
+            <select
+              id="insights-grouping"
+              value={grouping}
+              onChange={event => changeGrouping(event.target.value)}
+            >
               {MOMENTUM_GROUPINGS.map(option => (
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
             </select>
-          </label>
+          </div>
           <div className="insights-momentum-steps">
             <button
               type="button"

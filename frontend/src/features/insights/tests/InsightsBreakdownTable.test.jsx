@@ -6,18 +6,18 @@ import InsightsBreakdownTable from '../components/InsightsBreakdownTable'
 afterEach(cleanup)
 
 const rows = [
-  { label: 'LINKEDIN', count: 7, interviewApplications: 3, offers: 1 },
-  { label: 'TOPCV', count: 2, interviewApplications: 0, offers: 0 },
+  { label: 'LINKEDIN', count: 7 },
+  { label: 'TOPCV', count: 2 },
 ]
 
 describe('the breakdown table', () => {
-  it('prints every measure the payload carries', () => {
+  it('prints the label and its count, the two the schema defines', () => {
     render(<InsightsBreakdownTable head="Platform" items={rows} empty="None." />)
 
     expect(screen.getAllByRole('columnheader').map(cell => cell.textContent))
-      .toEqual(['Platform', 'Applications', 'Applications with interviews', 'Current offers'])
+      .toEqual(['Platform', 'Applications'])
     expect(within(screen.getByRole('row', { name: /LINKEDIN/ })).getAllByRole('cell')
-      .map(cell => cell.textContent)).toEqual(['LINKEDIN', '7', '3', '1'])
+      .map(cell => cell.textContent)).toEqual(['LINKEDIN', '7'])
   })
 
   it('marks a row too small to draw a conclusion from', () => {
@@ -25,30 +25,6 @@ describe('the breakdown table', () => {
 
     expect(screen.getByRole('row', { name: /TOPCV/ })).toHaveTextContent('(small sample)')
     expect(screen.getByRole('row', { name: /LINKEDIN/ })).not.toHaveTextContent('(small sample)')
-  })
-
-  // The two extra measures are not in the agreed schema: a real response that
-  // leaves them out must not turn into a column of zeroes.
-  it('drops the extra columns when the payload has only counts', () => {
-    render(<InsightsBreakdownTable
-      head="Position"
-      items={[{ label: 'Backend Intern', count: 9 }]}
-      empty="None."
-    />)
-
-    expect(screen.getAllByRole('columnheader').map(cell => cell.textContent))
-      .toEqual(['Position', 'Applications'])
-    expect(screen.queryByText('Current offers')).not.toBeInTheDocument()
-  })
-
-  it('drops them when only some rows carry them', () => {
-    render(<InsightsBreakdownTable
-      head="Platform"
-      items={[rows[0], { label: 'TOPCV', count: 2 }]}
-      empty="None."
-    />)
-
-    expect(screen.getAllByRole('columnheader')).toHaveLength(2)
   })
 
   it('says there is nothing rather than drawing an empty frame', () => {

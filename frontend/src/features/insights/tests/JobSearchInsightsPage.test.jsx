@@ -21,11 +21,8 @@ const PAYLOAD = {
   followUpCompletion: { completed: 3, tracked: 5, percent: 60 },
   breakdown: {
     pipeline: { APPLIED: 6, IN_PROGRESS: 2, INTERVIEW: 2, OFFER: 1, REJECTED: 1 },
-    platforms: [
-      { label: 'LINKEDIN', count: 7, interviewApplications: 3, offers: 1 },
-      { label: 'VietnamWorks', count: 5, interviewApplications: 0, offers: 0 },
-    ],
-    positions: [{ label: 'Backend Intern', count: 9, interviewApplications: 3, offers: 1 }],
+    platforms: [{ label: 'LINKEDIN', count: 7 }, { label: 'VietnamWorks', count: 5 }],
+    positions: [{ label: 'Backend Intern', count: 9 }],
     platformsTotal: 2,
     positionsTotal: 1,
     interviewStatus: { SCHEDULED: 2, COMPLETED: 2, CANCELLED: 0 },
@@ -122,9 +119,9 @@ describe('the insights page', () => {
     expect(pipeline.getAllByRole('listitem').map(row => row.textContent.replace(/\D+/g, '')))
       .toEqual(['6', '2', '2', '1', '1'])
 
-    const platforms = within(screen.getByLabelText('Performance by platform'))
+    const platforms = within(screen.getByLabelText('Applications by platform'))
     expect(platforms.getByRole('row', { name: /VietnamWorks/ })).toBeInTheDocument()
-    expect(within(screen.getByLabelText('Performance by position'))
+    expect(within(screen.getByLabelText('Applications by position'))
       .getByRole('row', { name: /Backend Intern/ })).toBeInTheDocument()
   })
 

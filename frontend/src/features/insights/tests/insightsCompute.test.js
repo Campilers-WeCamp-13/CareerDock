@@ -149,30 +149,6 @@ describe('the breakdowns', () => {
     ])
   })
 
-  it('counts interviews and offers beside each platform and title', () => {
-    const result = compute({
-      applications: [
-        application(1, { platform: 'TOPCV', jobTitle: 'Analyst', status: 'OFFER' }),
-        application(2, { platform: 'TOPCV', jobTitle: 'Analyst' }),
-        application(3, { platform: 'LINKEDIN', jobTitle: 'Builder' }),
-      ],
-      interviews: [
-        { applicationId: 1, status: 'COMPLETED', interviewDate: '2026-12-22' },
-        // A second interview for the same application counts the application once.
-        { applicationId: 1, status: 'SCHEDULED', interviewDate: '2026-12-26' },
-        // Cancelled, so it is not an application that reached an interview.
-        { applicationId: 3, status: 'CANCELLED', interviewDate: '2026-12-22' },
-      ],
-    })
-
-    expect(result.breakdown.platforms).toEqual([
-      { label: 'TOPCV', count: 2, interviewApplications: 1, offers: 1 },
-      { label: 'LINKEDIN', count: 1, interviewApplications: 0, offers: 0 },
-    ])
-    expect(result.breakdown.positions[0])
-      .toEqual({ label: 'Analyst', count: 2, interviewApplications: 1, offers: 1 })
-  })
-
   it('cuts the top lists to eight but reports how many there were', () => {
     const applications = Array.from({ length: 11 }, (_, index) =>
       application(index + 1, { jobTitle: `Role ${index}`, platform: `P${index}` }))
