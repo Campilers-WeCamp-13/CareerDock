@@ -68,6 +68,8 @@ describe('overdue derivation', () => {
 describe('due labels', () => {
   const now = Date.parse('2026-12-20T09:00:00+07:00')
 
+  const pending = dueDate => ({ dueDate, status: 'PENDING' })
+
   it.each([
     ['2026-12-20', 0, 'Due today'],
     ['2026-12-21', 1, 'Due tomorrow'],
@@ -76,12 +78,27 @@ describe('due labels', () => {
     ['2026-12-17', -3, 'Overdue by 3 days'],
   ])('describes %s', (dueDate, days, label) => {
     expect(followUpDaysUntilDue(dueDate, now)).toBe(days)
-    expect(formatFollowUpDueLabel(dueDate, now)).toBe(label)
+    expect(formatFollowUpDueLabel(pending(dueDate), now)).toBe(label)
+  })
+
+  // CDK-99: the countdown used to read the date alone, so a task finished last
+  // week still demanded action. "Overdue" belongs to work still outstanding.
+  it.each(['COMPLETED', 'CANCELLED'])('does not call a %s task overdue', status => {
+    expect(formatFollowUpDueLabel({ dueDate: '2026-12-17', status }, now))
+      .toBe('Due 3 days ago')
+    expect(formatFollowUpDueLabel({ dueDate: '2026-12-19', status }, now))
+      .toBe('Due 1 day ago')
+  })
+
+  it.each(['COMPLETED', 'CANCELLED', 'PENDING'])('reads a %s task the same way before it falls due', status => {
+    expect(formatFollowUpDueLabel({ dueDate: '2026-12-25', status }, now)).toBe('Due in 5 days')
+    expect(formatFollowUpDueLabel({ dueDate: '2026-12-20', status }, now)).toBe('Due today')
   })
 
   it('falls back when the date is unusable', () => {
     expect(followUpDaysUntilDue('nope', now)).toBe(null)
-    expect(formatFollowUpDueLabel('nope', now)).toBe('No due date')
+    expect(formatFollowUpDueLabel(pending('nope'), now)).toBe('No due date')
+    expect(formatFollowUpDueLabel(undefined, now)).toBe('No due date')
   })
 })
 
