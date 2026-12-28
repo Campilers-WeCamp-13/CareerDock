@@ -7,7 +7,7 @@ const {
 } = require('./applications.validation');
 const { getTodayInVietnam, parseCalendarDate, formatDateOnly } = require('../../shared/utils/date');
 
-// Stage date that is auto-filled when an application moves to that status.
+// Stage date that is set when an application moves to that status.
 // APPLIED uses appliedDate and REJECTED has no date, so neither is listed.
 const STATUS_STAGE_DATE = {
   IN_PROGRESS: 'inProgressDate',
@@ -16,16 +16,13 @@ const STATUS_STAGE_DATE = {
 };
 
 /**
- * Auto-fill the stage date for a new status, only if that date is empty (team decision, BR-TL-10).
- * "Empty" is the date after applying the request: a stored date is kept, and an explicit null counts as empty.
- * Returns the extra fields to write ({} when nothing to fill).
+ * Set the stage date of a new status to today, replacing a stored date (PRD v3.1, BR-VAPP-05 and BR-KANB-06).
+ * A date sent in the same request wins; an explicit null counts as not sent.
+ * Returns the extra fields to write ({} when there is nothing to set).
  */
-function stageDateAutoFill(newStatus, currentRow, input) {
+function stageDateForStatus(newStatus, input) {
   const field = STATUS_STAGE_DATE[newStatus];
-  if (!field) return {};
-
-  const effective = input[field] !== undefined ? input[field] : currentRow?.[field];
-  if (effective) return {};
+  if (!field || input[field]) return {};
 
   return { [field]: parseCalendarDate(getTodayInVietnam()) };
 }
@@ -53,6 +50,7 @@ function formatApplication(row) {
     inProgressDate: formatDateOnly(row.inProgressDate) ?? null,
     interviewDate: formatDateOnly(row.interviewDate) ?? null,
     offerDate: formatDateOnly(row.offerDate) ?? null,
+    statusUpdatedAt: row.statusUpdatedAt ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -124,7 +122,7 @@ async function createApplication(userId, input) {
   validateApplicationFieldDependencies(input);
   validateMilestoneDateOrder(input);
   const row = await prisma.application.create({
-    data: { ...input, ...stageDateAutoFill(input.status, null, input), userId },
+    data: { ...input, ...stageDateForStatus(input.status, input), userId },
   });
 
   return formatApplication(row);
@@ -148,12 +146,12 @@ async function updateApplication(userId, applicationId, input) {
         validateApplicationFieldDependencies({ ...current, ...input });
         validateMilestoneDateOrder(input, current);
 
-        const autoFill =
+        const statusChange =
           input.status !== undefined && input.status !== current.status
-            ? stageDateAutoFill(input.status, current, input)
+            ? { ...stageDateForStatus(input.status, input), statusUpdatedAt: new Date() }
             : {};
 
-        return tx.application.update({ where, data: { ...input, ...autoFill } });
+        return tx.application.update({ where, data: { ...input, ...statusChange } });
       }, { isolationLevel: 'Serializable' });
 
       return formatApplication(row);
