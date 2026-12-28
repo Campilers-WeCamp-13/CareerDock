@@ -4,61 +4,11 @@ import { NO_FOLLOW_UP_REMINDER } from '../followUpConstants'
 // Wire adapter for /api/follow-ups (docs/openapi.yaml, F06).
 // Keep API names and enum conversions at the feature boundary.
 //
-// `reminderMinutes` and `dueTime` are NOT in the contract yet. Until the backend
-// adds the columns, they are stored per browser so the UI stays usable, and they
-// are only sent to the API when VITE_FOLLOWUP_REMINDER_API_READY is "true".
-// Sending an unknown field to a strict validator would fail the whole
-// create/update. Both fields belong to the same proposal (docs/api.md), so one
-// flag covers them.
-const REMINDER_PREFIX = 'careerdock.follow-ups.reminder.'
-const DUE_TIME_PREFIX = 'careerdock.follow-ups.due-time.'
-export const FOLLOWUP_REMINDER_API_READY =
-  import.meta.env.VITE_FOLLOWUP_REMINDER_API_READY === 'true'
+// `reminderMinutes` is a real column and travels on every request. A follow-up
+// has no time of day: the contract dropped `dueTime` in Sprint 3 and ignores it
+// if sent, so it is not on the wire at all.
 
-function scopeKey(scope, id, prefix = REMINDER_PREFIX) {
-  if (!scope) throw new Error('Follow-up user is required.')
-  return prefix + scope + '.' + encodeURIComponent(String(id))
-}
-
-function getReminder(scope, id) {
-  try {
-    return Number(localStorage.getItem(scopeKey(scope, id)) ?? NO_FOLLOW_UP_REMINDER)
-  } catch {
-    return Number(NO_FOLLOW_UP_REMINDER)
-  }
-}
-
-function saveReminder(scope, id, reminderMinutes) {
-  try {
-    if (Number(reminderMinutes) > 0) {
-      localStorage.setItem(scopeKey(scope, id), String(Number(reminderMinutes)))
-    } else {
-      localStorage.removeItem(scopeKey(scope, id))
-    }
-  } catch {
-    // The reminder is an optional UI preference, not follow-up persistence.
-  }
-}
-
-function getDueTime(scope, id) {
-  try {
-    return localStorage.getItem(scopeKey(scope, id, DUE_TIME_PREFIX))
-  } catch {
-    return null
-  }
-}
-
-function saveDueTime(scope, id, dueTime) {
-  try {
-    const key = scopeKey(scope, id, DUE_TIME_PREFIX)
-    if (dueTime) localStorage.setItem(key, String(dueTime))
-    else localStorage.removeItem(key)
-  } catch {
-    // The time is an optional UI preference, not follow-up persistence.
-  }
-}
-
-function fromWire(scope, record) {
+function fromWire(record) {
   if (!record || !Number.isInteger(record.id) || !Number.isInteger(record.applicationId)
       || typeof record.title !== 'string' || typeof record.dueDate !== 'string') {
     throw new Error('Unexpected follow-up API response.')
@@ -70,32 +20,25 @@ function fromWire(scope, record) {
     title: record.title,
     description: record.description ?? '',
     dueDate: record.dueDate,
-    dueTime: FOLLOWUP_REMINDER_API_READY ? record.dueTime ?? null : getDueTime(scope, record.id),
     status: record.status,
     // The contract calculates `overdue`; the UI recomputes it per render so a
     // page left open overnight does not show a stale flag.
     overdue: record.overdue,
-    reminderMinutes: FOLLOWUP_REMINDER_API_READY
-      ? Number(record.reminderMinutes ?? NO_FOLLOW_UP_REMINDER)
-      : getReminder(scope, record.id),
+    reminderMinutes: Number(record.reminderMinutes ?? NO_FOLLOW_UP_REMINDER),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   }
 }
 
 function toWire(draft) {
-  const payload = {
+  return {
     applicationId: draft.applicationId,
     title: draft.title,
     description: draft.description || null,
     dueDate: draft.dueDate,
     status: draft.status,
+    reminderMinutes: Number(draft.reminderMinutes),
   }
-  if (FOLLOWUP_REMINDER_API_READY) {
-    payload.reminderMinutes = Number(draft.reminderMinutes)
-    payload.dueTime = draft.dueTime ?? null
-  }
-  return payload
 }
 
 function changesOnly(original, draft) {
@@ -131,7 +74,7 @@ export async function fetchFollowUpList(scope, filters = {}) {
   const query = params.toString()
   const response = await send('GET', '/follow-ups' + (query ? '?' + query : ''))
   if (!Array.isArray(response?.items)) throw new Error('Unexpected follow-up list response.')
-  return response.items.map(record => fromWire(scope, record))
+  return response.items.map(record => fromWire(record))
 }
 
 export async function fetchFollowUpSummary(scope, { from, to } = {}) {
@@ -145,45 +88,28 @@ export async function fetchFollowUpSummary(scope, { from, to } = {}) {
 
 export async function fetchFollowUp(scope, id) {
   if (!scope) throw new Error('Follow-up user is required.')
-  return fromWire(scope, await send('GET', detailPath(id)))
+  return fromWire(await send('GET', detailPath(id)))
 }
 
 export async function persistFollowUp(scope, draft, id, original) {
   if (!scope) throw new Error('Follow-up user is required.')
-  let saved
-  if (id === null) {
-    saved = fromWire(scope, await send('POST', '/follow-ups', toWire(draft)))
-  } else {
-    const before = original ?? await fetchFollowUp(scope, id)
-    const changes = changesOnly(before, draft)
-    saved = Object.keys(changes).length
-      ? fromWire(scope, await send('PATCH', detailPath(id), changes))
-      : before
-  }
-  if (!FOLLOWUP_REMINDER_API_READY) {
-    saveReminder(scope, saved.id, draft.reminderMinutes)
-    saveDueTime(scope, saved.id, draft.dueTime)
-    return {
-      ...saved,
-      reminderMinutes: Number(draft.reminderMinutes),
-      dueTime: draft.dueTime ?? null,
-    }
-  }
-  return saved
+  if (id === null) return fromWire(await send('POST', '/follow-ups', toWire(draft)))
+
+  const before = original ?? await fetchFollowUp(scope, id)
+  const changes = changesOnly(before, draft)
+  return Object.keys(changes).length
+    ? fromWire(await send('PATCH', detailPath(id), changes))
+    : before
 }
 
 // Completing a task is the one-click action on the list, so it gets its own
 // call rather than sending a whole draft back.
 export async function setFollowUpStatus(scope, id, status) {
   if (!scope) throw new Error('Follow-up user is required.')
-  return fromWire(scope, await send('PATCH', detailPath(id), { status }))
+  return fromWire(await send('PATCH', detailPath(id), { status }))
 }
 
 export async function removeFollowUp(scope, id) {
   if (!scope) throw new Error('Follow-up user is required.')
   await send('DELETE', detailPath(id))
-  if (!FOLLOWUP_REMINDER_API_READY) {
-    saveReminder(scope, id, 0)
-    saveDueTime(scope, id, null)
-  }
 }

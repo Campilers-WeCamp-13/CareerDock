@@ -57,13 +57,17 @@ function formatApplication(row) {
 }
 
 /**
- * List applications owned by the authenticated user with search, status filter, applied date range, and pagination.
+ * List applications owned by the authenticated user with search, status filter, platform filter, applied date range, and pagination.
  */
-async function listApplications(userId, { keyword, status, appliedFrom, appliedTo, page, pageSize }) {
+async function listApplications(userId, { keyword, status, platform, appliedFrom, appliedTo, page, pageSize }) {
   const where = { userId };
 
   if (status) {
     where.status = status;
+  }
+
+  if (platform) {
+    where.platform = platform;
   }
 
   if (appliedFrom || appliedTo) {

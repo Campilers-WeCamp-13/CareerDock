@@ -966,3 +966,131 @@ describe('stage date before applied date (CDK-100)', () => {
     expect(tx.application.update).not.toHaveBeenCalled();
   });
 });
+
+describe('platform filter (CDK-123)', () => {
+  const testApp = express();
+  testApp.use(express.json(), (req, _res, next) => {
+    req.user = { id: 7 };
+    next();
+  });
+  testApp.get('/api/applications', controller.list);
+  testApp.use(errorHandler);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each(['LINKEDIN', 'TOPCV', 'ITVIEC', 'OTHER'])(
+    'validateListQuery accepts supported platform %s',
+    (platform) => {
+      expect(applicationsValidation.validateListQuery({ platform }).platform).toBe(platform);
+    },
+  );
+
+  it('validateListQuery treats omitted or empty platform as undefined', () => {
+    expect(applicationsValidation.validateListQuery({}).platform).toBeUndefined();
+    expect(applicationsValidation.validateListQuery({ platform: '' }).platform).toBeUndefined();
+  });
+
+  it.each(['GLASSDOOR', 'linkedin', '   ', ['LINKEDIN', 'TOPCV']])(
+    'validateListQuery rejects invalid platform %j with 400 VALIDATION_ERROR',
+    (platform) => {
+      expect(() => applicationsValidation.validateListQuery({ platform })).toThrow(
+        expect.objectContaining({
+          status: 400,
+          code: 'VALIDATION_ERROR',
+          errors: expect.arrayContaining([expect.objectContaining({ field: 'platform' })]),
+        }),
+      );
+    },
+  );
+
+  it('GET /api/applications returns 400 VALIDATION_ERROR for unsupported platform without querying DB', async () => {
+    const findMany = vi.spyOn(prisma.application, 'findMany');
+    const res = await request(testApp).get('/api/applications?platform=linkedin');
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('VALIDATION_ERROR');
+    expect(res.body.errors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: 'platform' })]),
+    );
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('listApplications filters by exact platform and OTHER without filtering on platformOtherName', async () => {
+    const findMany = vi.spyOn(prisma.application, 'findMany').mockResolvedValueOnce([]);
+    const count = vi.spyOn(prisma.application, 'count').mockResolvedValueOnce(0);
+
+    await applicationsService.listApplications(7, {
+      keyword: '',
+      platform: 'OTHER',
+      page: 1,
+      pageSize: 10,
+    });
+
+    expect(findMany).toHaveBeenCalledWith({
+      where: { userId: 7, platform: 'OTHER' },
+      orderBy: [{ appliedDate: 'desc' }, { createdAt: 'desc' }],
+      skip: 0,
+      take: 10,
+    });
+    expect(count).toHaveBeenCalledWith({ where: { userId: 7, platform: 'OTHER' } });
+  });
+
+  it('GET /api/applications combines platform with keyword, status, date range, pagination, sorting, and userId', async () => {
+    const findMany = vi.spyOn(prisma.application, 'findMany').mockResolvedValueOnce([]);
+    const count = vi.spyOn(prisma.application, 'count').mockResolvedValueOnce(0);
+
+    const res = await request(testApp).get(
+      '/api/applications?platform=LINKEDIN&keyword=dev&status=APPLIED&appliedFrom=2026-12-01&appliedTo=2026-12-14&page=2&pageSize=5',
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ items: [], page: 2, pageSize: 5, total: 0 });
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        userId: 7,
+        platform: 'LINKEDIN',
+        status: 'APPLIED',
+        appliedDate: {
+          gte: new Date('2026-12-01T00:00:00.000Z'),
+          lte: new Date('2026-12-14T00:00:00.000Z'),
+        },
+        OR: [
+          { companyName: { contains: 'dev', mode: 'insensitive' } },
+          { jobTitle: { contains: 'dev', mode: 'insensitive' } },
+        ],
+      },
+      orderBy: [{ appliedDate: 'desc' }, { createdAt: 'desc' }],
+      skip: 5,
+      take: 5,
+    });
+    expect(count).toHaveBeenCalledWith({
+      where: {
+        userId: 7,
+        platform: 'LINKEDIN',
+        status: 'APPLIED',
+        appliedDate: {
+          gte: new Date('2026-12-01T00:00:00.000Z'),
+          lte: new Date('2026-12-14T00:00:00.000Z'),
+        },
+        OR: [
+          { companyName: { contains: 'dev', mode: 'insensitive' } },
+          { jobTitle: { contains: 'dev', mode: 'insensitive' } },
+        ],
+      },
+    });
+  });
+
+  it('omits platform from where clause when query param is missing or empty', async () => {
+    const findMany = vi.spyOn(prisma.application, 'findMany').mockResolvedValue([]);
+    const count = vi.spyOn(prisma.application, 'count').mockResolvedValue(0);
+
+    await request(testApp).get('/api/applications?platform=');
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 7 } }),
+    );
+    expect(count).toHaveBeenCalledWith({ where: { userId: 7 } });
+  });
+});
