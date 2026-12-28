@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { acceptServerInactivityThreshold, getNotificationPreferenceScope, saveInactivityThreshold as savePreference } from '../notifications/notificationPreferences'
 import { buildAccountScope } from '../account/accountScope'
 import {
   DEFAULT_INACTIVITY_THRESHOLD_DAYS,
@@ -90,6 +91,38 @@ describe('normalizing a threshold', () => {
   it('falls back to the default for anything outside them', () => {
     for (const bad of [0, 366, -1, 7.5, NaN, null, undefined, 'ten']) {
       expect(normalizeInactivityThreshold(bad)).toBe(DEFAULT_INACTIVITY_THRESHOLD_DAYS)
+    }
+  })
+})
+
+describe('common notification preference store', () => {
+  it('shares new Settings writes with existing Kanban and bell readers, overriding old mock storage', () => {
+    localStorage.setItem(`careerdock.settings.inactivity-threshold.${SCOPE}`, '21')
+    expect(readInactivityThreshold(SCOPE)).toBe(21)
+    const listener = vi.fn()
+    const stop = subscribeToInactivityThreshold(listener)
+    try {
+      expect(savePreference(getNotificationPreferenceScope({ id: 1 }), 30)).toBe(true)
+      expect(readInactivityThreshold(SCOPE)).toBe(30)
+      expect(readInactivityThreshold(OTHER)).toBe(14)
+      expect(listener).toHaveBeenCalledOnce()
+    } finally {
+      stop()
+    }
+  })
+
+  it('uses only a server-confirmed real preference and never the mock or legacy value', () => {
+    localStorage.setItem(`careerdock.settings.inactivity-threshold.${SCOPE}`, '21')
+    savePreference(getNotificationPreferenceScope({ id: 1 }), 40)
+    vi.stubEnv('VITE_USE_MOCK', 'false')
+    try {
+      const scope = getNotificationPreferenceScope({ id: 1 })
+      expect(readInactivityThreshold(SCOPE)).toBe(14)
+      acceptServerInactivityThreshold(scope, 32)
+      expect(readInactivityThreshold(SCOPE)).toBe(32)
+      expect(saveInactivityThreshold(SCOPE, 50)).toBe(32)
+    } finally {
+      vi.unstubAllEnvs()
     }
   })
 })
