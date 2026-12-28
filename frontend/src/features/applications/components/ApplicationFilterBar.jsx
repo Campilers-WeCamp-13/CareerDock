@@ -1,5 +1,5 @@
 import { Search, X } from 'lucide-react'
-import { STATUSES } from '../constants'
+import { PLATFORMS, STATUSES } from '../constants'
 import {
   MAX_KEYWORD_LENGTH,
   hasActiveFilters,
@@ -76,6 +76,32 @@ export default function ApplicationFilterBar({
             <option value="">All statuses</option>
 
             {STATUSES.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Platform (CDK-111). PLATFORMS, not PLATFORM_CHOICES: the API takes
+            one of the four enum values, and OTHER already returns every custom
+            platform. Offering "VietnamWorks" here would promise a filter the
+            API cannot run. */}
+        <div className="field">
+          <label htmlFor="application-platform">
+            Platform
+          </label>
+
+          <select
+            id="application-platform"
+            value={filters.platform}
+            onChange={(event) =>
+              onChange('platform', event.target.value)
+            }
+          >
+            <option value="">All platforms</option>
+
+            {PLATFORMS.map(({ value, label }) => (
               <option key={value} value={value}>
                 {label}
               </option>

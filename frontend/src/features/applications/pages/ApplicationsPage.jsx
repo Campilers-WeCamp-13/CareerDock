@@ -80,10 +80,11 @@ export default function ApplicationsPage({ board = false }) {
     : normalizeKeyword(filters.keyword)
 
   const status = board ? '' : filters.status
+  const platform = board ? '' : filters.platform
 
   const appliedFrom = board ? '' : filters.appliedFrom
   const appliedTo = board ? '' : filters.appliedTo
-  const hasServerFilters = Boolean(keyword || status || appliedFrom || appliedTo)
+  const hasServerFilters = Boolean(keyword || status || platform || appliedFrom || appliedTo)
 
   // Load the complete application list.
   // Used by the unfiltered list and the Kanban board.
@@ -120,6 +121,7 @@ export default function ApplicationsPage({ board = false }) {
         const records = await listApplications({
           keyword,
           status,
+          platform,
           appliedFrom,
           appliedTo,
         })
@@ -129,6 +131,7 @@ export default function ApplicationsPage({ board = false }) {
         setSearchResult({
           keyword,
           status,
+          platform,
           appliedFrom,
           appliedTo,
           reloadKey,
@@ -141,6 +144,7 @@ export default function ApplicationsPage({ board = false }) {
         setSearchResult({
           keyword,
           status,
+          platform,
           appliedFrom,
           appliedTo,
           reloadKey,
@@ -158,6 +162,7 @@ export default function ApplicationsPage({ board = false }) {
     board,
     keyword,
     status,
+    platform,
     hasServerFilters,
     appliedFrom,
     appliedTo,
@@ -170,6 +175,7 @@ export default function ApplicationsPage({ board = false }) {
     searchResult !== null &&
     searchResult.keyword === keyword &&
     searchResult.status === status &&
+    searchResult.platform === platform &&
     searchResult.appliedFrom === appliedFrom &&
     searchResult.appliedTo === appliedTo &&
     searchResult.reloadKey === reloadKey
