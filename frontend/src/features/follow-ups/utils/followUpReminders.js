@@ -24,6 +24,7 @@ export function getDueFollowUpReminders(records, now = Date.now()) {
     if (now < windowStart || now >= end) return []
 
     return [{
+      id: record.id,
       end,
       dueDate: record.dueDate,
       title: record.title?.trim() || 'Follow-up task',
