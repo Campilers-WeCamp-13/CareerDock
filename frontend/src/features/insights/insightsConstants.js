@@ -49,6 +49,10 @@ export const FOLLOW_UP_STATES = [
 // How many rows the API returns for the two "top" lists.
 export const BREAKDOWN_LIMIT = 8
 
+// Under three applications, a platform's or a title's interview and offer
+// numbers are noise; the row says so rather than letting them read as a rate.
+export const SMALL_SAMPLE_LIMIT = 3
+
 // Used when the notification settings endpoint has not answered: the contract's
 // own default for inactivityThresholdDays.
 export const DEFAULT_INACTIVITY_THRESHOLD_DAYS = 14

@@ -21,8 +21,11 @@ const PAYLOAD = {
   followUpCompletion: { completed: 3, tracked: 5, percent: 60 },
   breakdown: {
     pipeline: { APPLIED: 6, IN_PROGRESS: 2, INTERVIEW: 2, OFFER: 1, REJECTED: 1 },
-    platforms: [{ label: 'LINKEDIN', count: 7 }, { label: 'VietnamWorks', count: 5 }],
-    positions: [{ label: 'Backend Intern', count: 9 }],
+    platforms: [
+      { label: 'LINKEDIN', count: 7, interviewApplications: 3, offers: 1 },
+      { label: 'VietnamWorks', count: 5, interviewApplications: 0, offers: 0 },
+    ],
+    positions: [{ label: 'Backend Intern', count: 9, interviewApplications: 3, offers: 1 }],
     platformsTotal: 2,
     positionsTotal: 1,
     interviewStatus: { SCHEDULED: 2, COMPLETED: 2, CANCELLED: 0 },
@@ -52,34 +55,37 @@ function renderPage(user = USER) {
   )
 }
 
-const stat = name => within(screen.getByLabelText(name))
+const stat = name => within(screen.getByRole('article', { name }))
 
 describe('the insights page', () => {
   it('loads the default range and says which dates it covers', async () => {
     renderPage()
-    expect(await screen.findByText('30 Oct 2026 to 28 Dec 2026')).toBeInTheDocument()
+    expect(await screen.findByText('30 Oct 2026 – 28 Dec 2026')).toBeInTheDocument()
     expect(getInsights).toHaveBeenCalledWith(USER, '60')
-    expect(screen.getByLabelText(/Range/)).toHaveValue('60')
+    expect(screen.getByRole('combobox', { name: 'Applications' })).toHaveValue('60')
   })
 
   it('shows the headline numbers with what qualifies each one', async () => {
     renderPage()
-    await screen.findByText('30 Oct 2026 to 28 Dec 2026')
+    await screen.findByText('30 Oct 2026 – 28 Dec 2026')
 
     expect(stat('Applications').getByRole('heading')).toHaveTextContent('12')
     expect(stat('Interviews').getByText('Across 3 applications')).toBeInTheDocument()
-    expect(stat('Offer rate').getByRole('heading')).toHaveTextContent('8%')
-    expect(stat('Offer rate').getByText('1 offer so far')).toBeInTheDocument()
-    expect(stat('Follow-ups done').getByText('3 of 5 tracked')).toBeInTheDocument()
-    expect(stat('Awaiting a reply').getByText('No change for 14+ days')).toBeInTheDocument()
+    expect(stat('Current offers').getByRole('heading')).toHaveTextContent('1')
+    expect(stat('Current offers').getByText('8% of selected applications')).toBeInTheDocument()
+    expect(stat('Follow-up completion').getByRole('heading')).toHaveTextContent('60%')
+    expect(stat('Follow-up completion').getByText('3 of 5 tracked tasks in cohort'))
+      .toBeInTheDocument()
+    expect(stat('Awaiting update').getByText('No recorded change for 14+ days'))
+      .toBeInTheDocument()
   })
 
   it('refetches when the range changes, rather than filtering what it has', async () => {
     renderPage()
-    await screen.findByText('30 Oct 2026 to 28 Dec 2026')
+    await screen.findByText('30 Oct 2026 – 28 Dec 2026')
 
     getInsights.mockResolvedValue({ ...PAYLOAD, range: '30', from: '2026-11-29', applications: 4 })
-    await userEvent.selectOptions(screen.getByLabelText(/Range/), '30')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Applications' }), '30')
 
     await waitFor(() => expect(stat('Applications').getByRole('heading')).toHaveTextContent('4'))
     expect(getInsights).toHaveBeenLastCalledWith(USER, '30')
@@ -88,7 +94,7 @@ describe('the insights page', () => {
   it('says "everything up to" when the range has no start date', async () => {
     getInsights.mockResolvedValue({ ...PAYLOAD, range: 'all', from: null })
     renderPage()
-    expect(await screen.findByText('Everything up to 28 Dec 2026')).toBeInTheDocument()
+    expect(await screen.findByText('All recorded applications')).toBeInTheDocument()
   })
 
   it('shows a rate of nothing as a dash, never as zero per cent', async () => {
@@ -99,26 +105,27 @@ describe('the insights page', () => {
       followUpCompletion: { completed: 0, tracked: 0, percent: null },
     })
     renderPage()
-    await screen.findByText('30 Oct 2026 to 28 Dec 2026')
+    await screen.findByText('30 Oct 2026 – 28 Dec 2026')
 
-    expect(stat('Offer rate').getByRole('heading')).toHaveTextContent('—')
-    expect(stat('Follow-ups done').getByRole('heading')).toHaveTextContent('—')
+    expect(stat('Current offers').getByText('No applications in this cohort'))
+      .toBeInTheDocument()
+    expect(stat('Follow-up completion').getByRole('heading')).toHaveTextContent('—')
   })
 
   it('breaks the cohort down by stage, platform and job title', async () => {
     renderPage()
-    await screen.findByText('30 Oct 2026 to 28 Dec 2026')
+    await screen.findByText('30 Oct 2026 – 28 Dec 2026')
 
-    const pipeline = within(screen.getByLabelText('Pipeline'))
+    const pipeline = within(screen.getByLabelText('Current pipeline'))
     expect(pipeline.getByText('Applied')).toBeInTheDocument()
     // Funnel order, so Offer sits before Rejected.
     expect(pipeline.getAllByRole('listitem').map(row => row.textContent.replace(/\D+/g, '')))
       .toEqual(['6', '2', '2', '1', '1'])
 
-    expect(within(screen.getByLabelText('Where you applied')).getByText('VietnamWorks'))
-      .toBeInTheDocument()
-    expect(within(screen.getByLabelText('What you applied for')).getByText('Backend Intern'))
-      .toBeInTheDocument()
+    const platforms = within(screen.getByLabelText('Performance by platform'))
+    expect(platforms.getByRole('row', { name: /VietnamWorks/ })).toBeInTheDocument()
+    expect(within(screen.getByLabelText('Performance by position'))
+      .getByRole('row', { name: /Backend Intern/ })).toBeInTheDocument()
   })
 
   it('says how many rows were cut from a top list', async () => {
@@ -127,14 +134,51 @@ describe('the insights page', () => {
       breakdown: { ...PAYLOAD.breakdown, platformsTotal: 14 },
     })
     renderPage()
-    expect(await screen.findByText('Top 2 of 14 platforms.')).toBeInTheDocument()
+    expect(await screen.findByText('Top 2 of 14 platforms')).toBeInTheDocument()
   })
 
   it('plots momentum from the same payload', async () => {
     renderPage()
-    await screen.findByText('30 Oct 2026 to 28 Dec 2026')
-    expect(screen.getByRole('heading', { name: 'Applications over time' })).toBeInTheDocument()
+    await screen.findByText('30 Oct 2026 – 28 Dec 2026')
+    expect(screen.getByRole('heading', { name: 'Application momentum' })).toBeInTheDocument()
     expect(screen.getByText('3 applications in this period')).toBeInTheDocument()
+  })
+
+  it('says in words what the panels do and do not prove', async () => {
+    renderPage()
+    await screen.findByText('30 Oct 2026 \u2013 28 Dec 2026')
+
+    const pipeline = within(screen.getByLabelText('Current pipeline'))
+    expect(pipeline.getByText(/no recorded status change for at least 14 days/))
+      .toHaveTextContent('This does not prove rejection.')
+
+    expect(within(screen.getByLabelText('Interview status'))
+      .getByText(/2 completed interview records/).closest('p'))
+      .toHaveTextContent('Completion does not imply a successful interview or an offer.')
+
+    expect(within(screen.getByLabelText('Follow-up discipline'))
+      .getByText(/60% marked completed/).closest('p'))
+      .toHaveTextContent('1 of 5 recorded tasks are overdue')
+  })
+
+  it('states what the numbers are counted from, once, above the panels', async () => {
+    renderPage()
+    expect(await screen.findByText(/As of 28 Dec 2026/))
+      .toHaveTextContent('All metrics use the selected application cohort except the momentum chart.')
+  })
+
+  it('compares the last seven days with the seven before them', async () => {
+    getInsights.mockResolvedValue({
+      ...PAYLOAD,
+      momentum: [
+        { date: '2026-12-16', count: 4 },
+        { date: '2026-12-24', count: 1 },
+      ],
+    })
+    renderPage()
+
+    const pace = await screen.findByText(/1 application in the last 7 days/)
+    expect(pace.closest('p')).toHaveTextContent('3 fewer than the preceding 7 days (4).')
   })
 
   it('offers a retry when the load fails', async () => {
@@ -146,7 +190,7 @@ describe('the insights page', () => {
     getInsights.mockResolvedValue(PAYLOAD)
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
-    expect(await screen.findByText('30 Oct 2026 to 28 Dec 2026')).toBeInTheDocument()
+    expect(await screen.findByText('30 Oct 2026 – 28 Dec 2026')).toBeInTheDocument()
   })
 
   it('asks for nothing until there is a user', () => {

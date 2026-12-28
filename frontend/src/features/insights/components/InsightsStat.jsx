@@ -3,7 +3,7 @@
 // it in text, never as a second number competing for the same glance.
 export default function InsightsStat({ label, value, detail, Icon, tone }) {
   return (
-    <article className="card insights-stat" data-tone={tone} aria-label={label}>
+    <article className="insights-stat" data-tone={tone} aria-label={label}>
       <div className="insights-stat-head">
         <p className="subtitle">{label}</p>
         {Icon && <Icon size={18} aria-hidden="true" />}

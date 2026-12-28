@@ -74,3 +74,24 @@ export function momentumBucketTitle(start, grouping) {
   if (grouping === 'week') return `Week of ${momentumBucketLabel(start, 'day')} ${year}`
   return `${momentumBucketLabel(start, 'day')} ${year}`
 }
+
+// The last seven days against the seven before them, which is the comparison
+// the Sprint 3 prototype puts in words under the chart. It reads the same
+// momentum list the chart does, and it never moves with the grouping or the
+// page: "the last 7 days" means the same week whatever the chart is showing.
+export function momentumPace(entries, today) {
+  if (!isInsightDate(today)) return { recent: 0, prior: 0, change: 0 }
+  const recentFrom = shiftInsightDate(today, -6)
+  const priorFrom = shiftInsightDate(today, -13)
+
+  let recent = 0
+  let prior = 0
+  for (const entry of entries ?? []) {
+    if (!entry || !isInsightDate(entry.date) || !Number.isFinite(entry.count)) continue
+    if (entry.date > today) continue
+    if (entry.date >= recentFrom) recent += entry.count
+    else if (entry.date >= priorFrom) prior += entry.count
+  }
+
+  return { recent, prior, change: recent - prior }
+}

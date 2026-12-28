@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  groupMomentum, momentumBucketLabel, momentumBucketStart, momentumBucketTitle, momentumWindow,
+  groupMomentum, momentumBucketLabel, momentumBucketStart, momentumBucketTitle,
+  momentumPace, momentumWindow,
 } from '../utils/insightsMomentum'
 
 const entry = (date, count = 1) => ({ date, count })
@@ -106,5 +107,35 @@ describe('bucket labels', () => {
   ])('labels a %s bucket', (grouping, start, short, full) => {
     expect(momentumBucketLabel(start, grouping)).toBe(short)
     expect(momentumBucketTitle(start, grouping)).toBe(full)
+  })
+})
+
+describe('the last seven days against the seven before', () => {
+  const entries = [
+    { date: '2026-12-10', count: 2 }, // 18 days back: outside both weeks
+    { date: '2026-12-16', count: 3 }, // prior week
+    { date: '2026-12-21', count: 1 }, // prior week, its last day
+    { date: '2026-12-22', count: 4 }, // recent week, its first day
+    { date: '2026-12-28', count: 1 }, // today
+  ]
+
+  it('splits the two weeks at the day boundaries, today included', () => {
+    expect(momentumPace(entries, '2026-12-28')).toEqual({ recent: 5, prior: 4, change: 1 })
+  })
+
+  it('leaves out anything recorded after today', () => {
+    expect(momentumPace([{ date: '2026-12-31', count: 9 }], '2026-12-28'))
+      .toEqual({ recent: 0, prior: 0, change: 0 })
+  })
+
+  it('reads a quieter week as a negative change', () => {
+    expect(momentumPace(entries, '2026-12-28').change).toBe(1)
+    expect(momentumPace([{ date: '2026-12-16', count: 5 }], '2026-12-28'))
+      .toEqual({ recent: 0, prior: 5, change: -5 })
+  })
+
+  it('ignores a malformed entry and a malformed today', () => {
+    expect(momentumPace([{ date: 'soon', count: 3 }, null], '2026-12-28').recent).toBe(0)
+    expect(momentumPace(entries, 'today')).toEqual({ recent: 0, prior: 0, change: 0 })
   })
 })

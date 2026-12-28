@@ -4,6 +4,7 @@ import {
 
 import { useAuth } from '../../auth/hooks/useAuth'
 import InsightsBarList from '../components/InsightsBarList'
+import InsightsBreakdownTable from '../components/InsightsBreakdownTable'
 import InsightsStat from '../components/InsightsStat'
 import MomentumChart from '../components/MomentumChart'
 import {
@@ -17,22 +18,30 @@ import '../styles/insights.css'
 // A rate with nothing to divide by is not 0%: it is unknown, and says so.
 const percentText = value => (value === null ? '—' : `${value}%`)
 
-function PageHeader({ range, onRangeChange, caption }) {
+const plural = (count, word) => `${count} ${count === 1 ? word : `${word}s`}`
+
+function PageHeader({ range, onRangeChange }) {
   return (
     <header className="page-head">
       <div>
         <h1>Job search insights</h1>
-        <p className="subtitle">{caption ?? 'How your applications are going.'}</p>
+        <p className="subtitle">
+          Understand your application activity, channels and interview progress.
+        </p>
       </div>
       {onRangeChange && (
-        <label className="insights-range">
-          <span className="insights-range-label">Range</span>
-          <select value={range} onChange={event => onRangeChange(event.target.value)}>
+        <div className="head-actions insights-controls">
+          <label htmlFor="insights-range">Applications</label>
+          <select
+            id="insights-range"
+            value={range}
+            onChange={event => onRangeChange(event.target.value)}
+          >
             {INSIGHT_RANGES.map(option => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </select>
-        </label>
+        </div>
       )}
     </header>
   )
@@ -47,14 +56,12 @@ function rows(states, counts) {
   }))
 }
 
+// "Top 8 of 14 platforms" when the API cut the list, otherwise what the rows are.
+const listNote = (shown, total, noun, fallback) =>
+  (total > shown ? `Top ${shown} of ${total} ${noun}` : fallback)
+
 function InsightsWorkspace({ user }) {
   const { range, setRange, data, loadError, retry } = useInsights(user)
-
-  const caption = data
-    ? (data.from
-      ? `${formatDate(data.from)} to ${formatDate(data.to)}`
-      : `Everything up to ${formatDate(data.to)}`)
-    : undefined
 
   if (loadError) {
     return (
@@ -81,52 +88,66 @@ function InsightsWorkspace({ user }) {
     )
   }
 
-  const { breakdown } = data
+  const { awaiting, breakdown, followUpCompletion, offers } = data
+  const cohortLabel = data.from
+    ? `${formatDate(data.from)} – ${formatDate(data.to)}`
+    : 'All recorded applications'
 
   return (
     <>
-      <PageHeader range={range} onRangeChange={setRange} caption={caption} />
+      <PageHeader range={range} onRangeChange={setRange} />
+
+      {/* One line that fixes what every number below is counted from, so no
+        * panel has to repeat it and none can be read against the wrong window. */}
+      <p className="insights-scope">
+        As of {formatDate(data.to)} &middot; <span>{cohortLabel}</span> &middot; All metrics use
+        the selected application cohort except the momentum chart.
+      </p>
 
       <section className="insights-stats" aria-label="Headline numbers">
         <InsightsStat
           label="Applications"
           value={data.applications}
-          detail="Sent in this range"
+          detail="Selected application cohort"
           Icon={BriefcaseBusiness}
         />
         <InsightsStat
           label="Interviews"
           value={data.interviews.count}
-          detail={`Across ${data.interviews.applications} ${data.interviews.applications === 1 ? 'application' : 'applications'}`}
+          detail={`Across ${plural(data.interviews.applications, 'application')}`}
           Icon={CalendarCheck}
         />
         <InsightsStat
-          label="Offer rate"
-          value={percentText(data.offers.percent)}
-          detail={`${data.offers.count} ${data.offers.count === 1 ? 'offer' : 'offers'} so far`}
+          label="Current offers"
+          value={offers.count}
+          detail={offers.percent === null
+            ? 'No applications in this cohort'
+            : `${offers.percent}% of selected applications`}
           Icon={Trophy}
         />
         <InsightsStat
-          label="Follow-ups done"
-          value={percentText(data.followUpCompletion.percent)}
-          detail={`${data.followUpCompletion.completed} of ${data.followUpCompletion.tracked} tracked`}
+          label="Follow-up completion"
+          value={percentText(followUpCompletion.percent)}
+          detail={`${followUpCompletion.completed} of ${followUpCompletion.tracked} tracked tasks in cohort`}
           Icon={ListChecks}
         />
         <InsightsStat
-          label="Awaiting a reply"
-          value={data.awaiting.count}
-          detail={`No change for ${data.awaiting.thresholdDays}+ days`}
+          label="Awaiting update"
+          value={awaiting.count}
+          detail={`No recorded change for ${awaiting.thresholdDays}+ days`}
           Icon={Clock}
-          tone={data.awaiting.count > 0 ? 'warn' : undefined}
+          tone={awaiting.count > 0 ? 'warn' : undefined}
         />
       </section>
 
       <div className="insights-grid">
-        <section className="card insights-panel" aria-labelledby="insights-pipeline-title">
+        <MomentumChart entries={data.momentum} today={data.to} />
+
+        <section className="insights-panel" aria-labelledby="insights-pipeline-title">
           <header className="insights-card-head">
             <div>
-              <h2 id="insights-pipeline-title">Pipeline</h2>
-              <p className="subtitle">Where this range&rsquo;s applications stand today.</p>
+              <h2 id="insights-pipeline-title">Current pipeline</h2>
+              <p className="subtitle">Selected application cohort &middot; not a historical funnel</p>
             </div>
           </header>
           <InsightsBarList
@@ -136,59 +157,105 @@ function InsightsWorkspace({ user }) {
               count: breakdown.pipeline[stage.key] ?? 0,
               series: stage.key,
             }))}
-            empty="No applications in this range."
+            empty="No applications in this period."
+          />
+          <p className="insights-caption">
+            Each record appears once at its current status; no inferred stage conversion.
+          </p>
+          <p className="insights-readout">
+            <b>
+              {plural(awaiting.count, 'ongoing application')} in this cohort
+            </b>{' '}
+            {awaiting.count === 1 ? 'has' : 'have'} no recorded status change for at least{' '}
+            {awaiting.thresholdDays} days. This does not prove rejection.
+          </p>
+        </section>
+
+        <section
+          className="insights-panel insights-panel-wide"
+          aria-labelledby="insights-platforms-title"
+        >
+          <header className="insights-card-head">
+            <div>
+              <h2 id="insights-platforms-title">Performance by platform</h2>
+              <p className="subtitle">
+                {listNote(
+                  breakdown.platforms.length,
+                  breakdown.platformsTotal,
+                  'platforms',
+                  'By the platform recorded on each application',
+                )}
+              </p>
+            </div>
+          </header>
+          <InsightsBreakdownTable
+            head="Platform"
+            items={breakdown.platforms}
+            caption="Interviews and offers are the current state of those applications, not a conversion rate."
+            empty="No applications in this period."
           />
         </section>
 
-        <section className="card insights-panel" aria-labelledby="insights-platforms-title">
+        <section
+          className="insights-panel insights-panel-wide"
+          aria-labelledby="insights-positions-title"
+        >
           <header className="insights-card-head">
             <div>
-              <h2 id="insights-platforms-title">Where you applied</h2>
+              <h2 id="insights-positions-title">Performance by position</h2>
               <p className="subtitle">
-                {breakdown.platformsTotal > breakdown.platforms.length
-                  ? `Top ${breakdown.platforms.length} of ${breakdown.platformsTotal} platforms.`
-                  : 'By platform.'}
+                {listNote(
+                  breakdown.positions.length,
+                  breakdown.positionsTotal,
+                  'job titles',
+                  'Grouped by recorded job title, ignoring capitalization',
+                )}
               </p>
             </div>
           </header>
-          <InsightsBarList items={breakdown.platforms} empty="No platforms recorded yet." />
+          <InsightsBreakdownTable
+            head="Position"
+            items={breakdown.positions}
+            caption="Different titles are not automatically grouped into the same role, and a small sample is not evidence of fit."
+            empty="No applications in this period."
+          />
         </section>
 
-        <section className="card insights-panel" aria-labelledby="insights-positions-title">
+        <section className="insights-panel" aria-labelledby="insights-interviews-title">
           <header className="insights-card-head">
             <div>
-              <h2 id="insights-positions-title">What you applied for</h2>
-              <p className="subtitle">
-                {breakdown.positionsTotal > breakdown.positions.length
-                  ? `Top ${breakdown.positions.length} of ${breakdown.positionsTotal} job titles.`
-                  : 'By job title.'}
-              </p>
+              <h2 id="insights-interviews-title">Interview status</h2>
+              <p className="subtitle">Linked interview records &middot; selected application cohort</p>
             </div>
           </header>
-          <InsightsBarList items={breakdown.positions} empty="No job titles recorded yet." />
-        </section>
-
-        <section className="card insights-panel" aria-labelledby="insights-activity-title">
-          <header className="insights-card-head">
-            <div>
-              <h2 id="insights-activity-title">Interviews and follow-ups</h2>
-              <p className="subtitle">The work attached to this range&rsquo;s applications.</p>
-            </div>
-          </header>
-          <h3 className="insights-subhead">Interviews</h3>
           <InsightsBarList
             items={rows(INTERVIEW_STATES, breakdown.interviewStatus)}
             empty="No interviews yet."
           />
-          <h3 className="insights-subhead">Follow-ups</h3>
+          <p className="insights-readout">
+            <b>{plural(breakdown.interviewStatus.COMPLETED ?? 0, 'completed interview record')}.</b>{' '}
+            Completion does not imply a successful interview or an offer.
+          </p>
+        </section>
+
+        <section className="insights-panel" aria-labelledby="insights-follow-ups-title">
+          <header className="insights-card-head">
+            <div>
+              <h2 id="insights-follow-ups-title">Follow-up discipline</h2>
+              <p className="subtitle">Selected application cohort &middot; excluding cancelled</p>
+            </div>
+          </header>
           <InsightsBarList
             items={rows(FOLLOW_UP_STATES, breakdown.followUpStatus)}
             empty="No follow-ups yet."
           />
+          <p className="insights-readout">
+            <b>{percentText(followUpCompletion.percent)} marked completed.</b>{' '}
+            {breakdown.followUpStatus.OVERDUE ?? 0} of {followUpCompletion.tracked} recorded tasks
+            are overdue. Completion reflects task status, not whether an employer responded.
+          </p>
         </section>
       </div>
-
-      <MomentumChart entries={data.momentum} />
     </>
   )
 }

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { MOMENTUM_GROUPINGS } from '../insightsConstants'
-import { momentumBucketLabel, momentumBucketTitle, momentumWindow } from '../utils/insightsMomentum'
+import {
+  momentumBucketLabel, momentumBucketTitle, momentumPace, momentumWindow,
+} from '../utils/insightsMomentum'
 
 // Columns, because this is change over time and the reader compares one period
 // with the next. One series, so there is no legend: the heading says what is
@@ -10,12 +12,15 @@ import { momentumBucketLabel, momentumBucketTitle, momentumWindow } from '../uti
 const VIEW_HEIGHT = 160
 const COLUMN_MAX = 24
 
-export default function MomentumChart({ entries }) {
+export default function MomentumChart({ entries, today }) {
   const [grouping, setGrouping] = useState('month')
   const [offset, setOffset] = useState(0)
   const [active, setActive] = useState(null)
 
   const window = momentumWindow(entries, grouping, offset)
+  // The week-over-week line reads the whole list, not the window on screen: it
+  // answers "am I keeping pace", which does not change because you paged back.
+  const pace = today ? momentumPace(entries, today) : null
   const { items, peak } = window
   // A flat row of ones should not look like a full-height wall, so the axis
   // keeps a little headroom above the tallest column.
@@ -35,12 +40,12 @@ export default function MomentumChart({ entries }) {
   const activeBucket = items.find(item => item.start === active)
 
   return (
-    <section className="card insights-momentum" aria-labelledby="insights-momentum-title">
+    <section className="insights-panel insights-momentum" aria-labelledby="insights-momentum-title">
       <header className="insights-card-head">
         <div>
-          <h2 id="insights-momentum-title">Applications over time</h2>
+          <h2 id="insights-momentum-title">Application momentum</h2>
           <p className="subtitle">
-            Every application you have recorded, whatever the range above.
+            All applications &middot; independent of the range above
           </p>
         </div>
         <div className="insights-momentum-controls">
@@ -151,7 +156,19 @@ export default function MomentumChart({ entries }) {
             </ol>
           </div>
 
-          <details className="insights-table">
+          {pace && (
+            <p className="insights-readout">
+              <b>
+                {pace.recent} {pace.recent === 1 ? 'application' : 'applications'} in the
+                last 7 days.
+              </b>{' '}
+              {pace.change === 0
+                ? 'Unchanged from the preceding 7 days.'
+                : `${Math.abs(pace.change)} ${pace.change > 0 ? 'more' : 'fewer'} than the preceding 7 days (${pace.prior}).`}
+            </p>
+          )}
+
+          <details className="insights-data-table">
             <summary>Table view</summary>
             <table>
               <caption>Applications per period</caption>
