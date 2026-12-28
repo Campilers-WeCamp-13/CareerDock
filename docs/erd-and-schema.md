@@ -252,7 +252,7 @@ See [backend/prisma/schema.prisma](../backend/prisma/schema.prisma).
 ## Rules every developer must follow
 - **Ownership:** every query on applications filters by the logged-in user's id, taken from the verified token (`sub`), never from the request body or query string. A request for another user's application looks the same as "not found".
 - **Several applications for the same company and title are allowed.**
-- **Search:** case-insensitive partial match on company name OR job title (`ILIKE`), combined with the status filter using AND. Default order: `applied_date` desc, then `created_at` desc.
+- **Search:** case-insensitive partial match on company name OR job title (`ILIKE`), combined with the status and platform filters using AND. Default order: `applied_date` desc, then `created_at` desc.
 - **Delete:** permanent (hard delete) after a confirmation in the UI. Deleting a user deletes their applications (ON DELETE CASCADE).
 - The DB uses snake_case, the API JSON uses camelCase (`company_name` becomes `companyName`). Convert in one place in the backend.
 - The status and platform lists must match in three places: the DB CHECK constraints, the backend validation, and `frontend/src/constants.js`.

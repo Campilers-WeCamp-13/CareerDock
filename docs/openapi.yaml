@@ -442,13 +442,13 @@ paths:
   /api/applications:
     get:
       tags: [Applications]
-      summary: List my applications (search, filter by status and applied date range, pagination)
+      summary: List my applications (search, filter by status, platform and applied date range, pagination)
       description: |
         Default order is appliedDate descending, then createdAt descending.
-        Filters are optional and combined with AND: keyword AND status AND applied date range. Every result belongs to the logged-in user.
+        Filters are optional and combined with AND: keyword AND status AND platform AND applied date range. Every result belongs to the logged-in user.
         Example: `GET /api/applications?keyword=developer&status=APPLIED&appliedFrom=2026-12-01&appliedTo=2026-12-14&page=1&pageSize=10`
 
-        Invalid input returns `400 VALIDATION_ERROR` with the field in `errors`: a bad `keyword`, `status`, `page` or `pageSize`;
+        Invalid input returns `400 VALIDATION_ERROR` with the field in `errors`: a bad `keyword`, `status`, `platform`, `page` or `pageSize`;
         `appliedFrom` / `appliedTo` that is not a real `YYYY-MM-DD` date or is in the future;
         or `appliedFrom` later than `appliedTo` (message: "Applied From must be on or before Applied To.").
       parameters:
@@ -460,6 +460,10 @@ paths:
           in: query
           description: One status. Combined with keyword using AND. An unsupported value returns 400.
           schema: { $ref: '#/components/schemas/Status' }
+        - name: platform
+          in: query
+          description: One platform (PRD AC-FLT, used by the Insights platform bars). Combined with the other filters using AND. OTHER returns every custom platform. An unsupported value returns 400.
+          schema: { $ref: '#/components/schemas/Platform' }
         - name: appliedFrom
           in: query
           description: Inclusive lower bound, appliedDate >= appliedFrom. Format YYYY-MM-DD. Must be a valid date, not in the future, and not after appliedTo. Optional; can be used without appliedTo.
@@ -1335,7 +1339,7 @@ components:
                 INTERVIEW: { type: integer }
                 REJECTED: { type: integer }
                 OFFER: { type: integer }
-            platforms: { type: array, maxItems: 8, items: { $ref: '#/components/schemas/LabelCount' }, description: 'label = platform code, or platformOtherName for OTHER. Highest count first, then by label.' }
+            platforms: { type: array, maxItems: 8, items: { $ref: '#/components/schemas/LabelCount' }, description: 'label = platform code. All custom platforms count together as OTHER, so a bar matches GET /api/applications?platform=. Highest count first, then by label.' }
             positions: { type: array, maxItems: 8, items: { $ref: '#/components/schemas/LabelCount' }, description: 'label = job title. Highest count first, then by label.' }
             platformsTotal: { type: integer, description: How many different platforms the cohort has, before the cut to 8 }
             positionsTotal: { type: integer, description: How many different job titles the cohort has, before the cut to 8 }
