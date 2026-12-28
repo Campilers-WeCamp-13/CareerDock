@@ -31,13 +31,14 @@ test.each([
   expect(normalizeKeyword(input)).toBe(expected)
 })
 
-// 2. Active filters — 6 cases
+// 2. Active filters — 7 cases
 
 test.each([
   ['default filters', {}, false],
   ['whitespace keyword', { keyword: '   ' }, false],
   ['keyword', { keyword: 'Acme' }, true],
   ['status', { status: 'INTERVIEW' }, true],
+  ['platform', { platform: 'ITVIEC' }, true],
   ['start date', { appliedFrom: '2026-12-01' }, true],
   ['end date', { appliedTo: '2026-12-10' }, true],
 ])('detects active filters: %s', (_, changes, expected) => {

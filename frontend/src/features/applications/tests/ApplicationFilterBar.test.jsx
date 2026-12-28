@@ -16,14 +16,17 @@ test('renders all filter controls', () => {
   open()
   expect(screen.getByLabelText('Search')).toHaveAttribute('maxlength', '100')
   expect(screen.getByLabelText('Status')).toHaveValue('')
+  expect(screen.getByLabelText('Platform')).toHaveValue('')
   expect(screen.getByLabelText('Applied from')).toHaveValue('')
   expect(screen.getByLabelText('Applied to')).toHaveValue('')
-  expect(screen.getAllByRole('option')).toHaveLength(6)
+  // 5 statuses and 4 platforms, each list behind its own "All ..." option.
+  expect(screen.getAllByRole('option')).toHaveLength(11)
 })
 
 test.each([
   ['Search', 'keyword', 'Acme'],
   ['Status', 'status', 'INTERVIEW'],
+  ['Platform', 'platform', 'ITVIEC'],
   ['Applied from', 'appliedFrom', '2026-12-01'],
   ['Applied to', 'appliedTo', '2026-12-10'],
 ])('reports changes to %s', (label, field, value) => {
