@@ -36,10 +36,21 @@ describe('status timeline auto-fill in the mock', () => {
     expect(moved.offerDate).toBe(null)
   })
 
-  it('keeps a date the user already set', async () => {
+  it('replaces an older date when the status moves to that stage', async () => {
     const created = await create({ status: 'APPLIED', inProgressDate: '2026-12-05' })
     const moved = await patch(created.id, { status: 'IN_PROGRESS' })
-    expect(moved.inProgressDate).toBe('2026-12-05')
+    expect(moved.inProgressDate).toBe(today)
+  })
+
+  it('records when the status changed, not other edits', async () => {
+    const created = await create()
+    expect(created.statusUpdatedAt).toBe(null)
+
+    const moved = await patch(created.id, { status: 'INTERVIEW' })
+    expect(moved.statusUpdatedAt).toEqual(expect.any(String))
+
+    const edited = await patch(created.id, { notes: 'hello' })
+    expect(edited.statusUpdatedAt).toBe(moved.statusUpdatedAt)
   })
 
   it('prefers a date sent in the same request', async () => {
