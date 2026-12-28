@@ -13,6 +13,10 @@ import {
 import { useInsights } from '../hooks/useInsights'
 import { formatDate } from '../../../shared/utils/formatDate'
 
+// The sample workspace is mock-mode only and is fetched on click, so its data
+// never reaches a production bundle.
+const SAMPLE_WORKSPACE_ENABLED = import.meta.env.VITE_USE_MOCK !== 'false'
+
 import '../styles/insights.css'
 
 // A rate with nothing to divide by is not 0%: it is unknown, and says so.
@@ -20,7 +24,7 @@ const percentText = value => (value === null ? '—' : `${value}%`)
 
 const plural = (count, word) => `${count} ${count === 1 ? word : `${word}s`}`
 
-function PageHeader({ range, onRangeChange }) {
+function PageHeader({ range, onRangeChange, onLoadSample }) {
   return (
     <header className="page-head">
       <div>
@@ -31,6 +35,13 @@ function PageHeader({ range, onRangeChange }) {
       </div>
       {onRangeChange && (
         <div className="head-actions insights-controls">
+          {/* Mock mode only: with a real backend these records would never
+            * reach the server. */}
+          {onLoadSample && SAMPLE_WORKSPACE_ENABLED && (
+            <button type="button" className="btn btn-secondary" onClick={onLoadSample}>
+              Load sample data
+            </button>
+          )}
           <label htmlFor="insights-range">Applications</label>
           <select
             id="insights-range"
@@ -63,10 +74,20 @@ const listNote = (shown, total, noun, fallback) =>
 function InsightsWorkspace({ user }) {
   const { range, setRange, data, loadError, retry } = useInsights(user)
 
+  // Replacing the mock stores throws away whatever is in them, so it asks.
+  async function loadSample() {
+    const warning = 'Replace the applications, interviews and follow-ups in this '
+      + 'browser with the sample job search?'
+    if (!window.confirm(warning)) return
+    const { loadSampleWorkspace } = await import('../../../shared/dev/sampleWorkspace')
+    loadSampleWorkspace(user)
+    retry()
+  }
+
   if (loadError) {
     return (
       <>
-        <PageHeader range={range} onRangeChange={setRange} />
+        <PageHeader range={range} onRangeChange={setRange} onLoadSample={loadSample} />
         <section className="card">
           <div className="state" role="alert">
             <h2>We could not load your insights.</h2>
@@ -95,7 +116,7 @@ function InsightsWorkspace({ user }) {
 
   return (
     <>
-      <PageHeader range={range} onRangeChange={setRange} />
+      <PageHeader range={range} onRangeChange={setRange} onLoadSample={loadSample} />
 
       {/* One line that fixes what every number below is counted from, so no
         * panel has to repeat it and none can be read against the wrong window. */}

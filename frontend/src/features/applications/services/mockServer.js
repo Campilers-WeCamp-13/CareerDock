@@ -96,6 +96,12 @@ const seed = [
 const read = () => JSON.parse(localStorage.getItem(KEY)) ?? structuredClone(seed);
 const write = (records) => localStorage.setItem(KEY, JSON.stringify(records));
 
+// Used by the sample workspace (shared/dev/sampleWorkspace.js) to put a whole
+// job search in the store at once.
+export function replaceMockApplications(records) {
+  write(records);
+}
+
 function findIndex(records, id) {
   const index = records.findIndex((record) => record.id === Number(id));
   if (index === -1) throw new ApiError(404, 'NOT_FOUND', { message: 'Application not found' });
