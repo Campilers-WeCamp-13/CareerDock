@@ -209,22 +209,21 @@ function list(query) {
   };
 }
 
-// Status timeline auto-fill (contract: MilestoneDate, team decision 18 Dec).
+// Status timeline dates (contract: MilestoneDate).
 // The real backend owns this rule; the mock copies it so local development
-// behaves the same. A stage date is filled with today only when the status
-// moves to that stage and the date is still empty. A date sent in the same
-// request wins, and nothing is filled for APPLIED or REJECTED.
+// behaves the same. Moving to a stage sets its date to today, replacing an
+// older one. A date sent in the same request wins, and nothing is set for
+// APPLIED or REJECTED.
 const MILESTONE_OF_STATUS = {
   IN_PROGRESS: 'inProgressDate',
   INTERVIEW: 'interviewDate',
   OFFER: 'offerDate',
 };
 
-function withAutoFilledMilestone(previous, body, today) {
+function withStageDate(previous, body, today) {
   const field = MILESTONE_OF_STATUS[body.status];
   if (!field || body.status === previous?.status) return body;
-  if (field in body && body[field] != null) return body;
-  if (previous?.[field]) return body;
+  if (body[field] != null) return body;
   return { ...body, [field]: today };
 }
 
@@ -252,6 +251,8 @@ export async function mockRequest(method, path, body = {}) {
       createdAt: now,
       updatedAt: now,
     };
+    const filled = withStageDate(null, body, today);
+    const record = { ...filled, id: Date.now(), statusUpdatedAt: null, createdAt: now, updatedAt: now };
     write([...records, record]);
     return record;
   }
@@ -267,6 +268,12 @@ export async function mockRequest(method, path, body = {}) {
       ...records[index],
       ...filled,
       ...(moved ? { statusUpdatedAt: now } : {}),
+    const filled = withStageDate(records[index], body, today);
+    const statusChanged = body.status !== undefined && body.status !== records[index].status;
+    records[index] = {
+      ...records[index],
+      ...filled,
+      ...(statusChanged && { statusUpdatedAt: now }),
       updatedAt: now,
     };
     write(records);

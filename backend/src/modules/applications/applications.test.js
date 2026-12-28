@@ -223,7 +223,7 @@ describe('application CRUD HTTP responses', () => {
     expect(res.body).toMatchObject({ id: 12, jobTitle: validBody.jobTitle, status: 'INTERVIEW' });
     expect(tx.application.update).toHaveBeenCalledWith({
       where,
-      data: { status: 'INTERVIEW', notes: null, interviewDate: expect.any(Date) },
+      data: { status: 'INTERVIEW', notes: null, interviewDate: expect.any(Date), statusUpdatedAt: expect.any(Date) },
     });
   });
 
@@ -413,7 +413,7 @@ describe('application writes', () => {
       expect(tx.application.findUnique).toHaveBeenCalledWith({ where });
       expect(tx.application.update).toHaveBeenCalledWith({
         where,
-        data: { status: 'INTERVIEW', interviewDate: expect.any(Date) },
+        data: { status: 'INTERVIEW', interviewDate: expect.any(Date), statusUpdatedAt: expect.any(Date) },
       });
     } finally {
       transaction.mockRestore();
@@ -747,7 +747,7 @@ describe('applied date range filter (CDK-41)', () => {
   });
 });
 
-describe('stage date auto-fill on status change (CDK-97)', () => {
+describe('stage date and statusUpdatedAt on status change', () => {
   const where = { id: 12, userId: 7 };
   const base = { id: 12, userId: 7, platform: 'TOPCV', status: 'APPLIED' };
   const TODAY = '2026-12-22';
@@ -777,7 +777,7 @@ describe('stage date auto-fill on status change (CDK-97)', () => {
     ['IN_PROGRESS', 'inProgressDate'],
     ['INTERVIEW', 'interviewDate'],
     ['OFFER', 'offerDate'],
-  ])('moving to %s fills %s with today in Vietnam time when empty', async (status, field) => {
+  ])('moving to %s sets %s to today in Vietnam time', async (status, field) => {
     const tx = mockUpdate({ ...base });
     const result = await applicationsService.updateApplication(7, 12, { status });
 
@@ -789,20 +789,20 @@ describe('stage date auto-fill on status change (CDK-97)', () => {
     expect(result[field]).toBe(TODAY);
   });
 
-  it.each(['APPLIED', 'REJECTED'])('moving to %s fills no stage date', async (status) => {
+  it.each(['APPLIED', 'REJECTED'])('moving to %s sets no stage date', async (status) => {
     const tx = mockUpdate({ ...base, status: 'INTERVIEW' });
     await applicationsService.updateApplication(7, 12, { status });
 
-    expect(tx.application.update.mock.calls[0][0].data).toEqual({ status });
+    expect(tx.application.update.mock.calls[0][0].data).toEqual({ status, statusUpdatedAt: new Date() });
   });
 
-  it('keeps a stage date that is already filled', async () => {
-    const existing = new Date('2026-12-10T00:00:00.000Z');
-    const tx = mockUpdate({ ...base, interviewDate: existing });
+  it('replaces a stage date that is already filled', async () => {
+    const tx = mockUpdate({ ...base, interviewDate: new Date('2026-12-10T00:00:00.000Z') });
     const result = await applicationsService.updateApplication(7, 12, { status: 'INTERVIEW' });
 
-    expect(tx.application.update.mock.calls[0][0].data).toEqual({ status: 'INTERVIEW' });
-    expect(result.interviewDate).toBe('2026-12-10');
+    expect(result.interviewDate).toBe(TODAY);
+    expect(tx.application.update.mock.calls[0][0].data.statusUpdatedAt).toEqual(new Date());
+    expect(result.statusUpdatedAt).toEqual(new Date());
   });
 
   it('uses the date sent in the same request instead of today', async () => {
@@ -815,18 +815,58 @@ describe('stage date auto-fill on status change (CDK-97)', () => {
     expect(tx.application.update.mock.calls[0][0].data.offerDate.toISOString().slice(0, 10)).toBe('2026-12-15');
   });
 
-  it('treats an explicit null sent with the status change as empty and fills today', async () => {
+  it('treats an explicit null sent with the status change as not sent and sets today', async () => {
     const tx = mockUpdate({ ...base });
     await applicationsService.updateApplication(7, 12, { status: 'INTERVIEW', interviewDate: null });
 
     expect(tx.application.update.mock.calls[0][0].data.interviewDate.toISOString().slice(0, 10)).toBe(TODAY);
   });
 
-  it('does not fill anything when the status is unchanged', async () => {
+  it('changes no date or statusUpdatedAt when the status is unchanged', async () => {
     const tx = mockUpdate({ ...base, status: 'INTERVIEW' });
     await applicationsService.updateApplication(7, 12, { status: 'INTERVIEW', notes: 'x' });
 
     expect(tx.application.update.mock.calls[0][0].data).toEqual({ status: 'INTERVIEW', notes: 'x' });
+  });
+
+  it('leaves statusUpdatedAt null on create', async () => {
+    vi.spyOn(prisma.application, 'create').mockImplementation(({ data }) => Promise.resolve({ id: 1, ...data }));
+    const result = await applicationsService.createApplication(7, {
+      companyName: 'A', jobTitle: 'B', platform: 'TOPCV', appliedDate: new Date('2026-12-01T00:00:00.000Z'), status: 'APPLIED',
+    });
+
+    expect(result.statusUpdatedAt).toBeNull();
+  });
+
+  it.each([
+    ['APPLIED', 'IN_PROGRESS'],
+    ['IN_PROGRESS', 'INTERVIEW'],
+  ])('moving from %s to %s records statusUpdatedAt', async (from, to) => {
+    const tx = mockUpdate({ ...base, status: from });
+    await applicationsService.updateApplication(7, 12, { status: to });
+
+    expect(tx.application.update.mock.calls[0][0].data.statusUpdatedAt).toEqual(new Date());
+  });
+
+  it.each([
+    [{ jobTitle: 'New title' }],
+    [{ notes: 'New note' }],
+  ])('editing only %o leaves statusUpdatedAt alone', async (input) => {
+    const tx = mockUpdate({ ...base });
+    await applicationsService.updateApplication(7, 12, input);
+
+    expect(tx.application.update.mock.calls[0][0].data).toEqual(input);
+  });
+
+  it('records the latest time when the status changes more than once', async () => {
+    mockUpdate({ ...base });
+    const first = await applicationsService.updateApplication(7, 12, { status: 'IN_PROGRESS' });
+
+    vi.setSystemTime(new Date('2026-12-25T20:00:00.000Z'));
+    mockUpdate({ ...base, ...first, status: 'IN_PROGRESS', inProgressDate: null, appliedDate: null });
+    const second = await applicationsService.updateApplication(7, 12, { status: 'INTERVIEW' });
+
+    expect(second.statusUpdatedAt).toEqual(new Date('2026-12-25T20:00:00.000Z'));
   });
 
   it('lets the user clear a stage date without a status change', async () => {
