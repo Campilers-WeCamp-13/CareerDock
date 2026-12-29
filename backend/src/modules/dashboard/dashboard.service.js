@@ -1,23 +1,318 @@
 const prisma = require('../../shared/config/prisma');
-const AppError = require('../../shared/utils/AppError');
 const {
   getTodayInVietnam,
   parseCalendarDate,
   formatDateOnly,
   isFollowUpOverdue,
+  VIETNAM_TIMEZONE,
 } = require('../../shared/utils/date');
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const DEFAULT_INACTIVITY_THRESHOLD_DAYS = 14;
 const TOP_BREAKDOWN_LIMIT = 8;
 const ACTIVE_STATUSES = new Set(['APPLIED', 'IN_PROGRESS', 'INTERVIEW']);
+const ACTIVE_APPLICATION_STATUSES = ['APPLIED', 'IN_PROGRESS', 'INTERVIEW'];
+
+function addCalendarDays(date, days) {
+  const result = new Date(date);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result;
+}
+
+function getCurrentWeekStart(todayDate) {
+  const dayOfWeek = todayDate.getUTCDay();
+  const daysSinceMonday = (dayOfWeek + 6) % 7;
+  return addCalendarDays(todayDate, -daysSinceMonday);
+}
+
+function getCurrentTimeInVietnam(now) {
+  const time = now.toLocaleTimeString('en-GB', {
+    timeZone: VIETNAM_TIMEZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+
+  return new Date(`1970-01-01T${time}.000Z`);
+}
+
+function formatTimeOnly(value) {
+  return value.toISOString().slice(11, 16);
+}
+
+function addMinutesToTime(time, durationMinutes) {
+  const [hours, minutes] = time.split(':').map(Number);
+  const totalMinutes = hours * 60 + minutes + durationMinutes;
+  const endHours = Math.floor(totalMinutes / 60);
+  const endMinutes = totalMinutes % 60;
+
+  return `${String(endHours).padStart(2, '0')}:${String(endMinutes).padStart(2, '0')}`;
+}
+
+function formatWorkspaceInterview(row) {
+  const startTime = formatTimeOnly(row.startTime);
+
+  return {
+    id: row.id,
+    applicationId: row.applicationId,
+    application: row.application
+      ? {
+          id: row.application.id,
+          companyName: row.application.companyName,
+          jobTitle: row.application.jobTitle,
+        }
+      : undefined,
+    round: row.round,
+    interviewType: row.interviewType,
+    interviewDate: formatDateOnly(row.interviewDate),
+    startTime,
+    durationMinutes: row.durationMinutes,
+    endTime: addMinutesToTime(startTime, row.durationMinutes),
+    reminderMinutes: row.reminderMinutes,
+    color: row.color,
+    locationOrMeetingUrl: row.locationOrMeetingUrl,
+    skills: row.skills,
+    notes: row.notes,
+    lessonsLearned: row.lessonsLearned,
+    status: row.status,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function formatWorkspaceFollowUp(row, todayStr) {
+  const dueDate = formatDateOnly(row.dueDate);
+
+  return {
+    id: row.id,
+    applicationId: row.applicationId,
+    application: row.application
+      ? {
+          id: row.application.id,
+          companyName: row.application.companyName,
+          jobTitle: row.application.jobTitle,
+        }
+      : undefined,
+    title: row.title,
+    description: row.description,
+    dueDate,
+    status: row.status,
+    reminderMinutes: row.reminderMinutes ?? 1440,
+    overdue: isFollowUpOverdue(row.status, dueDate, todayStr),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
 
 /**
- * Planned (Sprint 2): Compute dashboard summary (total, byStatus, upcoming interviews, follow-ups due).
+ * Build My Workspace data for the authenticated user.
+ * Today, the current time, and the current week use Asia/Ho_Chi_Minh.
  */
-async function getSummary(_userId) {
-  throw new AppError(501, 'NOT_IMPLEMENTED', 'Dashboard summary is not implemented yet');
+async function getWorkspace(userId) {
+  const now = new Date();
+  const todayStr = getTodayInVietnam(now);
+  const todayDate = parseCalendarDate(todayStr);
+  const currentTime = getCurrentTimeInVietnam(now);
+  const weekStartDate = getCurrentWeekStart(todayDate);
+  const weekEndDate = addCalendarDays(weekStartDate, 6);
+
+  const upcomingInterviewWhere = {
+    application: { userId },
+    status: 'SCHEDULED',
+    OR: [
+      { interviewDate: { gt: todayDate } },
+      {
+        interviewDate: todayDate,
+        startTime: { gte: currentTime },
+      },
+    ],
+  };
+
+  const weekInterviewWhere = {
+    application: { userId },
+    status: 'SCHEDULED',
+    interviewDate: {
+      gte: todayDate,
+      lte: weekEndDate,
+    },
+    OR: [
+      { interviewDate: { gt: todayDate } },
+      {
+        interviewDate: todayDate,
+        startTime: { gte: currentTime },
+      },
+    ],
+  };
+
+  const pendingFollowUpWhere = {
+    application: { userId },
+    status: 'PENDING',
+  };
+
+  const upcomingFollowUpWhere = {
+    ...pendingFollowUpWhere,
+    dueDate: { gte: todayDate },
+  };
+
+  const weekFollowUpWhere = {
+    ...upcomingFollowUpWhere,
+    dueDate: {
+      gte: todayDate,
+      lte: weekEndDate,
+    },
+  };
+
+  const applicationSummarySelect = {
+    id: true,
+    companyName: true,
+    jobTitle: true,
+  };
+
+  const [
+    activeApplications,
+    upcomingInterviews,
+    pendingFollowUps,
+    overdueFollowUps,
+    weekInterviewRows,
+    weekFollowUpRows,
+    upcomingInterviewRows,
+    upcomingFollowUpRows,
+  ] = await Promise.all([
+    prisma.application.count({
+      where: {
+        userId,
+        status: { in: ACTIVE_APPLICATION_STATUSES },
+      },
+    }),
+
+    prisma.interview.count({
+      where: upcomingInterviewWhere,
+    }),
+
+    prisma.followUp.count({
+      where: pendingFollowUpWhere,
+    }),
+
+    prisma.followUp.count({
+      where: {
+        ...pendingFollowUpWhere,
+        dueDate: { lt: todayDate },
+      },
+    }),
+
+    prisma.interview.findMany({
+      where: weekInterviewWhere,
+      select: {
+        interviewDate: true,
+      },
+    }),
+
+    prisma.followUp.findMany({
+      where: weekFollowUpWhere,
+      select: {
+        dueDate: true,
+      },
+    }),
+
+    prisma.interview.findMany({
+      where: upcomingInterviewWhere,
+      select: {
+        id: true,
+        applicationId: true,
+        round: true,
+        interviewType: true,
+        interviewDate: true,
+        startTime: true,
+        durationMinutes: true,
+        reminderMinutes: true,
+        color: true,
+        locationOrMeetingUrl: true,
+        skills: true,
+        notes: true,
+        lessonsLearned: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        application: {
+          select: applicationSummarySelect,
+        },
+      },
+      orderBy: [
+        { interviewDate: 'asc' },
+        { startTime: 'asc' },
+        { id: 'asc' },
+      ],
+      take: 3,
+    }),
+
+    prisma.followUp.findMany({
+      where: upcomingFollowUpWhere,
+      select: {
+        id: true,
+        applicationId: true,
+        title: true,
+        description: true,
+        dueDate: true,
+        status: true,
+        reminderMinutes: true,
+        createdAt: true,
+        updatedAt: true,
+        application: {
+          select: applicationSummarySelect,
+        },
+      },
+      orderBy: [
+        { dueDate: 'asc' },
+        { id: 'asc' },
+      ],
+      take: 3,
+    }),
+  ]);
+
+  const weekDays = Array.from({ length: 7 }, (_, index) => ({
+    date: formatDateOnly(addCalendarDays(weekStartDate, index)),
+    interviews: 0,
+    followUps: 0,
+  }));
+
+  const weekDaysByDate = new Map(weekDays.map(day => [day.date, day]));
+
+  for (const interview of weekInterviewRows) {
+    const date = formatDateOnly(interview.interviewDate);
+    const day = weekDaysByDate.get(date);
+
+    if (day) {
+      day.interviews += 1;
+    }
+  }
+
+  for (const followUp of weekFollowUpRows) {
+    const date = formatDateOnly(followUp.dueDate);
+    const day = weekDaysByDate.get(date);
+
+    if (day) {
+      day.followUps += 1;
+    }
+  }
+
+  return {
+    counts: {
+      upcomingInterviews,
+      pendingFollowUps,
+      activeApplications,
+      overdueFollowUps,
+    },
+    week: {
+      days: weekDays,
+    },
+    upcomingInterviews: upcomingInterviewRows.map(formatWorkspaceInterview),
+    upcomingFollowUps: upcomingFollowUpRows.map(row =>
+      formatWorkspaceFollowUp(row, todayStr)
+    ),
+  };
 }
+
 
 /**
  * Compute inclusive start date (YYYY-MM-DD) for an insights range relative to Vietnam today.
@@ -257,7 +552,7 @@ async function getInsights(userId, { range = '60' } = {}) {
 }
 
 module.exports = {
-  getSummary,
+  getWorkspace,
   getInsights,
   resolveRangeStart,
   calcPercent,

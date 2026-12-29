@@ -1,10 +1,11 @@
 const dashboardValidation = require('./dashboard.validation');
 const dashboardService = require('./dashboard.service');
 
-async function getSummary(req, res) {
-  const summary = await dashboardService.getSummary(req.user.id);
-  res.status(200).json(summary);
+async function getWorkspace(req, res) {
+  const workspace = await dashboardService.getWorkspace(req.user.id);
+  res.status(200).json(workspace);
 }
+
 
 async function getInsights(req, res) {
   const query = dashboardValidation.validateInsightsQuery(req.query);
@@ -13,6 +14,6 @@ async function getInsights(req, res) {
 }
 
 module.exports = {
-  getSummary,
+  getWorkspace,
   getInsights,
 };
