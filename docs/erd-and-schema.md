@@ -107,7 +107,7 @@ erDiagram
 Child tables must follow the same ownership rule: they are only reachable through an application that belongs to the logged-in user (ON DELETE CASCADE from the application).
 
 ### Sprint 3 changes (migration to write)
-- **`users`:** add `inactivity_threshold_days` (int, not null, default 14, CHECK 1 to 365) and `interview_email_enabled` (boolean, not null, default true).
+- **`users`:** add `inactivity_threshold_days` (int, not null, default 14, CHECK 1 to 365) and `interview_email_enabled` (boolean, not null, default true). `interview_email_enabled` is done in migration `202612291702` (CDK-127).
 - **`applications`:** add `status_updated_at` (timestamptz, nullable, no backfill).
 - **`interviews`:** add `reminder_sent_at` (timestamptz, nullable), so one reminder email is sent once. Clear it when the date, start time or reminder changes. Not returned by the API.
 - **`follow_ups`:** drop `due_time`. Set `reminder_minutes` values `5, 10, 15, 30, 60` to `1440`, then replace the CHECK constraint with `0, 1440, 2880, 4320, 5760, 11520`.

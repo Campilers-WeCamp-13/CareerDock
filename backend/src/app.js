@@ -14,6 +14,7 @@ const {
 } = require('./modules/interviews/interviews.routes');
 const followUpsRoutes = require('./modules/follow-ups/follow-ups.routes');
 const dashboardRoutes = require('./modules/dashboard/dashboard.routes');
+const settingsRoutes = require('./modules/settings/settings.routes');
 const skillsRoutes = require('./modules/skills/skills.routes');
 const requestLogger = require('./shared/middleware/requestLogger');
 const errorHandler = require('./shared/middleware/errorHandler');
@@ -64,6 +65,7 @@ app.use('/api/applications', applicationsRoutes);
 app.use('/api/interviews', interviewsRouter);
 app.use('/api/follow-ups', followUpsRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/settings', settingsRoutes);
 app.use('/api/skills', skillsRoutes);
 
 app.use((req, res) => {

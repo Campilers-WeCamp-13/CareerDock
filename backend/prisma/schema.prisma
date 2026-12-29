@@ -17,6 +17,7 @@ model User {
   passwordHash    String         @map("password_hash") @db.VarChar(255)
   emailVerifiedAt         DateTime                 @default(now()) @map("email_verified_at") @db.Timestamptz
   inactivityThresholdDays Int                      @default(14) @map("inactivity_threshold_days")
+  interviewEmailEnabled   Boolean                  @default(true) @map("interview_email_enabled")
   createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz
   applications            Application[]
   refreshTokens           RefreshToken[]
