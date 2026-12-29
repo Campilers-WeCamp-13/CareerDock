@@ -121,6 +121,7 @@ function list(query) {
   );
 
   const status = query.get('status');
+  const platform = query.get('platform');
   const appliedFrom = query.get('appliedFrom') ?? '';
   const appliedTo = query.get('appliedTo') ?? '';
   const page = Number(query.get('page') ?? 1);
@@ -144,6 +145,18 @@ function list(query) {
     errors.push({
       field: 'status',
       message: 'Select a valid status.',
+    });
+  }
+
+  // CDK-111. The API takes one of the four enum values; OTHER stands for every
+  // custom platform, which is already how a record stores one.
+  if (
+    platform !== null &&
+    !PLATFORMS.some(({ value }) => value === platform)
+  ) {
+    errors.push({
+      field: 'platform',
+      message: 'Select a valid platform.',
     });
   }
 
@@ -189,7 +202,10 @@ function list(query) {
       const matchesStatus =
         !status || application.status === status;
 
-      return matchesKeyword && matchesStatus &&
+      const matchesPlatform =
+        !platform || application.platform === platform;
+
+      return matchesKeyword && matchesStatus && matchesPlatform &&
         (!appliedFrom || application.appliedDate >= appliedFrom) &&
         (!appliedTo || application.appliedDate <= appliedTo);
     })

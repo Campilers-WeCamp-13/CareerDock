@@ -45,7 +45,7 @@ it('signs in a verified email via the real AuthProvider, redirects, and protects
       <AuthProvider>
         <Routes>
           <Route element={<GuestRoute />}><Route path="/login" element={<LoginPage />} /></Route>
-          <Route element={<ProtectedRoute />}><Route path="/applications" element={<Workspace />} /></Route>
+          <Route element={<ProtectedRoute />}><Route path="/workspace" element={<Workspace />} /></Route>
         </Routes>
       </AuthProvider>
     </MemoryRouter>

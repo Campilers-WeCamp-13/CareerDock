@@ -144,6 +144,19 @@ describe('CDK-92 Edit profile', () => {
 })
 
 describe('CDK-92 Change password', () => {
+  it('opens the existing edit form from Security, focuses the password and restores focus on cancel', async () => {
+    const { user, updateAccount } = open()
+    await user.click(within(account()).getByRole('button', { name: 'Change password' }))
+    expect(screen.getByLabelText('Current password')).toHaveFocus()
+    expect(nameInput()).toHaveValue('Test User')
+    await user.type(screen.getByLabelText('Current password'), 'OldPass1!')
+    await user.click(within(account()).getByRole('button', { name: 'Cancel' }))
+    expect(within(account()).getByRole('button', { name: 'Change password' })).toHaveFocus()
+    expect(updateAccount).not.toHaveBeenCalled()
+    await user.click(within(account()).getByRole('button', { name: 'Change password' }))
+    expect(screen.getByLabelText('Current password')).toHaveValue('')
+  })
+
   const password = () => screen.getByLabelText('New password')
   const confirmation = () => screen.getByLabelText('Confirm new password')
   async function fill(user, first, second = first) {

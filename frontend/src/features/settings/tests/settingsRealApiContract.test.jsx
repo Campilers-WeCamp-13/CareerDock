@@ -26,6 +26,7 @@ let http
 function serve(patch, refresh = () => json({ code: 'INVALID_TOKEN' }, 401)) {
   http.mockImplementation(async (url, options) => {
     if (url === '/api/auth/me' && options.method === 'GET') return json(USER)
+    if (url === '/api/settings/notifications' && options.method === 'GET') return json({ inactivityThresholdDays: 14, interviewEmailEnabled: true })
     if (url === '/api/auth/me' && options.method === 'PATCH') return patch(options)
     if (url === '/api/auth/refresh' && options.method === 'POST') return refresh(options)
     throw new Error('Unexpected HTTP request')

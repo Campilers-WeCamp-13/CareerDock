@@ -22,6 +22,7 @@ afterEach(() => {
 })
 
 function open(entry = '/board') {
+function open() {
   const auth = {
     user: { id: 1, fullName: 'Test User', username: 'testuser', createdAt: '2026-12-13T00:00:00Z' },
     isAuthenticated: true,
@@ -32,6 +33,7 @@ function open(entry = '/board') {
 
   render(
     <MemoryRouter initialEntries={[entry]}>
+    <MemoryRouter initialEntries={['/board']}>
       <AuthContext.Provider value={auth}>
         <AppRouter />
       </AuthContext.Provider>
@@ -250,4 +252,20 @@ test('opens on every card when the link does not ask for the filter', async () =
   await ready()
   expect(review().getByRole('button', { name: 'All applications \u00b7 5' }))
     .toHaveAttribute('aria-pressed', 'true')
+test('saving inactivity preferences updates both the board and bell without a reload', async () => {
+  await ready()
+  const bell = screen.getByRole('button', { name: /^Notifications/ })
+  await waitFor(() => expect(bell).toHaveAccessibleName('Notifications, 3 unread'))
+
+  fireEvent.click(review().getByRole('link', { name: 'Configure threshold' }))
+  const panel = within(await screen.findByRole('region', { name: 'Notification preferences' }))
+  fireEvent.change(panel.getByRole('spinbutton', { name: 'Inactivity threshold in days' }), { target: { value: '24' } })
+  fireEvent.click(panel.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByText('Application inactivity warning set to 24 days.')).toBeInTheDocument()
+  await waitFor(() => expect(bell).toHaveAccessibleName('Notifications, 1 unread'))
+  fireEvent.click(screen.getByRole('link', { name: 'Kanban board' }))
+  await screen.findByText('Orion Software')
+  expect(review().getByRole('button', { name: 'Awaiting · 1' })).toBeInTheDocument()
+  expect(card('Acme Vietnam')).not.toHaveAttribute('data-awaiting')
 })

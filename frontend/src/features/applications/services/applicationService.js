@@ -17,6 +17,7 @@ const PAGE_SIZE = 50;
 export async function listApplications({
   keyword = '',
   status = '',
+  platform = '',
   appliedFrom = '',
   appliedTo = '',
 } = {}) {
@@ -35,6 +36,10 @@ export async function listApplications({
 
     if (status) {
       params.set('status', status);
+    }
+
+    if (platform) {
+      params.set('platform', platform);
     }
 
     if (appliedFrom) params.set('appliedFrom', appliedFrom);

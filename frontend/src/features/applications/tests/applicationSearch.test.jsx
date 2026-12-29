@@ -94,7 +94,7 @@ test('filters dates through the API', async () => {
   change('Applied from', '2026-12-05')
   expect(await screen.findByText('2 records')).toBeInTheDocument()
   expect(screen.queryByText('Orion Software')).not.toBeInTheDocument()
-  expect(listApplications).toHaveBeenCalledExactlyOnceWith({ keyword: '', status: '', appliedFrom: '2026-12-05', appliedTo: '' })
+  expect(listApplications).toHaveBeenCalledExactlyOnceWith({ keyword: '', status: '', platform: '', appliedFrom: '2026-12-05', appliedTo: '' })
 })
 
 test('rejects an inverted date range', async () => {
@@ -125,7 +125,7 @@ test('debounces search for 300 milliseconds', async () => {
   await act(async () => { await vi.advanceTimersByTimeAsync(299) })
   expect(listApplications).not.toHaveBeenCalled()
   await act(async () => { await vi.advanceTimersByTimeAsync(1) })
-  expect(listApplications).toHaveBeenCalledExactlyOnceWith({ keyword: 'Acme', status: '', appliedFrom: '', appliedTo: '' })
+  expect(listApplications).toHaveBeenCalledExactlyOnceWith({ keyword: 'Acme', status: '', platform: '', appliedFrom: '', appliedTo: '' })
 })
 
 test('shows search failure and retries successfully', async () => {

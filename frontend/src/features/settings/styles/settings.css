@@ -1,69 +1,47 @@
-.settings-card h2 {
-  margin-bottom: 8px;
-}
+.settings-page { max-width: 1040px; min-width: 0; }
 
-.settings-theme-options,
+.settings-card h2 { margin-bottom: 4px; }
+
 .settings-profile {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
   margin: 20px 0 0;
+  border-top: 1px solid var(--line);
 }
 
-.settings-theme-option {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 80px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--text);
-  text-align: left;
+.settings-profile > div {
+  display: grid;
+  grid-template-columns: minmax(125px, 1fr) minmax(0, 3fr);
+  gap: 16px;
+  align-items: baseline;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
 }
 
-.settings-theme-option:hover,
-.settings-theme-option[aria-pressed='true'] {
-  border-color: var(--focus);
-  background: var(--selected);
-}
-
-.settings-theme-option:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
-}
-
-.settings-theme-option svg {
-  flex-shrink: 0;
-  color: var(--link);
-}
-
-.settings-theme-copy {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.settings-theme-copy span,
-.settings-profile dt {
-  color: var(--text-muted);
-  font-size: 13px;
-}
+.settings-profile dt { color: var(--text-muted); font-size: 13px; }
 
 .settings-profile dd {
-  margin: 6px 0 0;
+  margin: 0;
+  min-width: 0;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
+.settings-profile dd .field-hint { display: block; margin-top: 4px; }
+
+.settings-security-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 20px;
+}
+
+.settings-security-summary h3 { font-size: 16px; margin: 0 0 4px; }
+
 @media (max-width: 760px) {
-  .settings-theme-options,
-  .settings-profile {
-    grid-template-columns: 1fr;
-  }
+  .settings-page .settings-card { padding: 16px; }
+  .settings-profile > div { grid-template-columns: 1fr; gap: 4px; }
 }
 
 .settings-account-heading {
@@ -128,6 +106,50 @@
 }
 
 .threshold-row {
+.settings-warning-form {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 20px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+.settings-warning-copy { flex: 1 1 300px; min-width: 0; }
+.settings-warning-copy p { margin: 6px 0 0; }
+.settings-warning-threshold { flex: 0 1 auto; }
+.settings-warning-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.settings-warning-controls input { width: 88px; }
+.settings-warning-threshold .field-error { max-width: 280px; margin: 0; }
+
+.settings-warning-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--progress-bg);
+  color: var(--progress-text);
+}
+.settings-warning-preview svg { flex: none; margin-top: 2px; }
+.settings-warning-preview p { margin: 4px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+  .settings-warning-copy { flex-basis: 100%; }
+  .settings-warning-threshold { flex-basis: 100%; }
+}
+
+.settings-email-preference {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+}
+.settings-email-control {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -160,3 +182,40 @@
 .threshold-preview b {
   display: block;
 }
+.settings-email-switch {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 44px;
+  cursor: pointer;
+}
+.settings-email-switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+  margin: 0;
+}
+.settings-email-track {
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: #64748b;
+  pointer-events: none;
+  transition: background .15s ease;
+}
+.settings-email-track::after {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 3px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform .15s ease;
+}
+.settings-email-switch input:checked + .settings-email-track { background: #2563eb; }
+.settings-email-switch input:checked + .settings-email-track::after { transform: translateX(20px); }
+.settings-email-switch input:focus-visible + .settings-email-track { outline: 2px solid #2563eb; outline-offset: 3px; }
+.settings-email-switch input:disabled + .settings-email-track { opacity: .55; }

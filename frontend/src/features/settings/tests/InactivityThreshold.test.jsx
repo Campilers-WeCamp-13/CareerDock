@@ -33,12 +33,16 @@ function open() {
 
 const panel = () => within(screen.getByRole('region', { name: 'Notifications' }))
 const field = () => panel().getByRole('spinbutton', { name: /inactive for/ })
+const panel = () => within(screen.getByRole('region', { name: 'Notification preferences' }))
+const field = () => panel().getByRole('spinbutton', { name: 'Inactivity threshold in days' })
 
 test('offers the contract default and says what the alert is for', () => {
   open()
   expect(field()).toHaveValue(14)
   expect(panel().getByText(/no recorded status change for 14 days/)).toBeInTheDocument()
   expect(panel().getByText(/This is an inactivity\s+warning, not a rejection\./))
+  expect(panel().getByText(/no status update for 14 days/)).toBeInTheDocument()
+  expect(panel().getByText(/This is an inactivity warning, not an automatic rejection decision\./))
     .toBeInTheDocument()
 })
 
@@ -51,6 +55,7 @@ test('keeps a new threshold and updates the example with it', async () => {
 
   expect(readInactivityThreshold(SCOPE)).toBe(30)
   expect(panel().getByText(/no recorded status change for 30 days/)).toBeInTheDocument()
+  expect(panel().getByText(/no status update for 30 days/)).toBeInTheDocument()
 })
 
 test('reads one day back in the singular', async () => {
@@ -61,6 +66,7 @@ test('reads one day back in the singular', async () => {
   await user.click(panel().getByRole('button', { name: 'Save' }))
 
   expect(panel().getByText(/no recorded status change for 1 day\./)).toBeInTheDocument()
+  expect(panel().getByText(/no status update for 1 day\./)).toBeInTheDocument()
 })
 
 test('names a value outside the bounds instead of rounding it away', async () => {
@@ -76,6 +82,7 @@ test('names a value outside the bounds instead of rounding it away', async () =>
   // Nothing was stored, so the board still measures against the old number.
   expect(readInactivityThreshold(SCOPE)).toBe(14)
   expect(panel().getByText(/no recorded status change for 14 days/)).toBeInTheDocument()
+  expect(panel().getByText(/no status update for 14 days/)).toBeInTheDocument()
 })
 
 test('shows the value this account saved earlier, not another account\'s', () => {

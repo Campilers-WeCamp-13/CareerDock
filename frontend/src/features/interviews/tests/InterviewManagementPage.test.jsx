@@ -63,6 +63,7 @@ async function ready() {
 const calendar = () => within(screen.getByRole('region', { name: 'Calendar' }))
 const expectNoEvents = () => expect(calendar().queryAllByRole('button', { name: /^Edit / })).toHaveLength(0)
 const upcoming = () => within(screen.getByRole('region', { name: 'Upcoming interviews' }))
+const matching = () => within(screen.getByRole('region', { name: 'Matching interviews' }))
 const change = (element, value) => fireEvent.change(element, { target: { value } })
 
 function fillForm() {
@@ -90,6 +91,18 @@ describe('CDK-84 Interview Management CRUD (mock)', () => {
     expect(upcoming().getByText('No upcoming interviews')).toBeInTheDocument()
     expect(summaryValue('Total interviews')).toBe('0')
     expect(screen.getByRole('button', { name: 'Add interview' })).toBeEnabled()
+  })
+
+  it('places shared filters before the full-width calendar and the upcoming list after it', async () => {
+    renderPage()
+    await ready()
+    const filters = screen.getByRole('region', { name: 'Search and filter interviews' })
+    const calendarRegion = screen.getByRole('region', { name: 'Calendar' })
+    const upcomingRegion = screen.getByRole('region', { name: 'Upcoming interviews' })
+
+    expect(filters.nextElementSibling).toBe(calendarRegion)
+    expect(calendarRegion.nextElementSibling).toBe(upcomingRegion)
+    expect(screen.getAllByRole('searchbox', { name: 'Search interviews' })).toHaveLength(1)
   })
 
   it('prevents opening Create when the user has no applications', async () => {
@@ -291,24 +304,105 @@ describe('CDK-84 Upcoming and shared filters', () => {
     const search = screen.getByRole('searchbox', { name: 'Search interviews' })
     const status = screen.getByRole('combobox', { name: 'Interview status' })
     change(search, '  rEaCt ')
-    expect(upcoming().getByText('Technical interview')).toBeInTheDocument()
+    expect(matching().getByText('Technical interview')).toBeInTheDocument()
     expect(calendar().getByText('Technical interview')).toBeInTheDocument()
     expect(calendar().queryByText('QA round')).not.toBeInTheDocument()
     expect(summaryValue('Total interviews')).toBe('2')
 
     change(status, 'COMPLETED')
-    expect(upcoming().getByText('No upcoming interviews')).toBeInTheDocument()
+    expect(matching().getByText('No matching interviews')).toBeInTheDocument()
     expectNoEvents()
 
     change(search, 'Nova')
     expect(calendar().getByText('QA round')).toBeInTheDocument()
-    expect(upcoming().queryByText('QA round')).not.toBeInTheDocument()
+    expect(matching().getByText('QA round')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }))
     expect(search).toHaveValue('')
     expect(status).toHaveValue('ALL')
     expect(upcoming().getByText('Technical interview')).toBeInTheDocument()
     expect(calendar().getByText('QA round')).toBeInTheDocument()
+  })
+
+  it('filters calendar and list by date, validates custom dates and clears filter chips independently', async () => {
+    await saveInterview(SCOPE, DRAFT)
+    await saveInterview(SCOPE, { ...DRAFT, round: 'Other interview', interviewDate: '2099-12-18' })
+    renderPage()
+    await ready()
+
+    const range = screen.getByRole('combobox', { name: 'Date range' })
+    change(range, 'TODAY')
+    expect(matching().getByText('No matching interviews')).toBeInTheDocument()
+    expectNoEvents()
+    expect(within(screen.getByRole('region', { name: 'Search and filter interviews' })).getByRole('status')).toHaveTextContent('Showing 0 of 2 interviews')
+
+    fireEvent.click(matching().getByRole('button', { name: 'Reset filters' }))
+    expect(range).toHaveValue('ALL')
+    expect(upcoming().getByText(DRAFT.round)).toBeInTheDocument()
+    expect(calendar().getByText(DRAFT.round)).toBeInTheDocument()
+    expect(summaryValue('Total interviews')).toBe('2')
+    expect(screen.queryByRole('button', { name: 'Reset filters' })).not.toBeInTheDocument()
+
+    change(range, 'CUSTOM')
+    const from = screen.getByLabelText('From date')
+    const to = screen.getByLabelText('To date')
+    change(from, '2099-12-18')
+    change(to, '2099-12-17')
+    expect(screen.getByText('From date must be on or before To date.')).toBeInTheDocument()
+    expect(from).toHaveAttribute('aria-invalid', 'true')
+    expectNoEvents()
+
+    change(from, '2099-12-17')
+    expect(from).toHaveAttribute('aria-invalid', 'false')
+    expect(matching().getByText(DRAFT.round)).toBeInTheDocument()
+    expect(calendar().getByText(DRAFT.round)).toBeInTheDocument()
+    expect(matching().queryByText('Other interview')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Search and filter interviews' })).getByRole('status')).toHaveTextContent('Showing 1 of 2 interviews')
+
+    change(screen.getByRole('searchbox', { name: 'Search interviews' }), 'Other')
+    expect(matching().getByText('No matching interviews')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Remove Date:/ }))
+    expect(range).toHaveValue('ALL')
+    expect(matching().getByText('Other interview')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(upcoming().getByText(DRAFT.round)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reset filters' })).not.toBeInTheDocument()
+    expect(summaryValue('Total interviews')).toBe('2')
+  })
+
+  it('combines interview type and application filters, shows cancelled records and resets all filters', async () => {
+    await saveInterview(SCOPE, DRAFT)
+    await saveInterview(SCOPE, { ...DRAFT, applicationId: 2, type: 'PHONE', round: 'Phone screen', interviewTime: '16:00', status: 'CANCELLED' })
+    renderPage()
+    await ready()
+
+    const type = screen.getByRole('combobox', { name: 'Interview format' })
+    const application = screen.getByRole('combobox', { name: 'Application' })
+    const status = screen.getByRole('combobox', { name: 'Interview status' })
+    expect(upcoming().getByText(DRAFT.round)).toBeInTheDocument()
+    expect(upcoming().queryByText('Phone screen')).not.toBeInTheDocument()
+
+    change(type, 'PHONE')
+    expect(matching().getByText('Phone screen')).toBeInTheDocument()
+    expect(matching().getByText('Cancelled · Phone')).toBeInTheDocument()
+    expect(calendar().getByText('Phone screen')).toBeInTheDocument()
+    expect(calendar().queryByText(DRAFT.round)).not.toBeInTheDocument()
+    expect(summaryValue('Total interviews')).toBe('2')
+    expect(calendar().getByRole('button', { name: 'Add interview on 2099-12-17 at 14:30' })).toBeDisabled()
+
+    change(application, '1')
+    expect(matching().getByText('No matching interviews')).toBeInTheDocument()
+    expectNoEvents()
+    change(application, '2')
+    change(status, 'CANCELLED')
+    expect(matching().getByText('Phone screen')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }))
+    expect(type).toHaveValue('ALL')
+    expect(application).toHaveValue('ALL')
+    expect(status).toHaveValue('ALL')
+    expect(upcoming().getByText(DRAFT.round)).toBeInTheDocument()
+    expect(upcoming().queryByText('Phone screen')).not.toBeInTheDocument()
   })
 
   it('updates upcoming counts when a scheduled start passes while the page stays open', async () => {
