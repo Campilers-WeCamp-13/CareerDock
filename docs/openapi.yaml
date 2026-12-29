@@ -8,7 +8,9 @@ info:
 
     **Sprint 1 and 2 (built):** Auth, Applications, search and filter, status timeline, Interviews, Follow-ups.
 
-    **Sprint 3 (agreed, to be built):** My Workspace (F07), notification settings and interview reminder emails (F08),
+    **Sprint 3 (built):** notification settings (F08).
+
+    **Sprint 3 (agreed, to be built):** My Workspace (F07), interview reminder emails (F08),
     Job search insights (F09), `statusUpdatedAt` for the Awaiting filter, and two changes to what is already built:
     follow-ups no longer have a due time, and a status change now overwrites that stage's timeline date.
 
@@ -826,10 +828,14 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/NotificationSettings' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [Settings]
       summary: Change the inactivity threshold and/or the interview email switch
-      description: Send at least one field. Fields that are not sent stay unchanged.
+      description: |
+        Send at least one field. Fields that are not sent stay unchanged, and unknown fields are ignored.
+        If no setting is sent the API answers 400 `VALIDATION_ERROR` without `errors`. Sending the current value again is allowed (200).
+        The response always contains both settings.
       requestBody:
         required: true
         content:
@@ -841,8 +847,24 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/NotificationSettings' }
-        '400': { $ref: '#/components/responses/ValidationError' }
+        '400':
+          description: Invalid value (`errors` lists each invalid field), or no setting was sent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalidThreshold:
+                  summary: Threshold is not a whole number from 1 to 365
+                  value:
+                    code: VALIDATION_ERROR
+                    message: Some fields are invalid
+                    errors:
+                      - { field: inactivityThresholdDays, message: Enter a whole number between 1 and 365 days. }
+                noSetting:
+                  summary: No setting was sent
+                  value: { code: VALIDATION_ERROR, message: Send at least one notification setting }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
 components:
   securitySchemes:

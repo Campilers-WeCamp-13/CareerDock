@@ -57,12 +57,14 @@ Notes for the frontend: interviews and follow-ups come with a short `application
 
 ## Sprint 3 (agreed, not built yet)
 
+Built: `GET/PATCH /api/settings/notifications` (CDK-127).
+
 | Method + URL | Purpose |
 |---|---|
 | GET /api/dashboard/workspace | My Workspace: counts, overdue number, this week, next 3 interviews and follow-ups |
 | GET /api/dashboard/insights | Job search insights (query: range = 30, 60, 90, all; default 60) |
-| GET /api/settings/notifications | inactivity threshold and interview email switch |
-| PATCH /api/settings/notifications | change them |
+| GET /api/settings/notifications | inactivity threshold (default 14) and interview email switch (default on) |
+| PATCH /api/settings/notifications | change `inactivityThresholdDays` (whole number 1-365) and/or `interviewEmailEnabled` (boolean); send at least one, returns both |
 
 Changes to what is already built:
 
