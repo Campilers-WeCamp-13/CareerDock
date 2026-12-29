@@ -21,7 +21,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function open() {
+function open(entry = '/board') {
   const auth = {
     user: { id: 1, fullName: 'Test User', username: 'testuser', createdAt: '2026-12-13T00:00:00Z' },
     isAuthenticated: true,
@@ -31,7 +31,7 @@ function open() {
   }
 
   render(
-    <MemoryRouter initialEntries={['/board']}>
+    <MemoryRouter initialEntries={[entry]}>
       <AuthContext.Provider value={auth}>
         <AppRouter />
       </AuthContext.Provider>
@@ -223,4 +223,31 @@ test('a marked card offers the follow-up it is asking for', async () => {
 
   // An application nobody is waiting on is not asked about.
   expect(within(card('Bluewave')).queryByText(/Review follow-up/)).not.toBeInTheDocument()
+})
+
+// AC-INS-14, 15: the Insights page links straight at this filter, so the board
+// has to open on it rather than leave the reader to find the toggle.
+test('opens on the Awaiting filter when the link asks for it', async () => {
+  open('/board?awaiting=1')
+  await screen.findByText('Acme Vietnam')
+
+  expect(review().getByRole('button', { name: 'Awaiting \u00b7 3' }))
+    .toHaveAttribute('aria-pressed', 'true')
+  expect(screen.queryByText('Bluewave')).not.toBeInTheDocument()
+  expect(screen.getByText(/no recorded status change for 14\+ days, longest wait first/))
+    .toBeInTheDocument()
+})
+
+test('switching back to All is not undone by the address it opened at', async () => {
+  open('/board?awaiting=1')
+  await screen.findByText('Acme Vietnam')
+
+  fireEvent.click(review().getByRole('button', { name: 'All applications \u00b7 5' }))
+  expect(screen.getByText('Bluewave')).toBeInTheDocument()
+})
+
+test('opens on every card when the link does not ask for the filter', async () => {
+  await ready()
+  expect(review().getByRole('button', { name: 'All applications \u00b7 5' }))
+    .toHaveAttribute('aria-pressed', 'true')
 })
