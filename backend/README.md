@@ -101,12 +101,21 @@ Rules:
 | `npm run db:generate` | Regenerate Prisma Client |
 | `npm run db:reset` | Wipe local DB and re-run migrations (local only) |
 
-## 5. Logging & deployment (Vercel)
+## 5. Interview reminder emails
+
+`src/modules/interviews/interviews.reminders.js` runs every minute with `node-cron` while the server is up. It is started by `server.js`, so tests never send emails.
+
+- Needs `EMAIL_PROVIDER=brevo`, `EMAIL_API_KEY` and `EMAIL_FROM` in `.env`. Without them the job stays off and logs a warning.
+- `interviews.reminder_sent_at` stops the same reminder from being sent twice. A failed email is retried every minute until the interview starts.
+- After a restart, reminders that were missed are sent if the interview has not started yet.
+- `node-cron` needs a server that stays on. On Vercel, call `sendDueInterviewReminders()` from an endpoint triggered by an external cron instead.
+
+## 6. Logging & deployment (Vercel)
 
 - `logger.js` prints colorized logs in development, stays silent in tests, and outputs single-line JSON to `stdout`/`stderr` in production (`NODE_ENV=production`).
 - **No log files on disk:** Because the deployment target is **Vercel** (read-only/ephemeral serverless filesystem), logs are not written to local `logs/` folders or zipped daily. View and filter production logs by `level` or `requestId` in Vercel Runtime Logs. Only add file rotation (e.g. `winston-daily-rotate-file` for `full` + `error` logs) if migrating to a VPS later.
 
-## 6. Daily Git flow
+## 7. Daily Git flow
 
 After pulling `main`:
 ```powershell

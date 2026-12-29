@@ -2,6 +2,7 @@ const app = require('./app');
 const env = require('./shared/config/env');
 const prisma = require('./shared/config/prisma');
 const logger = require('./shared/utils/logger');
+const { startInterviewReminderJob } = require('./modules/interviews/interviews.reminders');
 
 /**
  * Extract host, port, and database name without exposing credentials.
@@ -45,6 +46,7 @@ async function startServer() {
   });
 
   await checkDatabaseConnection();
+  startInterviewReminderJob();
   return server;
 }
 

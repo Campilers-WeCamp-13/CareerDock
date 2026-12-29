@@ -8,9 +8,9 @@ info:
 
     **Sprint 1 and 2 (built):** Auth, Applications, search and filter, status timeline, Interviews, Follow-ups.
 
-    **Sprint 3 (built):** notification settings (F08).
+    **Sprint 3 (built):** notification settings and interview reminder emails (F08).
 
-    **Sprint 3 (agreed, to be built):** My Workspace (F07), interview reminder emails (F08),
+    **Sprint 3 (agreed, to be built):** My Workspace (F07),
     Job search insights (F09), `statusUpdatedAt` for the Awaiting filter, and two changes to what is already built:
     follow-ups no longer have a due time, and a status change now overwrites that stage's timeline date.
 
@@ -1143,7 +1143,8 @@ components:
         How long before the interview starts the user wants to be reminded (PRD 6.2). 0 = No reminder, 5, 10, 15, 30 minutes,
         60 = 1 hour, 1440 = 1 day, 2880 = 2 days. Default 15. The frontend shows the on-screen toast.
         Sprint 3: when `interviewEmailEnabled` is true, the backend also emails a reminder this long before a SCHEDULED
-        interview, once. Changing the date, time or reminder schedules it again.
+        interview, once. Changing the date, time or reminder schedules it again. An interview created after its reminder
+        time gets the email right away. The server checks every minute while it is running.
       example: 15
     CalendarColor:
       type: string

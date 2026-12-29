@@ -126,6 +126,7 @@ model Interview {
   startTime            DateTime @map("start_time") @db.Time
   durationMinutes      Int      @map("duration_minutes")
   reminderMinutes      Int      @default(15) @map("reminder_minutes")
+  reminderSentAt       DateTime? @map("reminder_sent_at") @db.Timestamptz
   color                String   @default("BLUE") @db.VarChar(6)
   locationOrMeetingUrl String?  @map("location_or_meeting_url") @db.VarChar(500)
   skills               String[] @default([])
