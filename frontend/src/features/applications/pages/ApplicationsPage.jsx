@@ -84,7 +84,11 @@ export default function ApplicationsPage({ board = false }) {
   const [page, setPage] = useState(1)
 
   // Kanban only: show every card, or just the ones awaiting an update.
-  const [awaitingOnly, setAwaitingOnly] = useState(false)
+  // ?awaiting=1 is how the Insights page links in (AC-INS-14, 15), so the board
+  // opens on that filter instead of making the reader find it. Read once, as
+  // the starting state: switching back to All is the user's call, and the URL
+  // must not undo it.
+  const [awaitingOnly, setAwaitingOnly] = useState(() => board && params.get('awaiting') === '1')
 
   // Derived values.
   const errors = validateFilters(filters)
