@@ -103,6 +103,14 @@ function findConflict(values, startMinutes, interviews, editingId) {
   })
 }
 
+// Shared by form validation and drag/drop (including the unfiltered records).
+export function getInterviewConflictMessage(values, startMinutes, interviews, editingId) {
+  const conflict = findConflict(values, startMinutes, interviews, editingId)
+  if (!conflict) return ''
+  const conflictTime = formatInterviewTime(conflict.interviewTime, values.timeFormat)
+  return `This time overlaps with “${conflict.round}” at ${conflictTime}. Choose another time.`
+}
+
 function validateMeeting(values, errors, messages) {
   const meeting = values.meetingLink.trim()
 
@@ -218,12 +226,8 @@ export function validateInterview(values, {
       if (startMinutes + Number(values.durationMinutes) >= MINUTES_PER_DAY) {
         errors.durationMinutes = 'This interview would end on the next day. Choose an earlier start time or a shorter duration.'
       } else if (scheduleChanged && !errors.interviewTime) {
-        const conflict = findConflict(values, startMinutes, interviews, isEdit ? editingId : null)
-
-        if (conflict) {
-          const conflictTime = formatInterviewTime(conflict.interviewTime, values.timeFormat)
-          errors.interviewTime = `This time overlaps with “${conflict.round}” at ${conflictTime}. Choose another time.`
-        }
+        const conflict = getInterviewConflictMessage(values, startMinutes, interviews, isEdit ? editingId : null)
+        if (conflict) errors.interviewTime = conflict
       }
     }
   }

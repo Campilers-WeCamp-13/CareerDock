@@ -159,12 +159,19 @@ test('a common platform is saved as OTHER and stays selected when editing', asyn
 })
 
 test('theme switch changes the page and remembers the choice', async () => {
-  const user = open()
-  await user.click(screen.getByRole('link', { name: 'Settings' }))
-  await user.click(screen.getByRole('button', { name: 'Dark theme' }))
-  expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
-  expect(localStorage.getItem('careerdock.theme')).toBe('dark')
-  expect(screen.getByRole('button', { name: 'Dark theme' })).toHaveAttribute('aria-pressed', 'true')
+  const initialTheme = document.documentElement.dataset.theme
+  document.documentElement.dataset.theme = 'light'
+  try {
+    const user = open()
+    await user.click(screen.getByRole('button', { name: 'Switch to dark mode' }))
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+    expect(localStorage.getItem('careerdock.theme')).toBe('dark')
+    await user.click(screen.getByRole('link', { name: 'Settings' }))
+    expect(screen.getByRole('button', { name: 'Switch to light mode' })).toBeInTheDocument()
+  } finally {
+    if (initialTheme === undefined) delete document.documentElement.dataset.theme
+    else document.documentElement.dataset.theme = initialTheme
+  }
 })
 
 test('APP-R-02: empty state', async () => {

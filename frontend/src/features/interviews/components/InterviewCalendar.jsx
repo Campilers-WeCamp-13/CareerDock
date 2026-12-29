@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import {
   CALENDAR_VIEWS, WEEKDAYS, SLOT_MINUTES,
@@ -8,6 +8,7 @@ import {
 } from '../utils/interviewCalendar'
 import { formatInterviewTime, getInterviewToday } from '../utils/interviewDateTime'
 import { findInterviewApplication, interviewApplicationLabel } from '../utils/interviewRecords'
+import { getInterviewConflictMessage } from '../utils/interviewValidation'
 
 import { INTERVIEW_COLORS } from '../interviewConstants'
 import '../styles/interview-calendar.css'
@@ -52,8 +53,16 @@ function CalendarEvent({ record, applications, onEdit, placement, onDragStart, o
 function TimeGrid({ dates, groups, allGroups, applications, onEdit, onAdd, now, canAdd, today, onReschedule, rescheduling }) {
   const scrollRef = useRef(null)
   const draggedId = useRef(null)
-  const [dragging, setDragging] = useState(false)
+  const [dragging, setDragging] = useState(null)
   const [target, setTarget] = useState(null)
+  const targetConflict = dragging && target?.minutes != null
+    && !(dragging.interviewDate === target.date && dragging.interviewTime === calendarSlotTime(target.minutes))
+    && getInterviewConflictMessage(
+      { ...dragging, interviewDate: target.date },
+      target.minutes,
+      allGroups.get(target.date) ?? [],
+      dragging.id,
+    )
   const firstDate = dates[0]
   const lastDate = dates[dates.length - 1]
   // Initially show daytime, but keep all 24 hours scrollable. Navigate without
@@ -70,12 +79,12 @@ function TimeGrid({ dates, groups, allGroups, applications, onEdit, onAdd, now, 
     draggedId.current = record.id
     event.dataTransfer.effectAllowed = 'move'
     event.dataTransfer.setData('text/plain', String(record.id))
-    setDragging(true)
+    setDragging(record)
   }
 
   function endDrag() {
     draggedId.current = null
-    setDragging(false)
+    setDragging(null)
     setTarget(null)
   }
 
@@ -149,8 +158,14 @@ function TimeGrid({ dates, groups, allGroups, applications, onEdit, onAdd, now, 
                 {target?.date === date && target.minutes !== null && (
                   <div
                     className="interview-calendar-drop-preview"
-                    style={{ top: target.minutes / SLOT_MINUTES * SLOT_HEIGHT }}
-                  />
+                    data-conflict={Boolean(targetConflict)}
+                    style={{
+                      top: target.minutes / SLOT_MINUTES * SLOT_HEIGHT,
+                      height: Math.min(Number(dragging.durationMinutes), 24 * 60 - target.minutes) / SLOT_MINUTES * SLOT_HEIGHT,
+                    }}
+                  >
+                    {calendarSlotTime(target.minutes)}{targetConflict ? ' · Conflict' : ''}
+                  </div>
                 )}
               </div>
             )}
@@ -231,10 +246,15 @@ function YearGrid({ anchor, today, groups, onDay }) {
   )
 }
 
-export default function InterviewCalendar({ records, allRecords, applications, now, canAdd, onEdit, onAdd, onReschedule, rescheduling = false, rescheduleError = '' }) {
+export default function InterviewCalendar({ records, allRecords, applications, now, canAdd, onEdit, onAdd, onReschedule, rescheduling = false, rescheduleError = '', initialDate = null }) {
   const today = getInterviewToday(now)
-  const [view, setView] = useState('week')
-  const [anchor, setAnchor] = useState(today)
+  const [view, setView] = useState(initialDate ? 'day' : 'week')
+  const [anchor, setAnchor] = useState(initialDate ?? today)
+  const errorRef = useRef(null)
+
+  useEffect(() => {
+    if (rescheduleError) errorRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [rescheduleError])
   const groups = groupCalendarRecords(records)
   const allGroups = groupCalendarRecords(allRecords)
 
@@ -268,7 +288,11 @@ export default function InterviewCalendar({ records, allRecords, applications, n
         </div>
       </div>
       {rescheduling && <p className="interview-calendar-feedback subtitle" role="status">Rescheduling interview...</p>}
-      {rescheduleError && <p className="interview-calendar-feedback banner-error" role="alert">{rescheduleError}</p>}
+      {rescheduleError && (
+        <p className="interview-calendar-feedback banner-error" role="alert" ref={errorRef}>
+          {rescheduleError} Your interview was not moved.
+        </p>
+      )}
       {view === 'day' || view === 'week' ? (
         <TimeGrid dates={calendarPeriodDates(anchor, view)} groups={groups} allGroups={allGroups}
           applications={applications} now={now} canAdd={canAdd} today={today} onEdit={onEdit} onAdd={onAdd}

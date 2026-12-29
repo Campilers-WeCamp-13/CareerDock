@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import UpcomingInterviews from '../components/UpcomingInterviews'
-import { DEFAULT_INTERVIEW_FILTERS } from '../utils/interviewFilters'
 import { INTERVIEW_COLORS } from '../interviewConstants'
 
 const RECORD = {
@@ -16,8 +15,6 @@ function renderUpcoming(overrides) {
       <UpcomingInterviews
         records={[{ ...RECORD, ...overrides }]}
         applications={[{ id: 1, companyName: 'Acme', jobTitle: 'Developer' }]}
-        filters={DEFAULT_INTERVIEW_FILTERS}
-        onFiltersChange={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
       />

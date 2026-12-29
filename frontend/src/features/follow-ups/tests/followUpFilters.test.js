@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_FOLLOW_UP_FILTERS,
   filterFollowUps,
+  followUpFiltersFromSearch,
   followUpRangeError,
   hasActiveFollowUpFilters,
 } from '../utils/followUpFilters'
@@ -113,5 +114,32 @@ describe('follow-up derivations', () => {
 
   it('counts every record when no period is given', () => {
     expect(getFollowUpSummary(records, NOW).inPeriod).toBe(5)
+  })
+})
+
+// The board cannot open this page's dialog across features, so it hands the
+// page a filter in the URL instead (AC-KANB-04, 08).
+describe('filters handed over in the URL', () => {
+  const from = search => followUpFiltersFromSearch(new URLSearchParams(search))
+
+  it('starts filtered to the application the board named', () => {
+    expect(from('?application=7'))
+      .toEqual({ ...DEFAULT_FOLLOW_UP_FILTERS, applicationId: '7' })
+  })
+
+  it('starts unfiltered when the URL names nothing', () => {
+    expect(from('')).toEqual(DEFAULT_FOLLOW_UP_FILTERS)
+    expect(from('?application=')).toEqual(DEFAULT_FOLLOW_UP_FILTERS)
+  })
+
+  // Only this one parameter is a documented way in; the rest of the filters
+  // are the user's to set from the page.
+  it('ignores every other parameter', () => {
+    expect(from('?status=COMPLETED&keyword=call&application=7'))
+      .toEqual({ ...DEFAULT_FOLLOW_UP_FILTERS, applicationId: '7' })
+  })
+
+  it('survives being handed nothing at all', () => {
+    expect(followUpFiltersFromSearch(undefined)).toEqual(DEFAULT_FOLLOW_UP_FILTERS)
   })
 })

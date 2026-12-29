@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { getUserIdentity } from '../../auth/utils/userIdentity'
 import { getInterviewScope, INTERVIEW_MOCK_MODE, INTERVIEW_API_ENABLED, listInterviews } from '../services/interviewService'
-import { formatInterviewReminder, getDueInterviewReminders } from '../utils/interviewReminders'
+import { formatInterviewReminder, getDueInterviewReminders, interviewNotification } from '../utils/interviewReminders'
 
 const POLL_MS = 5_000
 const API_POLL_MS = 30_000
@@ -68,7 +68,9 @@ export function useInterviewReminders({ user, enabled, paused, showToast }) {
           .find(item => !delivered.has(item.key))
 
         if (reminder) {
-          showToast(formatInterviewReminder(reminder, now))
+          // The second argument records the alert in the notification centre,
+          // so the bell keeps it after the toast has gone.
+          showToast(formatInterviewReminder(reminder, now), interviewNotification(reminder, now))
           delivered.set(reminder.key, reminder.start)
           changed = true
         }

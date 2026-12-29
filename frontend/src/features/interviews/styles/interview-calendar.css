@@ -1,3 +1,4 @@
+.interview-calendar { min-width: 0; overflow: hidden; }
 .interview-calendar-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -11,11 +12,13 @@
 .interview-calendar-view {
   min-height: 36px;
   padding: 0 8px;
-  border: 1px solid var(--input-line);
+  border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
-  color: var(--text);
+  color: var(--secondary-text);
 }
+.interview-calendar-view:hover { background: var(--selected); }
+.interview-calendar-view:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .interview-calendar-scroll {
   overflow: auto;
   max-height: 660px;
@@ -24,6 +27,7 @@
 .interview-calendar-time-grid {
   display: grid;
   grid-template-columns: 57px repeat(var(--calendar-days), minmax(108px, 1fr));
+  min-width: calc(57px + var(--calendar-days) * 108px);
 }
 .interview-calendar-day-head {
   position: sticky;
@@ -33,13 +37,15 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  min-height: 50px;
+  min-height: 58px;
   padding: 6px;
   background: var(--table-head);
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   font-size: 12px;
 }
+.interview-calendar-day-head strong { font-size: 12px; font-weight: 500; }
+.interview-calendar-day-head > span { font-size: 14px; font-weight: 600; }
 .interview-calendar-day-head[data-today='true'] { color: var(--link); background: var(--selected); }
 .interview-calendar-timezone { font-weight: 600; left: 0; z-index: 5; }
 .interview-calendar-hour-axis { position: sticky; left: 0; z-index: 3; background: var(--table-head); border-right: 1px solid var(--line); }
@@ -63,7 +69,7 @@
 }
 .interview-calendar-slot:nth-child(odd) { border-bottom-style: dashed; }
 .interview-calendar-slot:hover:not(:disabled) { background: var(--selected); }
-.interview-calendar-slot:disabled { cursor: default; background: var(--table-head); opacity: .55; }
+.interview-calendar-slot:disabled { cursor: not-allowed; background: var(--table-head); opacity: .55; }
 .interview-calendar-slot:focus-visible { position: relative; z-index: 2; outline-offset: -2px; }
 
 .interview-calendar-event {
@@ -78,7 +84,7 @@
   background: color-mix(in srgb, var(--event-color) 16%, var(--surface));
   color: var(--text);
   text-align: left;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.2;
 }
 .interview-calendar-event strong, .interview-calendar-event small {
@@ -87,7 +93,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.interview-calendar-event small { font-size: 10px; margin-top: 2px; }
+.interview-calendar-event small { font-size: 10px; margin-top: 2px; color: var(--text-muted); }
 .interview-calendar-event[data-status='CANCELLED'] strong { text-decoration: line-through; }
 .interview-calendar-timed-event { position: absolute; z-index: 1; }
 .interview-calendar-event:hover { background: color-mix(in srgb, var(--event-color) 28%, var(--surface)); }
@@ -166,5 +172,15 @@
   outline: 2px dashed var(--primary);
   outline-offset: -2px;
   pointer-events: none;
+  color: var(--text);
+  padding: 4px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  overflow: hidden;
+}
+.interview-calendar-drop-preview[data-conflict="true"] {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  outline-color: var(--danger-text);
 }
 .interview-calendar-feedback { margin: 0 16px 12px; }
