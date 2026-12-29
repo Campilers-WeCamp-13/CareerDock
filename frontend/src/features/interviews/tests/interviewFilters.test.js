@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_INTERVIEW_FILTERS, filterInterviews } from '../utils/interviewFilters'
+import { DEFAULT_INTERVIEW_FILTERS, filterInterviews, getInterviewDateRangeError, hasActiveInterviewFilters } from '../utils/interviewFilters'
 import { getInterviewSummary, getUpcomingInterviews } from '../utils/interviewRecords'
 
 const applications = [
@@ -46,6 +46,22 @@ describe('interview filters', () => {
     expect(filter('nova', 'CANCELLED')).toEqual([3])
     expect(filter('nova', 'COMPLETED')).toEqual([])
   })
+  it('filters by interview type and application independently', () => {
+    expect(filterInterviews(records, applications, { ...DEFAULT_INTERVIEW_FILTERS, type: 'ONLINE' }).map(r => r.id)).toEqual([2, 4, 5])
+    expect(filterInterviews(records, applications, { ...DEFAULT_INTERVIEW_FILTERS, applicationId: '1' }).map(r => r.id)).toEqual([1, 3, 5])
+  })
+  it('combines all filters with AND and normalizes application IDs', () => {
+    expect(filterInterviews(records, applications, { keyword: 'nova', status: 'SCHEDULED', type: 'ONLINE', applicationId: '1' }).map(r => r.id)).toEqual([5])
+    expect(filterInterviews(records, applications, { keyword: 'nova', status: 'COMPLETED', type: 'ONLINE', applicationId: '1' })).toEqual([])
+  })
+  it('detects only active filters', () => {
+    expect(hasActiveInterviewFilters(DEFAULT_INTERVIEW_FILTERS)).toBe(false)
+    expect(hasActiveInterviewFilters({ keyword: '  ', status: 'ALL' })).toBe(false)
+    expect(hasActiveInterviewFilters({ ...DEFAULT_INTERVIEW_FILTERS, type: 'PHONE' })).toBe(true)
+    expect(hasActiveInterviewFilters({ ...DEFAULT_INTERVIEW_FILTERS, applicationId: '1' })).toBe(true)
+    expect(hasActiveInterviewFilters({ ...DEFAULT_INTERVIEW_FILTERS, status: 'CANCELLED' })).toBe(true)
+    expect(hasActiveInterviewFilters({ ...DEFAULT_INTERVIEW_FILTERS, keyword: 'nova' })).toBe(true)
+  })
   it('handles unavailable applications without crashing or matching invented information', () => {
     expect(filterInterviews([records[0]], [], { keyword: 'react', status: 'ALL' })).toEqual([records[0]])
     expect(filterInterviews([records[0]], [], { keyword: 'nova', status: 'ALL' })).toEqual([])
@@ -64,5 +80,54 @@ describe('upcoming derivation', () => {
   })
   it('counts distinct linked application IDs and uses all records for summary', () => {
     expect(getInterviewSummary(records, now)).toEqual({ total: 5, upcoming: 2, completed: 1, applications: 2 })
+  })
+})
+
+describe('V8 date range filters (GMT+7)', () => {
+  const now = Date.parse('2026-12-18T12:00:00+07:00')
+  const ids = (filters, data = records, clock = now) => filterInterviews(data, applications, filters, clock).map(record => record.id)
+  it.each([
+    ['ALL', [1, 2, 3, 4, 5]],
+    ['UPCOMING', [1, 2, 4]],
+    ['TODAY', [3, 4]],
+    ['NEXT_7', [1, 2, 3, 4]],
+    ['NEXT_30', [1, 2, 3, 4]],
+    ['PAST', [3, 5]],
+  ])('matches %s using local calendar and timestamp boundaries', (dateRange, expected) => {
+    expect(ids({ dateRange })).toEqual(expected)
+  })
+  it('uses inclusive seven- and thirty-day dates including today', () => {
+    const data = ['2026-12-18', '2026-12-24', '2026-12-25', '2027-01-16', '2027-01-17'].map((interviewDate, index) => ({
+      ...records[0], id: index + 1, interviewDate,
+    }))
+    expect(ids({ dateRange: 'NEXT_7' }, data)).toEqual([1, 2])
+    expect(ids({ dateRange: 'NEXT_30' }, data)).toEqual([1, 2, 3, 4])
+  })
+  it('uses Vietnam midnight regardless of browser timezone', () => {
+    expect(ids({ dateRange: 'TODAY' }, records, Date.parse('2026-12-18T17:00:00Z'))).toEqual([1, 2])
+  })
+  it('excludes cancelled future interviews from Upcoming', () => {
+    expect(ids({ dateRange: 'UPCOMING' }, [{ ...records[0], status: 'CANCELLED' }])).toEqual([])
+  })
+  it('supports inclusive and open-ended custom ranges', () => {
+    expect(ids({ dateRange: 'CUSTOM', dateFrom: '2026-12-18', dateTo: '2026-12-18' })).toEqual([3, 4])
+    expect(ids({ dateRange: 'CUSTOM', dateFrom: '2026-12-19' })).toEqual([1, 2])
+    expect(ids({ dateRange: 'CUSTOM', dateTo: '2026-12-17' })).toEqual([5])
+    expect(ids({ dateRange: 'CUSTOM' })).toEqual([1, 2, 3, 4, 5])
+  })
+  it('rejects inverted or invalid ranges and ignores dormant bounds', () => {
+    const invalid = { dateRange: 'CUSTOM', dateFrom: '2026-12-19', dateTo: '2026-12-18' }
+    expect(getInterviewDateRangeError(invalid)).toBe('From date must be on or before To date.')
+    expect(ids(invalid)).toEqual([])
+    expect(ids({ dateRange: 'CUSTOM', dateFrom: '2026-02-30' })).toEqual([])
+    expect(ids({ ...invalid, dateRange: 'ALL' })).toEqual([1, 2, 3, 4, 5])
+    expect(hasActiveInterviewFilters({ dateRange: 'TODAY' })).toBe(true)
+    expect(hasActiveInterviewFilters({ dateRange: 'ALL', dateFrom: '2026-12-18' })).toBe(false)
+  })
+  it('combines date with all other filters and searches notes and meeting location', () => {
+    const data = records.map(record => record.id === 1 ? { ...record, notes: 'Review algorithms', meetingLink: 'Room 305' } : record)
+    expect(ids({ dateRange: 'NEXT_7', keyword: 'algorithms', status: 'SCHEDULED', type: 'ON_SITE', applicationId: '1' }, data)).toEqual([1])
+    expect(ids({ dateRange: 'TODAY', keyword: 'algorithms' }, data)).toEqual([])
+    expect(ids({ keyword: 'room 305' }, data)).toEqual([1])
   })
 })

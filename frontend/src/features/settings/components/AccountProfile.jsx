@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { Pencil } from 'lucide-react'
+import { LockKeyhole, Pencil } from 'lucide-react'
 import PasswordInput from '../../auth/components/PasswordInput'
 import FormField from '../../../shared/components/ui/FormField'
 import { ApiError } from '../../../shared/api/client'
@@ -18,19 +18,40 @@ export default function AccountProfile({ user, updateAccount, showToast }) {
   const [passwordVersion, setPasswordVersion] = useState(0)
   const savingRef = useRef(false)
   const returnFocusRef = useRef(false)
+  const editEntry = useRef('fullName')
+  const initialFocus = useRef(null)
 
   const focusName = useCallback(node => {
-    if (node) node.focus()
+    if (node && initialFocus.current === 'fullName') {
+      node.focus()
+      initialFocus.current = null
+    }
+  }, [])
+
+  const focusPassword = useCallback(node => {
+    if (node && initialFocus.current === 'currentPassword') {
+      node.focus()
+      initialFocus.current = null
+    }
   }, [])
 
   const restoreEditFocus = useCallback(node => {
-    if (node && returnFocusRef.current) {
+    if (node && returnFocusRef.current && editEntry.current === 'fullName') {
       node.focus()
       returnFocusRef.current = false
     }
   }, [])
 
-  function startEditing() {
+  const restorePasswordFocus = useCallback(node => {
+    if (node && returnFocusRef.current && editEntry.current === 'currentPassword') {
+      node.focus()
+      returnFocusRef.current = false
+    }
+  }, [])
+
+  function startEditing(field) {
+    editEntry.current = field
+    initialFocus.current = field
     setValues(createSettingsValues(user))
     setErrors({})
     setEditing(true)
@@ -102,7 +123,7 @@ export default function AccountProfile({ user, updateAccount, showToast }) {
           <p className="subtitle">Your current signed-in profile.</p>
         </div>
         {!editing && (
-          <button ref={restoreEditFocus} className="btn btn-secondary" type="button" onClick={startEditing}>
+          <button ref={restoreEditFocus} className="btn btn-secondary" type="button" onClick={() => startEditing('fullName')}>
             <Pencil size={16} aria-hidden="true" /> Edit profile
           </button>
         )}
@@ -130,7 +151,7 @@ export default function AccountProfile({ user, updateAccount, showToast }) {
             </FormField>
           </div>
           <fieldset className="settings-password-group" key={passwordVersion}>
-            <legend>Change password</legend>
+            <legend>Security — Change password</legend>
             <p className="subtitle" id="settings-password-hint">
               Leave all password fields blank to keep your current password. Use 8–72 characters with uppercase, lowercase, a number and a special character.
             </p>
@@ -139,6 +160,7 @@ export default function AccountProfile({ user, updateAccount, showToast }) {
                 {props => (
                   <PasswordInput
                     {...props}
+                    ref={focusPassword}
                     name="currentPassword"
                     autoComplete="current-password"
                     value={values.currentPassword}
@@ -182,16 +204,31 @@ export default function AccountProfile({ user, updateAccount, showToast }) {
           </div>
         </form>
       ) : (
-        <dl className="settings-profile">
-          <div>
-            <dt>Full name</dt>
-            <dd>{user?.fullName}</dd>
+        <>
+          <dl className="settings-profile">
+            <div>
+              <dt>Full name</dt>
+              <dd>{user?.fullName}</dd>
+            </div>
+            <div>
+              <dt>Email address</dt>
+              <dd>
+                {user?.email ?? '—'}
+                <span className="field-hint">Used to sign in. Cannot be changed here.</span>
+              </dd>
+            </div>
+          </dl>
+          <div className="settings-security-summary">
+            <div>
+              <h3>Security</h3>
+              <p className="subtitle">Manage your account password.</p>
+            </div>
+            <button ref={restorePasswordFocus} className="btn btn-secondary" type="button"
+              onClick={() => startEditing('currentPassword')}>
+              <LockKeyhole size={16} aria-hidden="true" /> Change password
+            </button>
           </div>
-          <div>
-            <dt>Email address</dt>
-            <dd>{user?.email ?? '—'}</dd>
-          </div>
-        </dl>
+        </>
       )}
     </section>
   )

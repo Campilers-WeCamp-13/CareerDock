@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { FOLLOW_UP_API_ENABLED, getFollowUpScope, listFollowUps } from '../services/followUpService'
-import { formatFollowUpReminder, getDueFollowUpReminders } from '../utils/followUpReminders'
+import { followUpNotification, formatFollowUpReminder, getDueFollowUpReminders } from '../utils/followUpReminders'
 
 const POLL_MS = 15_000
 const API_POLL_MS = 60_000
@@ -70,7 +70,9 @@ export function useFollowUpReminders({ user, enabled, paused, showToast }) {
           .find(item => !delivered.has(item.key))
 
         if (reminder) {
-          showToast(formatFollowUpReminder(reminder, now))
+          // The second argument records the alert in the notification centre,
+          // so the bell keeps it after the toast has gone.
+          showToast(formatFollowUpReminder(reminder, now), followUpNotification(reminder, now))
           delivered.set(reminder.key, reminder.expiresAt)
           changed = true
         }

@@ -16,6 +16,20 @@ export default function ThemeSwitch({ variant = 'compact' }) {
     setTheme(value)
   }
 
+  // The authenticated dashboard uses one compact icon with the next action.
+  // Auth screens keep their existing two-option control.
+  if (variant === 'icon') {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark'
+    const Icon = nextTheme === 'light' ? Sun : Moon
+    const label = `Switch to ${nextTheme} mode`
+    return (
+      <button type="button" className="dashboard-theme-toggle" aria-label={label}
+        title={label} onClick={() => choose(nextTheme)}>
+        <Icon size={18} aria-hidden="true" />
+      </button>
+    )
+  }
+
   if (variant === 'appearance') {
     return (
       <div className="settings-theme-options" role="group" aria-label="Appearance preference">

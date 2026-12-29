@@ -10,6 +10,19 @@ h1, h2 { font-family: var(--heading); line-height: 1.25; }
 h1 { font-size: 32px; font-weight: 700; }
 h2 { font-size: 20px; font-weight: 600; }
 a { color: var(--link); }
+
+/* A link or button that sits inside content rather than beside it: link colour
+   and an underline, no button chrome, so it reads as part of the card or the
+   sentence it belongs to. */
+.inline-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+}
 button, input, select, textarea { font: inherit; color: inherit; }
 button, select { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Plus, CalendarDays, Clock, CheckCircle2, BriefcaseBusiness } from 'lucide-react'
-import { useOutletContext } from 'react-router-dom'
+import { useOutletContext, useSearchParams } from 'react-router-dom'
 
 import { useAuth } from '../../auth/hooks/useAuth'
 import { useInterviewData } from '../hooks/useInterviewData'
 import InterviewFormDialog from '../components/InterviewFormDialog'
 import DeleteInterviewDialog from '../components/DeleteInterviewDialog'
 import UpcomingInterviews from '../components/UpcomingInterviews'
+import InterviewFilters from '../components/InterviewFilters'
 import InterviewCalendar from '../components/InterviewCalendar'
-import { DEFAULT_INTERVIEW_FILTERS, filterInterviews } from '../utils/interviewFilters'
+import { DEFAULT_INTERVIEW_FILTERS, filterInterviews, hasActiveInterviewFilters } from '../utils/interviewFilters'
 import { isInterviewDraftUnchanged } from '../utils/interviewFormValues'
+import { interviewTimeToMinutes, isValidInterviewDate } from '../utils/interviewDateTime'
+import { getInterviewConflictMessage } from '../utils/interviewValidation'
 import {
   INTERVIEW_MOCK_MODE,
   INTERVIEW_API_ENABLED,
@@ -19,6 +22,7 @@ import {
   findInterviewApplication,
   getInterviewSummary,
   getUpcomingInterviews,
+  sortInterviewRecords,
 } from '../utils/interviewRecords'
 
 import '../styles/interview-management.css'
@@ -63,7 +67,7 @@ function InterviewSummary({ records, now }) {
   )
 }
 
-function InterviewWorkspace({ scope }) {
+function InterviewWorkspace({ scope, initialDate }) {
   const { showToast } = useOutletContext()
   const { data, loadError, retry, save, reschedule, remove } = useInterviewData(scope)
   const [form, setForm] = useState(null)
@@ -110,6 +114,19 @@ function InterviewWorkspace({ scope }) {
       return
     }
 
+    // Reject the exact destination before persistence, even in real API mode.
+    // Keep service/backend validation as a second check against newer data.
+    const conflict = getInterviewConflictMessage(
+      { ...record, interviewDate: date },
+      interviewTimeToMinutes(time, '24h'),
+      data.records,
+      id,
+    )
+    if (conflict) {
+      setRescheduleError(conflict)
+      return
+    }
+
     reschedulePending.current = true
     setRescheduling(true)
     try {
@@ -126,8 +143,9 @@ function InterviewWorkspace({ scope }) {
     }
   }
 
-  const matchingRecords = data ? filterInterviews(data.records, data.applications, filters) : []
-  const upcomingRecords = getUpcomingInterviews(matchingRecords, now)
+  const matchingRecords = data ? filterInterviews(data.records, data.applications, filters, now) : []
+  const hasFilters = hasActiveInterviewFilters(filters)
+  const listRecords = hasFilters ? sortInterviewRecords(matchingRecords) : getUpcomingInterviews(matchingRecords, now)
   const openEdit = record => {
     if (!reschedulePending.current) {
       setRescheduleError('')
@@ -165,13 +183,12 @@ function InterviewWorkspace({ scope }) {
             <p className="interview-no-applications subtitle">Add an application before scheduling an interview.</p>
           )}
           <div className="interview-workspace">
-            <UpcomingInterviews
-              records={upcomingRecords}
-              applications={data.applications}
+            <InterviewFilters
               filters={filters}
+              applications={data.applications}
+              records={data.records}
+              matchingCount={matchingRecords.length}
               onFiltersChange={setFilters}
-              onEdit={openEdit}
-              onDelete={openDelete}
             />
             <InterviewCalendar
               records={matchingRecords}
@@ -184,6 +201,15 @@ function InterviewWorkspace({ scope }) {
               onReschedule={handleReschedule}
               rescheduling={rescheduling}
               rescheduleError={rescheduleError}
+              initialDate={initialDate}
+            />
+            <UpcomingInterviews
+              records={listRecords}
+              filtered={hasFilters}
+              onResetFilters={() => setFilters(DEFAULT_INTERVIEW_FILTERS)}
+              applications={data.applications}
+              onEdit={openEdit}
+              onDelete={openDelete}
             />
           </div>
           {form && (
@@ -213,6 +239,9 @@ function InterviewWorkspace({ scope }) {
 
 export default function InterviewManagementPage() {
   const { user } = useAuth()
+  const [searchParams] = useSearchParams()
+  const date = searchParams.get('date')
+  const initialDate = isValidInterviewDate(date) ? date : null
 
   // A fresh workspace per user prevents stale drafts and lists crossing logins.
   if (!INTERVIEW_MOCK_MODE && !INTERVIEW_API_ENABLED) {
@@ -228,5 +257,5 @@ export default function InterviewManagementPage() {
 
   if (!user) return <PageHeader />
   const scope = getInterviewScope(user)
-  return <InterviewWorkspace key={scope} scope={scope} />
+  return <InterviewWorkspace key={JSON.stringify([scope, initialDate])} scope={scope} initialDate={initialDate} />
 }

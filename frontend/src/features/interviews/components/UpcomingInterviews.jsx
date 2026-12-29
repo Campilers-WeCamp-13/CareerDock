@@ -1,9 +1,8 @@
 import { Pencil, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { interviewDetailPath } from '../utils/interviewRoutes'
-import { INTERVIEW_REMINDERS, INTERVIEW_STATUSES, NO_INTERVIEW_REMINDER } from '../interviewConstants'
+import { INTERVIEW_REMINDERS, INTERVIEW_STATUSES, INTERVIEW_TYPES, NO_INTERVIEW_REMINDER } from '../interviewConstants'
 import { calendarEventColor } from '../utils/interviewCalendar'
-import { DEFAULT_INTERVIEW_FILTERS } from '../utils/interviewFilters'
 import { formatInterviewTime } from '../utils/interviewDateTime'
 import {
   findInterviewApplication,
@@ -17,56 +16,27 @@ const monthFormatter = new Intl.DateTimeFormat('en-GB', {
 })
 
 export default function UpcomingInterviews({
-  records, applications, filters, onFiltersChange, onEdit, onDelete,
+  records, applications, onEdit, onDelete, onResetFilters, filtered = false,
 }) {
-  const hasFilters = filters.keyword !== '' || filters.status !== 'ALL'
-
   return (
     <section className="card interview-upcoming" aria-labelledby="interview-upcoming-title">
       <div className="interview-upcoming-head">
         <div>
-          <h2 id="interview-upcoming-title">Upcoming interviews</h2>
-          <p className="subtitle">Your next scheduled events</p>
+          <h2 id="interview-upcoming-title">{filtered ? 'Matching interviews' : 'Upcoming interviews'}</h2>
+          <p className="subtitle">{filtered ? 'Matches your active filters' : 'Your next scheduled events'}</p>
         </div>
         <span className="subtitle" aria-live="polite">
           {records.length} {records.length === 1 ? 'interview' : 'interviews'}
         </span>
       </div>
 
-      <div className="interview-filters" role="region" aria-label="Search and filter interviews">
-        <label className="field">
-          <span>Search interviews</span>
-          <input
-            type="search"
-            placeholder="Search interview or company..."
-            value={filters.keyword}
-            onChange={event => onFiltersChange({ ...filters, keyword: event.target.value })}
-          />
-        </label>
-        <label className="field">
-          <span>Interview status</span>
-          <select
-            value={filters.status}
-            onChange={event => onFiltersChange({ ...filters, status: event.target.value })}
-          >
-            <option value="ALL">All statuses</option>
-            {INTERVIEW_STATUSES.map(option => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </label>
-        {hasFilters && (
-          <button type="button" className="btn btn-secondary"
-            onClick={() => onFiltersChange(DEFAULT_INTERVIEW_FILTERS)}>
-            Reset filters
-          </button>
-        )}
-      </div>
-
       {records.length === 0 ? (
         <div className="state interview-upcoming-empty">
-          <h2>No upcoming interviews</h2>
-          <p>Add an interview to see it here.</p>
+          <h2>{filtered ? 'No matching interviews' : 'No upcoming interviews'}</h2>
+          <p>{filtered ? 'Try adjusting or resetting your filters.' : 'Add an interview to see it here.'}</p>
+          {filtered && onResetFilters && (
+            <button type="button" className="btn btn-secondary" onClick={onResetFilters}>Reset filters</button>
+          )}
         </div>
       ) : (
         <ul className="interview-upcoming-list">
@@ -76,6 +46,8 @@ export default function UpcomingInterviews({
             const reminder = INTERVIEW_REMINDERS.find(option =>
               option.value !== NO_INTERVIEW_REMINDER && option.value === String(record.reminderMinutes),
             )
+            const statusLabel = INTERVIEW_STATUSES.find(option => option.value === record.status)?.label
+            const typeLabel = INTERVIEW_TYPES.find(option => option.value === record.type)?.label
             return (
               <li key={record.id} className="interview-upcoming-item" data-color={calendarEventColor(record)}>
                 <Link className="interview-upcoming-link" to={interviewDetailPath(record.id)}>
@@ -92,6 +64,7 @@ export default function UpcomingInterviews({
                       </time>
                       {' · '}{record.durationMinutes} min
                     </span>
+                    {(statusLabel || typeLabel) && <span className="sub">{[statusLabel, typeLabel].filter(Boolean).join(' · ')}</span>}
                     {reminder && <span className="sub">Reminder {reminder.label}</span>}
                   </div>
                 </Link>
