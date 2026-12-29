@@ -87,7 +87,7 @@ function buildLogoCell() {
   const safeLogoUrl = escapeHtml(logoUrl);
   return (
     `<td style="vertical-align:middle;padding-right:10px;">` +
-    `<img src="${safeLogoUrl}" alt="CareerDock" width="32" height="32" style="display:block;border-radius:8px;border:0;" />` +
+    `<img src="${safeLogoUrl}" alt="CareerDock" width="47" height="28" style="display:block;border:0;" />` +
     `</td>`
   );
 }
