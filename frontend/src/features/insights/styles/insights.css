@@ -1,0 +1,384 @@
+/* Job search insights (F09).
+ *
+ * Geometry, type scale and spacing follow the Sprint 3 HTML prototype
+ * (14px cards, 29px headline numbers, 9px pill tracks, 12px tables), so this
+ * page sits beside the rest of Sprint 3 without looking like a second system.
+ *
+ * The chart colours are their own tokens, not the status badge colours: a badge
+ * sits behind text and needs a pale fill, a mark is the data and needs a
+ * saturated one. Both sets were checked for colour-vision separation on their
+ * own surface; the order below is the funnel order, with Offer between
+ * Interview and Rejected so green and red are never neighbours. Text never
+ * wears a series colour - the bar beside it carries the identity.
+ *
+ * The prototype paints every track with one blue-to-purple gradient. The fills
+ * here are flat and per-series instead: a gradient along a 9px bar encodes
+ * nothing, and one hue for five stages throws identity away. */
+:root {
+  --series-applied: #1d4ed8;
+  --series-progress: #d97706;
+  --series-interview: #166534;
+  --series-offer: #7954bd;
+  --series-rejected: #c04454;
+  --series-neutral: #1d4ed8;
+  --insights-card-shadow: 0 3px 12px rgb(15 23 42 / 5%);
+}
+
+[data-theme='dark'] {
+  --series-applied: #3b82f6;
+  --series-progress: #d97706;
+  --series-interview: #10a37f;
+  --series-offer: #a855f7;
+  --series-rejected: #ef4444;
+  --series-neutral: #3b82f6;
+  --insights-card-shadow: 0 4px 16px rgb(0 0 0 / 28%);
+}
+
+/* The range picker in the page head and the grouping picker in the chart are
+ * one control format: a small muted label beside a select, never a label at
+ * body size competing with the heading above it. */
+.insights-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.insights-controls label { color: var(--text-muted); font-size: 12px; font-weight: 600; }
+
+.insights-controls select {
+  flex: none;
+  width: auto;
+  min-width: 120px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+/* The one line that says what every number below is counted from. */
+.insights-scope {
+  margin: -8px 0 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Headline numbers */
+.insights-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.insights-stat {
+  min-width: 0;
+  margin: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--insights-card-shadow);
+}
+
+.insights-stat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.insights-stat-head p { margin: 0; color: inherit; font-size: inherit; font-weight: inherit; }
+.insights-stat-head svg { flex: none; color: var(--link); }
+
+.insights-stat h2 {
+  margin: 12px 0 0;
+  color: var(--text);
+  font-size: 29px;
+  letter-spacing: -0.8px;
+}
+
+.insights-stat-detail { margin: 5px 0 0; font-size: 11px; }
+.insights-stat[data-tone='warn'] { border-inline-start: 3px solid var(--series-progress); }
+
+/* Panels */
+.insights-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.9fr);
+  gap: 18px;
+  align-items: start;
+  margin-top: 18px;
+}
+
+.insights-panel {
+  min-width: 0;
+  margin: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+/* The two breakdown tables read across the page; a narrow column would wrap
+ * every job title. */
+.insights-panel-wide { grid-column: 1 / -1; }
+
+.insights-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.insights-card-head > div { min-width: 0; }
+.insights-card-head h2 { margin: 0 0 4px; font-size: 16px; }
+.insights-card-head p { margin: 0; font-size: 12px; }
+
+.insights-subhead {
+  margin: 18px 0 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.insights-subhead:first-of-type { margin-top: 0; }
+.insights-empty { padding: 18px 0; font-size: 13px; }
+
+/* A sentence under a panel saying what the numbers above do and do not mean.
+ * It carries the caveats that a bar cannot. */
+/* The one link inside a readout sentence: it has to read as a link without
+   breaking the line of prose it sits in. */
+.insights-link { font-weight: 600; white-space: nowrap; }
+
+.insights-readout {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--selected);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.insights-caption {
+  margin: 14px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Bars: thin marks on a pill track, rows separated by space, never by a border
+ * drawn round the fill. */
+.insights-bars { display: grid; gap: 15px; list-style: none; margin: 0; padding: 0; }
+
+.insights-bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 100px) minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+/* A clickable row keeps the shape of a plain one: the affordance is the hover
+   and the pointer, not a different layout. */
+.insights-bar-button {
+  width: 100%;
+  padding: 4px;
+  margin: -4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.insights-bar-button:hover { background: var(--selected); }
+.insights-bar-button:hover .insights-bar-label { color: var(--link); }
+
+.insights-bar-label {
+  overflow: hidden;
+  color: var(--secondary-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insights-bar-track {
+  overflow: hidden;
+  height: 9px;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.insights-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--series-neutral);
+}
+
+.insights-bar-fill[data-series='APPLIED'] { background: var(--series-applied); }
+.insights-bar-fill[data-series='IN_PROGRESS'] { background: var(--series-progress); }
+.insights-bar-fill[data-series='INTERVIEW'] { background: var(--series-interview); }
+.insights-bar-fill[data-series='OFFER'] { background: var(--series-offer); }
+.insights-bar-fill[data-series='REJECTED'] { background: var(--series-rejected); }
+/* The two state lists take amber, not red, for the state that needs attention:
+ * red beside green is the one pair a red-green reader cannot separate, and in
+ * these short lists the two would always be neighbours. Red stays in the
+ * pipeline, where Offer sits between the green and the red. */
+.insights-bar-fill[data-series='SCHEDULED'] { background: var(--series-applied); }
+.insights-bar-fill[data-series='COMPLETED'] { background: var(--series-interview); }
+.insights-bar-fill[data-series='CANCELLED'] { background: var(--series-progress); }
+.insights-bar-fill[data-series='OPEN'] { background: var(--series-applied); }
+.insights-bar-fill[data-series='OVERDUE'] { background: var(--series-progress); }
+
+.insights-bar-value { font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+
+/* Momentum: the panel geometry comes from .insights-panel; only the chart's own
+ * parts are below. */
+
+.insights-momentum-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+
+.insights-momentum-steps { display: flex; gap: 4px; }
+.insights-momentum-steps .icon-btn:disabled { color: var(--disabled-text); cursor: default; }
+.insights-momentum-steps .icon-btn:disabled:hover { background: none; }
+
+.insights-momentum-total {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.insights-plot { position: relative; }
+.insights-axis { stroke: var(--line); stroke-width: 1; }
+
+/* The line stretches with the panel; the points sit on top of it in HTML, so a
+   marker stays round whatever the panel is wide. */
+.insights-line-plot { padding: 10px 12px 0; }
+.insights-line-area { position: relative; height: 100%; }
+.insights-line-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.insights-line-path {
+  fill: none;
+  stroke: var(--series-neutral);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.insights-point {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--series-neutral);
+  /* A 2px ring in the panel colour keeps two close points apart. */
+  box-shadow: 0 0 0 2px var(--surface);
+  transform: translate(-50%, 50%);
+  pointer-events: none;
+}
+
+.insights-point[data-active] { width: 12px; height: 12px; background: var(--primary); }
+
+.insights-column-peak {
+  position: absolute;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  transform: translate(-50%, -8px);
+  pointer-events: none;
+}
+
+.insights-crosshair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+
+.insights-point-hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 24px;
+  transform: translateX(-50%);
+}
+
+.insights-point-hit:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+.insights-line-labels {
+  position: relative;
+  height: 18px;
+  margin: 6px 0 0;
+  padding: 0 12px;
+  list-style: none;
+}
+
+.insights-line-labels li { position: absolute; transform: translateX(-50%); }
+
+.insights-column-label {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.insights-tooltip {
+  position: absolute;
+  top: -8px;
+  right: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 4px 12px #0f172a1f;
+  font-size: 13px;
+}
+
+.insights-tooltip strong { font-size: 15px; }
+.insights-tooltip-label { display: block; color: var(--text-muted); font-size: 11px; }
+
+.insights-data-table { margin-top: 16px; }
+.insights-data-table summary { color: var(--link); cursor: pointer; font-size: 13px; font-weight: 600; }
+.insights-data-table table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 13px; }
+
+.insights-data-table caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.insights-data-table th,
+.insights-data-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.insights-data-table td { font-variant-numeric: tabular-nums; text-align: right; }
+
+@media (max-width: 1050px) {
+  .insights-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .insights-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 700px) {
+  .insights-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .insights-stat { padding: 14px; }
+  .insights-stat h2 { font-size: 24px; }
+  .insights-panel { padding: 15px; }
+  .insights-controls { width: 100%; }
+}

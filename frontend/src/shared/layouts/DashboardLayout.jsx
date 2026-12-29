@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   SquareKanban,
   CalendarDays,
+  ChartNoAxesColumn,
   ListTodo,
   Settings,
   LogOut,
@@ -151,7 +152,6 @@ export default function DashboardLayout() {
               />
               <span>Interviews</span>
             </NavLink>
-
             <NavLink
               to="/follow-ups"
               className="nav-link"
@@ -164,6 +164,18 @@ export default function DashboardLayout() {
               <span>Follow-ups</span>
             </NavLink>
           </div>
+
+          <NavLink
+            to="/insights"
+            className="nav-link"
+            aria-label="Job search insights"
+          >
+            <ChartNoAxesColumn
+              size={18}
+              aria-hidden="true"
+            />
+            <span>Insights</span>
+          </NavLink>
         </nav>
 
         <div className="sidebar-account" role="group" aria-label="Account">

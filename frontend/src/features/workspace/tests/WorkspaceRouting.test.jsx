@@ -184,12 +184,14 @@ it('groups the sidebar into V8 Applications and Schedule sections with Workspace
   const applications = within(nav).getByRole('group', { name: 'Applications' })
   const schedule = within(nav).getByRole('group', { name: 'Schedule' })
   expect(within(nav).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([
-    '/workspace', '/applications', '/board', '/interviews', '/follow-ups',
+    '/workspace', '/applications', '/board', '/interviews', '/follow-ups', '/insights',
   ])
   expect(within(applications).getByRole('link', { name: 'Applications' })).toBeInTheDocument()
   expect(within(applications).getByRole('link', { name: 'Kanban board' })).toBeInTheDocument()
   expect(within(schedule).getByRole('link', { name: 'Interviews' })).toBeInTheDocument()
   expect(within(schedule).getByRole('link', { name: 'Follow-ups' })).toBeInTheDocument()
   expect(within(screen.getByRole('group', { name: 'Account' })).getByRole('link', { name: 'Settings' })).toBeInTheDocument()
-  expect(within(nav).queryByRole('link', { name: 'Insights' })).not.toBeInTheDocument()
+  expect(within(nav).getByRole('link', { name: 'Job search insights' })).toBeInTheDocument()
+  expect(within(applications).queryByRole('link', { name: 'Job search insights' })).not.toBeInTheDocument()
+  expect(within(schedule).queryByRole('link', { name: 'Job search insights' })).not.toBeInTheDocument()
 })

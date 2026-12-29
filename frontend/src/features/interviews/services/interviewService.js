@@ -43,6 +43,11 @@ function write(scope, records) {
   localStorage.setItem(key(scope), JSON.stringify(records))
 }
 
+// Used by the sample workspace (shared/dev/sampleWorkspace.js).
+export function replaceMockInterviews(scope, records) {
+  write(scope, records)
+}
+
 function findIndex(records, id) {
   const index = records.findIndex(record => String(record.id) === String(id))
   if (index < 0) {
