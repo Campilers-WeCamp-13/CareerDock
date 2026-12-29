@@ -36,7 +36,7 @@ export function momentumBucketNext(start, grouping) {
 // with no gaps (AC-INS-08). A week nobody applied in is a real zero - it is the
 // shape of the search, and leaving it out would draw a flat line over a pause
 // and make a gap look like steady activity.
-export function groupMomentum(entries, grouping) {
+export function groupMomentum(entries, grouping, today = null) {
   const totals = new Map()
   for (const entry of entries ?? []) {
     if (!entry || !isInsightDate(entry.date) || !Number.isFinite(entry.count)) continue
@@ -46,7 +46,15 @@ export function groupMomentum(entries, grouping) {
   if (totals.size === 0) return []
 
   const starts = [...totals.keys()].sort((a, b) => a.localeCompare(b))
-  const last = starts[starts.length - 1]
+
+  // The series runs to the period the reader is in, not to the last thing they
+  // applied for (AC-INS-08). A fortnight with no applications is the fact the
+  // chart is there to show, and stopping at the final entry hides exactly
+  // that: the line would end on a high note and say nothing about the silence
+  // since. An out-of-range `today` is ignored rather than trusted.
+  const current = isInsightDate(today) ? momentumBucketStart(today, grouping) : null
+  const latest = starts[starts.length - 1]
+  const last = current && current > latest ? current : latest
   const buckets = []
   for (let start = starts[0]; start <= last; start = momentumBucketNext(start, grouping)) {
     buckets.push({ start, count: totals.get(start) ?? 0 })
@@ -56,8 +64,8 @@ export function groupMomentum(entries, grouping) {
 
 // One window of buckets. `offset` counts windows back from the most recent one,
 // so 0 is the latest and 1 the window before it.
-export function momentumWindow(entries, grouping, offset = 0) {
-  const buckets = groupMomentum(entries, grouping)
+export function momentumWindow(entries, grouping, offset = 0, today = null) {
+  const buckets = groupMomentum(entries, grouping, today)
   const { size } = groupingOf(grouping)
   const windows = Math.max(1, Math.ceil(buckets.length / size))
   const page = Math.min(Math.max(offset, 0), windows - 1)

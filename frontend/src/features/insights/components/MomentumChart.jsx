@@ -23,7 +23,7 @@ export default function MomentumChart({ entries, today }) {
   const [offset, setOffset] = useState(0)
   const [active, setActive] = useState(null)
 
-  const window = momentumWindow(entries, grouping, offset)
+  const window = momentumWindow(entries, grouping, offset, today)
   // The week-over-week line reads the whole list, not the window on screen: it
   // answers "am I keeping pace", which does not change because you paged back.
   const pace = today ? momentumPace(entries, today) : null

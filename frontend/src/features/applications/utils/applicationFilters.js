@@ -1,3 +1,5 @@
+import { PLATFORMS, STATUSES } from '../constants';
+
 export const MAX_KEYWORD_LENGTH = 100;
 
 export const APPLICATIONS_PER_PAGE = 5;
@@ -9,6 +11,28 @@ export const INITIAL_FILTERS = {
   appliedFrom: '',
   appliedTo: '',
 };
+
+// The Insights page links here with the cohort it was counting
+// (AC-INS-13): ?status=, ?platform= or ?keyword=. Every value is checked
+// against the contract's own enum, so a hand-typed or stale URL opens the
+// unfiltered list instead of a filter the API would reject. A keyword is free
+// text, so it is only trimmed and capped.
+const inEnum = (options, value) => options.some((option) => option.value === value);
+
+export function filtersFromSearch(params) {
+  if (!params?.get) return { ...INITIAL_FILTERS };
+
+  const status = params.get('status') ?? '';
+  const platform = params.get('platform') ?? '';
+  const keyword = normalizeKeyword(params.get('keyword') ?? '');
+
+  return {
+    ...INITIAL_FILTERS,
+    status: inEnum(STATUSES, status) ? status : '',
+    platform: inEnum(PLATFORMS, platform) ? platform : '',
+    keyword: keyword.slice(0, MAX_KEYWORD_LENGTH),
+  };
+}
 
 // Normalize keyword before sending it to the API.
 export function normalizeKeyword(keyword = '') {

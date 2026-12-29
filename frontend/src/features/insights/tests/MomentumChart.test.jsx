@@ -24,6 +24,17 @@ describe('the momentum chart', () => {
     expect(points()[0]).toHaveAttribute('aria-label', 'Week of 30 Nov 2026: 21 applications')
   })
 
+  // AC-INS-08: a chart that ends at the last application says nothing about
+  // the weeks of silence since, which is the fact worth reading.
+  it('runs to the week the reader is in, not the last application', () => {
+    render(<MomentumChart entries={DEC} today="2026-12-28" />)
+
+    expect(points()).toHaveLength(5)
+    expect(points()[0]).toHaveAttribute('aria-label', 'Week of 30 Nov 2026: 21 applications')
+    expect(points()[4]).toHaveAttribute('aria-label', 'Week of 28 Dec 2026: 0 applications')
+    expect(screen.getByText('21 applications in this period')).toBeInTheDocument()
+  })
+
   it('groups by month when asked', async () => {
     render(<MomentumChart entries={DEC} />)
     await userEvent.selectOptions(screen.getByLabelText(/Group by/), 'month')

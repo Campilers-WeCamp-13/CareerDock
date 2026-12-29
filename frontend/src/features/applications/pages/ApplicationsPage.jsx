@@ -1,6 +1,6 @@
 import { Plus, Layers, Clock, MessagesSquare, Award } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { useOutletContext, useSearchParams } from 'react-router-dom'
 
 import {
   listApplications,
@@ -16,6 +16,7 @@ import ApplicationPagination from '../components/ApplicationPagination'
 
 import {
   INITIAL_FILTERS,
+  filtersFromSearch,
   normalizeKeyword,
   hasActiveFilters,
   validateFilters,
@@ -64,10 +65,12 @@ export default function ApplicationsPage({ board = false }) {
   const [form, setForm] = useState(null)
   const [deleting, setDeleting] = useState(null)
 
-  // Search, filter and pagination state.
-  const [filters, setFilters] = useState({
-    ...INITIAL_FILTERS,
-  })
+  // Search, filter and pagination state. The Insights page links here with the
+  // cohort a bar stood for (AC-INS-13), so the URL seeds the filters once; from
+  // then on they are the user's, and clearing one is not undone by the address
+  // it was opened with.
+  const [params] = useSearchParams()
+  const [filters, setFilters] = useState(() => filtersFromSearch(params))
 
   const [page, setPage] = useState(1)
 

@@ -77,6 +77,48 @@ describe('grouping', () => {
   )
 })
 
+// AC-INS-08: the series runs to the period the reader is in. Ending at the
+// last application would hide the silence since -- which is the fact the chart
+// is there to show.
+describe('running the series up to today', () => {
+  it('fills the empty periods between the last application and now', () => {
+    expect(groupMomentum([entry('2026-12-01', 3)], 'week', '2026-12-28'))
+      .toEqual([
+        { start: '2026-11-30', count: 3 },
+        { start: '2026-12-07', count: 0 },
+        { start: '2026-12-14', count: 0 },
+        { start: '2026-12-21', count: 0 },
+        { start: '2026-12-28', count: 0 },
+      ])
+  })
+
+  it('does the same by month and by year', () => {
+    expect(groupMomentum([entry('2026-10-10', 2)], 'month', '2026-12-28')
+      .map(bucket => bucket.start)).toEqual(['2026-10-01', '2026-11-01', '2026-12-01'])
+
+    expect(groupMomentum([entry('2024-05-10', 2)], 'year', '2026-12-28')
+      .map(bucket => bucket.start)).toEqual(['2024-01-01', '2025-01-01', '2026-01-01'])
+  })
+
+  it('stops at the last application when today is inside its period', () => {
+    expect(groupMomentum([entry('2026-12-22', 3)], 'week', '2026-12-25'))
+      .toEqual([{ start: '2026-12-21', count: 3 }])
+  })
+
+  // A date the frontend cannot read is not a reason to invent periods.
+  it('ignores a today it cannot read, and one before the data', () => {
+    const only = [{ start: '2026-12-21', count: 3 }]
+    expect(groupMomentum([entry('2026-12-22', 3)], 'week', 'yesterday')).toEqual(only)
+    expect(groupMomentum([entry('2026-12-22', 3)], 'week', null)).toEqual(only)
+    expect(groupMomentum([entry('2026-12-22', 3)], 'week', '2026-01-01')).toEqual(only)
+    expect(groupMomentum([entry('2026-12-22', 3)], 'week', '2026-02-30')).toEqual(only)
+  })
+
+  it('still has nothing to draw when there are no applications at all', () => {
+    expect(groupMomentum([], 'week', '2026-12-28')).toEqual([])
+  })
+})
+
 describe('the window', () => {
   // One application a day for 40 days, ending 2026-12-28.
   const forty = Array.from({ length: 40 }, (_, index) => {

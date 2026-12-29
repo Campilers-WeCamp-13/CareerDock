@@ -61,6 +61,7 @@ function renderPage(user = USER) {
 }
 
 const stat = name => within(screen.getByRole('article', { name }))
+const breakdown = () => within(screen.getByLabelText('Breakdown'))
 
 describe('the insights page', () => {
   it('loads the default range and says which dates it covers', async () => {
@@ -115,26 +116,35 @@ describe('the insights page', () => {
     expect(stat('Follow-up completion').getByRole('heading')).toHaveTextContent('—')
   })
 
-  it('breaks the cohort down by stage, and by the chosen dimension', async () => {
+  // AC-INS-11, 12: one panel, five dimensions, one question at a time.
+  it('breaks the cohort down by whichever of the five is chosen', async () => {
     renderPage()
     await screen.findByText('30 Oct 2026 – 28 Dec 2026')
 
-    const pipeline = within(screen.getByLabelText('Current pipeline'))
-    expect(pipeline.getByText('Applied')).toBeInTheDocument()
+    const chooser = screen.getByRole('combobox', { name: 'Break down by' })
+    expect([...chooser.options].map(option => option.textContent)).toEqual([
+      'Pipeline status', 'Platform', 'Position', 'Interview status', 'Follow-up status',
+    ])
+    expect(chooser).toHaveValue('pipeline')
+
     // Funnel order, so Offer sits before Rejected.
-    expect(pipeline.getAllByRole('listitem').map(row => row.textContent.replace(/\D+/g, '')))
+    expect(breakdown().getAllByRole('listitem').map(row => row.textContent.replace(/\D+/g, '')))
       .toEqual(['6', '2', '2', '1', '1'])
 
-    // One panel, not two: the dropdown picks what the bars count (AC-INS-11).
-    const chooser = screen.getByRole('combobox', { name: 'Break down by' })
-    expect(chooser).toHaveValue('platform')
-    expect(within(screen.getByLabelText('Breakdown')).getByText('Other')).toBeInTheDocument()
+    await userEvent.selectOptions(chooser, 'platform')
+    expect(breakdown().getByText('Other')).toBeInTheDocument()
 
     await userEvent.selectOptions(chooser, 'position')
-    expect(within(screen.getByLabelText('Breakdown')).getByText('Backend Intern'))
-      .toBeInTheDocument()
+    expect(breakdown().getByText('Backend Intern')).toBeInTheDocument()
     expect(screen.getByText('Grouped by recorded job title, ignoring capitalization'))
       .toBeInTheDocument()
+
+    await userEvent.selectOptions(chooser, 'interview')
+    expect(breakdown().getAllByRole('listitem').map(row => row.textContent.replace(/\D+/g, '')))
+      .toEqual(['2', '2', '0'])
+
+    await userEvent.selectOptions(chooser, 'followUp')
+    expect(breakdown().getByText('Overdue')).toBeInTheDocument()
   })
 
   // The API sends the code the contract defines; the reader should see the
@@ -157,8 +167,10 @@ describe('the insights page', () => {
     renderPage()
     await screen.findByText('30 Oct 2026 \u2013 28 Dec 2026')
 
-    const platforms = within(screen.getByLabelText('Breakdown'))
-    expect(platforms.getAllByRole('listitem').map(row => row.textContent.replace(/\d+$/, '')))
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Break down by' }), 'platform',
+    )
+    expect(breakdown().getAllByRole('listitem').map(row => row.textContent.replace(/\d+$/, '')))
       .toEqual(['LinkedIn', 'TopCV', 'ITviec', 'Other', 'NEWBOARD'])
   })
 
@@ -166,22 +178,37 @@ describe('the insights page', () => {
   it('opens the matching filtered list from a bar', async () => {
     renderPage()
     await screen.findByText('30 Oct 2026 \u2013 28 Dec 2026')
+    const chooser = screen.getByRole('combobox', { name: 'Break down by' })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Show Applied applications' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Show applications for Applied' }))
     expect(screen.getByTestId('location')).toHaveTextContent('/applications?status=APPLIED')
 
     // The link carries the platform code the API filters on, not its label.
+    await userEvent.selectOptions(chooser, 'platform')
     await userEvent.click(screen.getByRole('button', { name: 'Show applications for LinkedIn' }))
     expect(screen.getByTestId('location')).toHaveTextContent('/applications?platform=LINKEDIN')
 
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Break down by' }), 'position',
-    )
+    await userEvent.selectOptions(chooser, 'position')
     await userEvent.click(
       screen.getByRole('button', { name: 'Show applications for Backend Intern' }),
     )
     expect(screen.getByTestId('location'))
       .toHaveTextContent('/applications?keyword=Backend%20Intern')
+  })
+
+  // The last two count linked records, not applications, so there is no
+  // application filter to open and the rows are plain bars that say why.
+  it('does not pretend a record count opens an application filter', async () => {
+    renderPage()
+    await screen.findByText('30 Oct 2026 \u2013 28 Dec 2026')
+
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Break down by' }), 'interview',
+    )
+    // The "All applications" shortcut lives in the header; the rows do not.
+    expect(within(breakdown().getByRole('list')).queryAllByRole('button')).toHaveLength(0)
+    expect(screen.getByText(/so a bar has no application filter to open/))
+      .toBeInTheDocument()
   })
 
   // AC-INS-12 and AC-INS-14, 15: the two ways out of the page that do not
@@ -203,7 +230,12 @@ describe('the insights page', () => {
       breakdown: { ...PAYLOAD.breakdown, platformsTotal: 14 },
     })
     renderPage()
-    expect(await screen.findByText('Top 2 of 14 platforms')).toBeInTheDocument()
+    await screen.findByText('30 Oct 2026 \u2013 28 Dec 2026')
+
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Break down by' }), 'platform',
+    )
+    expect(screen.getByText('Top 2 of 14 platforms')).toBeInTheDocument()
   })
 
   it('plots momentum from the same payload', async () => {
@@ -213,21 +245,25 @@ describe('the insights page', () => {
     expect(screen.getByText('3 applications in this period')).toBeInTheDocument()
   })
 
-  it('says in words what the panels do and do not prove', async () => {
+  it('says in words what each breakdown does and does not prove', async () => {
     renderPage()
     await screen.findByText('30 Oct 2026 \u2013 28 Dec 2026')
+    const chooser = screen.getByRole('combobox', { name: 'Break down by' })
 
-    const pipeline = within(screen.getByLabelText('Current pipeline'))
-    expect(pipeline.getByText(/no recorded status change for at least 14 days/))
+    expect(within(screen.getByLabelText('Waiting on a reply'))
+      .getByText(/no recorded status change for at least 14 days/))
       .toHaveTextContent('This does not prove rejection.')
 
-    expect(within(screen.getByLabelText('Interview status'))
-      .getByText(/2 completed interview records/).closest('p'))
+    expect(breakdown().getByText(/Each record appears once at its current status/))
+      .toBeInTheDocument()
+
+    await userEvent.selectOptions(chooser, 'interview')
+    expect(breakdown().getByText(/2 completed interview records/))
       .toHaveTextContent('Completion does not imply a successful interview or an offer.')
 
-    expect(within(screen.getByLabelText('Follow-up discipline'))
-      .getByText(/60% marked completed/).closest('p'))
-      .toHaveTextContent('1 of 5 recorded tasks are overdue')
+    await userEvent.selectOptions(chooser, 'followUp')
+    expect(breakdown().getByText(/1 of 5 recorded tasks are overdue/))
+      .toHaveTextContent('Completion reflects task status, not whether an employer responded')
   })
 
   it('states what the numbers are counted from, once, above the panels', async () => {

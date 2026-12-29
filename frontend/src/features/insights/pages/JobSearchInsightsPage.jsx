@@ -97,33 +97,69 @@ const smallSampleNote = rows =>
     : '')
 
 // Everything the breakdown panel needs for one dimension: the rows, what the
-// subtitle says about them, and the Applications filter a bar opens.
-function breakdownView(dimension, breakdown) {
+// subtitle says about them, the sentence underneath, and the Applications
+// filter a bar opens. One builder rather than five panels, so every dimension
+// is described the same way and none can quietly stop saying what it counts.
+function breakdownView(dimension, breakdown, followUpCompletion) {
   const option = BREAKDOWN_DIMENSIONS.find(item => item.value === dimension)
     ?? BREAKDOWN_DIMENSIONS[0]
 
-  if (option.value === 'position') {
-    const rows = positionRows(breakdown.positions)
+  if (option.value === 'pipeline') {
     return {
       ...option,
-      rows,
-      note: listNote(rows.length, breakdown.positionsTotal, option.noun,
-        'Grouped by recorded job title, ignoring capitalization'),
-      caption: 'Different titles are not automatically grouped into the same role,'
-        + ' and a bar opens the applications whose title matches it.'
-        + smallSampleNote(rows),
+      rows: rows(PIPELINE_STAGES, breakdown.pipeline),
+      note: 'Selected application cohort \u00b7 not a historical funnel',
+      caption: 'Each record appears once at its current status; no inferred stage'
+        + ' conversion. A bar opens the applications at that status.',
     }
   }
 
-  const rows = platformRows(breakdown.platforms)
+  if (option.value === 'position') {
+    const list = positionRows(breakdown.positions)
+    return {
+      ...option,
+      rows: list,
+      note: listNote(list.length, breakdown.positionsTotal, option.noun,
+        'Grouped by recorded job title, ignoring capitalization'),
+      caption: 'Different titles are not automatically grouped into the same role,'
+        + ' and a bar opens the applications whose title matches it.'
+        + smallSampleNote(list),
+    }
+  }
+
+  if (option.value === 'interview') {
+    return {
+      ...option,
+      rows: rows(INTERVIEW_STATES, breakdown.interviewStatus),
+      note: 'Linked interview records \u00b7 selected application cohort',
+      caption: `${plural(breakdown.interviewStatus.COMPLETED ?? 0, 'completed interview record')}.`
+        + ' Completion does not imply a successful interview or an offer. These count'
+        + ' interview records, not applications, so a bar has no application filter'
+        + ' to open.',
+    }
+  }
+
+  if (option.value === 'followUp') {
+    return {
+      ...option,
+      rows: rows(FOLLOW_UP_STATES, breakdown.followUpStatus),
+      note: 'Selected application cohort \u00b7 excluding cancelled',
+      caption: `${breakdown.followUpStatus.OVERDUE ?? 0} of ${followUpCompletion.tracked}`
+        + ' recorded tasks are overdue. Completion reflects task status, not whether an'
+        + ' employer responded, and these count tasks rather than applications, so a bar'
+        + ' has no application filter to open.',
+    }
+  }
+
+  const list = platformRows(breakdown.platforms)
   return {
     ...option,
-    rows,
-    note: listNote(rows.length, breakdown.platformsTotal, option.noun,
+    rows: list,
+    note: listNote(list.length, breakdown.platformsTotal, option.noun,
       'By the platform recorded on each application'),
     caption: 'Counted from the platform recorded on each application;'
       + ' every custom platform counts as Other.'
-      + smallSampleNote(rows),
+      + smallSampleNote(list),
   }
 }
 
@@ -169,7 +205,7 @@ function InsightsWorkspace({ user }) {
 
   const { awaiting, breakdown, followUpCompletion, offers } = data
 
-  const current = breakdownView(dimension, breakdown)
+  const current = breakdownView(dimension, breakdown, followUpCompletion)
   const cohortLabel = data.from
     ? `${formatDate(data.from)} – ${formatDate(data.to)}`
     : 'All recorded applications'
@@ -217,27 +253,16 @@ function InsightsWorkspace({ user }) {
       <div className="insights-grid">
         <MomentumChart entries={data.momentum} today={data.to} />
 
-        <section className="insights-panel" aria-labelledby="insights-pipeline-title">
+{/* AC-INS-14, 15. Its own panel, not a line under one of the five
+          * breakdowns: the reader should not have to pick "Pipeline status"
+          * from a dropdown before being told what is waiting on them. */}
+        <section className="insights-panel" aria-labelledby="insights-awaiting-title">
           <header className="insights-card-head">
             <div>
-              <h2 id="insights-pipeline-title">Current pipeline</h2>
-              <p className="subtitle">Selected application cohort &middot; not a historical funnel</p>
+              <h2 id="insights-awaiting-title">Waiting on a reply</h2>
+              <p className="subtitle">Selected application cohort &middot; a review prompt, not a status</p>
             </div>
           </header>
-          <InsightsBarList
-            items={PIPELINE_STAGES.map(stage => ({
-              key: stage.key,
-              label: stage.label,
-              count: breakdown.pipeline[stage.key] ?? 0,
-              series: stage.key,
-            }))}
-            empty="No applications in this period."
-            onSelect={stage => navigate(`/applications?status=${stage.key}`)}
-            selectLabel={label => `Show ${label} applications`}
-          />
-          <p className="insights-caption">
-            Each record appears once at its current status; no inferred stage conversion.
-          </p>
           <p className="insights-readout">
             <b>
               {plural(awaiting.count, 'ongoing application')} in this cohort
@@ -251,9 +276,11 @@ function InsightsWorkspace({ user }) {
         </section>
 
         {/* AC-INS-11, 12, 16: one breakdown, the dimension chosen from the
-          * dropdown, each bar a way into the list it stands for. Two panels
-          * side by side asked the reader to compare counts that are not
-          * comparable; one panel asks what they want to break the cohort by. */}
+          * dropdown, each bar a way into the list it stands for where there is
+          * one. Five panels side by side asked the reader to compare counts
+          * that are not comparable -- applications against interview records
+          * against follow-up tasks -- and to read all five to answer one
+          * question; one panel asks what they want to break the cohort by. */}
         <section
           className="insights-panel insights-panel-wide"
           aria-labelledby="insights-breakdown-title"
@@ -288,48 +315,16 @@ function InsightsWorkspace({ user }) {
 
           <InsightsBarList
             items={current.rows}
-            empty="No applications in this period."
-            onSelect={row => navigate(`/applications?${current.filter}=${encodeURIComponent(row.key)}`)}
+            empty="Nothing recorded in this period."
+            onSelect={current.filter
+              ? row => navigate(`/applications?${current.filter}=${encodeURIComponent(row.key)}`)
+              : undefined}
             selectLabel={label => `Show applications for ${label}`}
           />
 
           <p className="insights-caption">{current.caption}</p>
         </section>
 
-        <section className="insights-panel" aria-labelledby="insights-interviews-title">
-          <header className="insights-card-head">
-            <div>
-              <h2 id="insights-interviews-title">Interview status</h2>
-              <p className="subtitle">Linked interview records &middot; selected application cohort</p>
-            </div>
-          </header>
-          <InsightsBarList
-            items={rows(INTERVIEW_STATES, breakdown.interviewStatus)}
-            empty="No interviews yet."
-          />
-          <p className="insights-readout">
-            <b>{plural(breakdown.interviewStatus.COMPLETED ?? 0, 'completed interview record')}.</b>{' '}
-            Completion does not imply a successful interview or an offer.
-          </p>
-        </section>
-
-        <section className="insights-panel" aria-labelledby="insights-follow-ups-title">
-          <header className="insights-card-head">
-            <div>
-              <h2 id="insights-follow-ups-title">Follow-up discipline</h2>
-              <p className="subtitle">Selected application cohort &middot; excluding cancelled</p>
-            </div>
-          </header>
-          <InsightsBarList
-            items={rows(FOLLOW_UP_STATES, breakdown.followUpStatus)}
-            empty="No follow-ups yet."
-          />
-          <p className="insights-readout">
-            <b>{percentText(followUpCompletion.percent)} marked completed.</b>{' '}
-            {breakdown.followUpStatus.OVERDUE ?? 0} of {followUpCompletion.tracked} recorded tasks
-            are overdue. Completion reflects task status, not whether an employer responded.
-          </p>
-        </section>
       </div>
     </>
   )

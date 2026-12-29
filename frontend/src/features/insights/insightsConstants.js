@@ -24,15 +24,24 @@ export const MOMENTUM_GROUPINGS = [
 // AC-INS-07. Weeks are the scale a job search is actually paced in.
 export const DEFAULT_MOMENTUM_GROUPING = 'week'
 
-// AC-INS-11, 12. One breakdown panel; the dropdown picks what is counted.
-// `filter` is the Applications filter a bar opens (AC-INS-13): a platform is a
-// filter of its own, a job title is reachable only through the keyword search.
+// AC-INS-11, 12. One breakdown panel; the dropdown picks what is counted, and
+// these five are what the PRD lists. They are not five charts stacked up: the
+// reader asks one question at a time, and counts of applications, of interview
+// records and of follow-up tasks are not comparable anyway.
+//
+// `filter` is the Applications filter a bar opens (AC-INS-13): a status and a
+// platform are filters of their own, a job title is reachable only through the
+// keyword search. The last two count linked records rather than applications,
+// so there is no application filter to open and their rows are plain bars.
 export const BREAKDOWN_DIMENSIONS = [
+  { value: 'pipeline', label: 'Pipeline status', filter: 'status', noun: 'stages' },
   { value: 'platform', label: 'Platform', filter: 'platform', noun: 'platforms' },
   { value: 'position', label: 'Position', filter: 'keyword', noun: 'job titles' },
+  { value: 'interview', label: 'Interview status', filter: null, noun: 'interview states' },
+  { value: 'followUp', label: 'Follow-up status', filter: null, noun: 'follow-up states' },
 ]
 
-export const DEFAULT_BREAKDOWN_DIMENSION = 'platform'
+export const DEFAULT_BREAKDOWN_DIMENSION = 'pipeline'
 
 // The pipeline in funnel order, which is not the order the contract lists the
 // keys in: Offer sits between Interview and Rejected so the two hues that a
