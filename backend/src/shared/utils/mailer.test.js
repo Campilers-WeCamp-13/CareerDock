@@ -181,6 +181,76 @@ describe('mailer', () => {
     });
   });
 
+  describe('sendInterviewReminderEmail', () => {
+    const reminder = {
+      to: 'anh@example.com',
+      fullName: 'Nguyen Anh',
+      companyName: 'Nova <Tech>',
+      jobTitle: 'Backend Intern',
+      round: 'Technical Interview',
+      interviewType: 'ONLINE',
+      startsAt: new Date('2026-12-28T13:30:00+07:00'),
+      durationMinutes: 60,
+      reminderMinutes: 15,
+    };
+
+    async function sendAndReadBody(overrides) {
+      const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true, status: 201 });
+      vi.stubGlobal('fetch', fetchMock);
+      await mailer.sendInterviewReminderEmail({ ...reminder, ...overrides });
+      return JSON.parse(fetchMock.mock.calls[0][1].body);
+    }
+
+    it('uses the subject and copy from the PRD', async () => {
+      const body = await sendAndReadBody();
+
+      expect(body.to).toEqual([{ email: 'anh@example.com' }]);
+      expect(body.subject).toBe('Interview Reminder: Technical Interview at Nova <Tech>');
+      expect(body.textContent).toBe([
+        'Your upcoming interview is starting soon.',
+        'Review your details, prepare your notes, and join on time.',
+        '',
+        'Hello Nguyen Anh,',
+        '',
+        'This is a reminder for your upcoming scheduled interview:',
+        '',
+        'Role: Backend Intern — Nova <Tech>',
+        'Round: Technical Interview',
+        'Date & Time: 28 Dec 2026 · 13:30 (GMT+7)',
+        'Format: Online (60 minutes)',
+        'Reminder: 15 minutes before',
+        '',
+        'Email reminders are enabled in your Settings. You can turn them off anytime in Notification preferences.',
+        '',
+        'Good luck with your interview!',
+        '',
+        'CareerDock Team',
+      ].join('\n'));
+    });
+
+    it('escapes user values and fills every placeholder in the HTML', async () => {
+      const { htmlContent } = await sendAndReadBody();
+
+      expect(htmlContent).toContain('<strong>Role:</strong> Backend Intern — Nova &lt;Tech&gt;');
+      expect(htmlContent).toContain('<strong>Reminder:</strong> 15 minutes before');
+      expect(htmlContent).toContain('Your upcoming interview is starting soon.');
+      expect(htmlContent).toContain('Good luck with your interview!');
+      expect(htmlContent).not.toContain('Nova <Tech>');
+      expect(htmlContent).not.toContain('{{');
+    });
+
+    it.each([
+      [5, '5 minutes before'],
+      [60, '1 hour before'],
+      [1440, '1 day before'],
+      [2880, '2 days before'],
+    ])('labels a %s-minute reminder as "%s"', async (reminderMinutes, label) => {
+      const body = await sendAndReadBody({ reminderMinutes });
+
+      expect(body.textContent).toContain(`Reminder: ${label}`);
+    });
+  });
+
   it('sends password reset OTP email via Brevo HTTP API with escaped HTML content', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce({
       ok: true,

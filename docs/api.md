@@ -53,11 +53,11 @@ The contract is written as an OpenAPI (Swagger) file: **[openapi.yaml](openapi.y
 | PATCH /api/follow-ups/:id | edit, complete or cancel |
 | DELETE /api/follow-ups/:id | delete |
 
-Notes for the frontend: interviews and follow-ups come with a short `application` object (`id`, `companyName`, `jobTitle`), so lists need no extra request. These lists have no pagination, the calendar loads a period with `from` and `to`. Interviews also have `reminderMinutes` (0 = no reminder, default 15): the frontend shows the on-screen toast, and from Sprint 3 the backend also emails a reminder if the user has that switch on. Interview overlap, past-time and midnight checks come back as `400 VALIDATION_ERROR` with the field and the message from the PRD.
+Notes for the frontend: interviews and follow-ups come with a short `application` object (`id`, `companyName`, `jobTitle`), so lists need no extra request. These lists have no pagination, the calendar loads a period with `from` and `to`. Interviews also have `reminderMinutes` (0 = no reminder, default 15): the frontend shows the on-screen toast, and the backend also emails a reminder once if the user has that switch on (sent again only after the date, time or reminder changes). Interview overlap, past-time and midnight checks come back as `400 VALIDATION_ERROR` with the field and the message from the PRD.
 
 ## Sprint 3 (agreed, not built yet)
 
-Built: `GET/PATCH /api/settings/notifications` (CDK-127).
+Built: `GET/PATCH /api/settings/notifications` (CDK-127), interview reminder emails (CDK-110, no endpoint: the running server checks every minute with `node-cron`).
 
 | Method + URL | Purpose |
 |---|---|

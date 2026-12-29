@@ -14,6 +14,7 @@ const {
 
 const STATUSES = ['SCHEDULED', 'COMPLETED', 'CANCELLED'];
 const SCHEDULE_FIELDS = ['interviewDate', 'startTime', 'durationMinutes', 'status'];
+const REMINDER_FIELDS = ['interviewDate', 'startTime', 'reminderMinutes'];
 
 const includeApplication = {
   application: {
@@ -27,7 +28,7 @@ const orderBy = [
   { id: 'asc' },
 ];
 
-function formatInterview(row) {
+function formatInterview({ reminderSentAt: _reminderSentAt, ...row }) {
   const startTime = row.startTime.toISOString().slice(11, 16);
   const endMinutes = toMinutes(startTime) + row.durationMinutes;
   const hours = String(Math.floor(endMinutes / 60)).padStart(2, '0');
@@ -246,7 +247,8 @@ async function updateInterview(userId, interviewId, input) {
       await assertOwnedApplication(tx, userId, input.applicationId);
     }
 
-    const interview = { ...formatInterview(current), ...input };
+    const saved = formatInterview(current);
+    const interview = { ...saved, ...input };
     const checksSchedule = SCHEDULE_FIELDS.some((field) => Object.hasOwn(input, field));
 
     if (checksSchedule) {
@@ -257,9 +259,15 @@ async function updateInterview(userId, interviewId, input) {
       validateInterviewSchedule({ ...interview, status: 'COMPLETED' });
     }
 
+    const data = toDatabaseInput(input);
+    // A new schedule needs a new reminder email. Resending the same values does not.
+    if (REMINDER_FIELDS.some((field) => interview[field] !== saved[field])) {
+      data.reminderSentAt = null;
+    }
+
     const row = await tx.interview.update({
       where,
-      data: toDatabaseInput(input),
+      data,
       include: includeApplication,
     });
 

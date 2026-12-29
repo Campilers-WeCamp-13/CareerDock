@@ -310,6 +310,37 @@ describe('interviews API routes', () => {
       }));
     });
 
+    it.each([
+      ['interviewDate', '2026-12-23'],
+      ['startTime', '15:00'],
+      ['reminderMinutes', 30],
+    ])('schedules the reminder email again when %s changes', async (field, value) => {
+      const { tx } = mockWriteTransaction();
+
+      const res = await authenticated('patch', DETAIL_URL).send({ [field]: value });
+
+      expect(res.status).toBe(200);
+      expect(tx.interview.update.mock.calls[0][0].data).toHaveProperty('reminderSentAt', null);
+    });
+
+    it('keeps the reminder as sent when the same schedule is saved again', async () => {
+      const { tx } = mockWriteTransaction();
+      const sent = makeInterviewRow({ reminderSentAt: new Date('2026-12-20T02:00:00Z') });
+      tx.interview.findFirst.mockResolvedValue(sent);
+      tx.interview.update.mockResolvedValue(sent);
+
+      const res = await authenticated('patch', DETAIL_URL).send({
+        interviewDate: '2026-12-22',
+        startTime: '14:00',
+        reminderMinutes: 15,
+        notes: 'Bring a laptop.',
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body).not.toHaveProperty('reminderSentAt');
+      expect(tx.interview.update.mock.calls[0][0].data).not.toHaveProperty('reminderSentAt');
+    });
+
     it('returns 404 without updating an interview outside the user scope', async () => {
       const { tx } = mockWriteTransaction();
       tx.interview.findFirst.mockResolvedValue(null);
