@@ -89,7 +89,7 @@ describe('mailer', () => {
 
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body.htmlContent).toContain(
-      '<img src="https://careerdock.example/logo-mark.png?a=1&amp;b=2" alt="CareerDock"'
+      '<img src="https://careerdock.example/logo-mark.png?a=1&amp;b=2" alt="CareerDock" width="47" height="28" style="display:block;border:0;" />'
     );
   });
 
