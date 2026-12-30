@@ -15,7 +15,8 @@ export function getWorkspacePresentation(result, now = Date.now()) {
         end: week.days[6].date,
         days: week.days,
       },
-      upcomingInterviews,
+      // The API calls it startTime; the panel reads interviewTime.
+      upcomingInterviews: upcomingInterviews.map(record => ({ ...record, interviewTime: record.startTime ?? record.interviewTime })),
       upcomingFollowUps,
       applications: null,
     }
