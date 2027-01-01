@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import MomentumChart from '../components/MomentumChart'
 
@@ -91,13 +91,22 @@ describe('the momentum chart', () => {
     expect(screen.getAllByText('6', { selector: '.insights-column-peak' })).toHaveLength(1)
   })
 
-  it('offers a table view with every value in it', async () => {
+  it('carries every value in the plot, with no table under it', async () => {
     render(<MomentumChart entries={DEC} />)
     await userEvent.selectOptions(screen.getByLabelText(/Group by/), 'day')
 
-    const table = screen.getByRole('table')
-    expect(within(table).getByRole('rowheader', { name: '1 Dec 2026' })).toBeInTheDocument()
-    expect(within(table).getAllByRole('row')).toHaveLength(7)
+    // The table view was dropped from the panel; each slot still names its own
+    // period and count, so no value is reachable by hovering alone.
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(points()).toHaveLength(6)
+    expect(points().map(point => point.getAttribute('aria-label'))).toEqual([
+      '1 Dec 2026: 1 application',
+      '2 Dec 2026: 2 applications',
+      '3 Dec 2026: 3 applications',
+      '4 Dec 2026: 4 applications',
+      '5 Dec 2026: 5 applications',
+      '6 Dec 2026: 6 applications',
+    ])
   })
 
   it('steps back a period and comes forward again', async () => {

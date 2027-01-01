@@ -154,7 +154,7 @@ export function buildSampleWorkspace(now = Date.now()) {
       interviewTime: TIMES[index % TIMES.length],
       timeFormat: '24h',
       durationMinutes: 60,
-      reminderMinutes: 1440,
+      reminderMinutes: 0,
       color: COLORS[index % COLORS.length],
       meetingLink: type === 'ONLINE' ? 'https://example.com/meet/sample' : '',
       skills: [],
@@ -175,7 +175,7 @@ export function buildSampleWorkspace(now = Date.now()) {
       description: '',
       dueDate,
       status,
-      reminderMinutes: 1440,
+      reminderMinutes: 0,
       createdAt: at(shift(dueDate, -4)),
       updatedAt: at(shift(dueDate, -4)),
     }

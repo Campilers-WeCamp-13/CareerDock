@@ -170,7 +170,7 @@ describe('the insights page', () => {
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Break down by' }), 'platform',
     )
-    expect(breakdown().getAllByRole('listitem').map(row => row.textContent.replace(/\d+$/, '')))
+    expect(breakdown().getAllByRole('listitem').map(row => row.textContent.replace(/^\d+/, '')))
       .toEqual(['LinkedIn', 'TopCV', 'ITviec', 'Other', 'NEWBOARD'])
   })
 

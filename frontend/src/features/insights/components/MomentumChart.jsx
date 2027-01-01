@@ -209,24 +209,6 @@ export default function MomentumChart({ entries, today }) {
                 : `${Math.abs(pace.change)} ${pace.change > 0 ? 'more' : 'fewer'} than the preceding 7 days (${pace.prior}).`}
             </p>
           )}
-
-          <details className="insights-data-table">
-            <summary>Table view</summary>
-            <table>
-              <caption>Applications per period</caption>
-              <thead>
-                <tr><th scope="col">Period</th><th scope="col">Applications</th></tr>
-              </thead>
-              <tbody>
-                {items.map(bucket => (
-                  <tr key={bucket.start}>
-                    <th scope="row">{momentumBucketTitle(bucket.start, grouping)}</th>
-                    <td>{bucket.count}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
         </>
       )}
     </section>

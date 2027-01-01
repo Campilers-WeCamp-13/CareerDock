@@ -15,7 +15,6 @@ const valid = {
   description: 'After the HR call',
   dueDate: '2026-12-20',
   status: 'PENDING',
-  reminderMinutes: '1440',
 }
 
 const validate = overrides => validateFollowUp({ ...valid, ...overrides }, { applications })
@@ -57,17 +56,15 @@ describe('follow-up validation', () => {
     expect(validate({ applicationId })).toHaveProperty('applicationId')
   })
 
-  it('rejects an unknown status or reminder', () => {
+  it('rejects an unknown status', () => {
     expect(validate({ status: 'OVERDUE' })).toHaveProperty('status')
-    expect(validate({ reminderMinutes: '7' })).toHaveProperty('reminderMinutes')
   })
 })
 
 describe('follow-up form values', () => {
-  it('defaults a new task to pending with the default reminder', () => {
+  it('defaults a new task to pending', () => {
     const values = getFollowUpFormValues(null)
     expect(values.status).toBe('PENDING')
-    expect(values.reminderMinutes).toBe('1440')
     expect(values.applicationId).toBe('')
   })
 
@@ -85,7 +82,6 @@ describe('follow-up form values', () => {
       description: 'After the HR call',
       dueDate: '2026-12-20',
       status: 'PENDING',
-      reminderMinutes: 1440,
     })
   })
 
@@ -96,14 +92,14 @@ describe('follow-up form values', () => {
     expect(getFollowUpFormValues({ dueTime: '09:05' })).not.toHaveProperty('dueTime')
     expect(isFollowUpDraftUnchanged(
       toFollowUpDraft(valid),
-      { ...valid, applicationId: 1, reminderMinutes: 1440, dueTime: '14:30' },
+      { ...valid, applicationId: 1, dueTime: '14:30' },
     )).toBe(true)
   })
 
   it('detects an unchanged draft, ignoring whitespace the user removed', () => {
     const record = {
       applicationId: 1, title: 'Send thank-you email', description: 'After the HR call',
-      dueDate: '2026-12-20', status: 'PENDING', reminderMinutes: 1440,
+      dueDate: '2026-12-20', status: 'PENDING',
     }
     expect(isFollowUpDraftUnchanged(toFollowUpDraft(valid), record)).toBe(true)
     expect(isFollowUpDraftUnchanged(toFollowUpDraft({ ...valid, title: '  Send thank-you email  ' }), record)).toBe(true)
@@ -112,25 +108,16 @@ describe('follow-up form values', () => {
   })
 })
 
-describe('reminder offsets', () => {
-  it.each(['0', '1440', '2880', '4320', '5760', '11520'])(
-    'accepts the offset %s, which the contract lists',
-    reminderMinutes => {
-      expect(validate({ reminderMinutes })).toEqual({})
-    },
-  )
-
-  // The minute offsets were valid until Sprint 3 removed the due time.
-  it.each(['5', '10', '15', '30', '60', '7', '90', '1441', '10080', '-15', 'soon'])(
-    'rejects the offset %s, which is on no list',
-    reminderMinutes => {
-      expect(validate({ reminderMinutes }))
-        .toHaveProperty('reminderMinutes', 'Select a valid reminder option.')
-    },
-  )
-
-  it('takes no interest in a time, valid or not', () => {
+describe('fields the form no longer sends', () => {
+  it('takes no interest in a time or a reminder offset, valid or not', () => {
     expect(validate({ dueTime: '14:30' })).toEqual({})
     expect(validate({ dueTime: 'noon', timeFormat: 'am/pm' })).toEqual({})
+    expect(validate({ reminderMinutes: '7' })).toEqual({})
+    expect(validate({ reminderMinutes: '1440' })).toEqual({})
+  })
+
+  it('leaves the reminder off the draft entirely', () => {
+    expect(toFollowUpDraft(valid)).not.toHaveProperty('reminderMinutes')
+    expect(getFollowUpFormValues(null)).not.toHaveProperty('reminderMinutes')
   })
 })

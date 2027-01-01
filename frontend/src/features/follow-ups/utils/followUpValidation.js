@@ -1,6 +1,5 @@
 import {
   FOLLOW_UP_DESCRIPTION_MAX,
-  FOLLOW_UP_REMINDERS,
   FOLLOW_UP_STATUSES,
   FOLLOW_UP_TITLE_MAX,
   FOLLOW_UP_TITLE_MIN,
@@ -8,7 +7,6 @@ import {
 import { isValidFollowUpDate } from './followUpDates'
 import { findFollowUpApplication } from './followUpRecords'
 
-const reminderValues = new Set(FOLLOW_UP_REMINDERS.map(option => option.value))
 const statusValues = new Set(FOLLOW_UP_STATUSES.map(option => option.value))
 
 // Messages mirror the contract (PRD 7.2). A past due date is allowed: the task
@@ -43,11 +41,6 @@ export function validateFollowUp(values, { applications = [] } = {}) {
 
   if (!statusValues.has(values.status)) {
     errors.status = 'Choose a valid status.'
-  }
-
-  // Message from the contract (FollowUpReminderMinutes).
-  if (!reminderValues.has(String(values.reminderMinutes))) {
-    errors.reminderMinutes = 'Select a valid reminder option.'
   }
 
   return errors

@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2400 1080" width="2400" height="1080">
+<rect width="2400" height="1080" fill="#FFFFFF"/>
+<rect x="40" y="58" width="2320" height="150" rx="18" fill="#FBFBFE" stroke="#DDE3FF" stroke-width="2"/>
+<text x="70" y="42" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="700" fill="#5A52E0" text-anchor="start" letter-spacing="2.4">APP SHELL  ·  REACT 19  ·  REACT ROUTER 7</text>
+<rect x="140" y="82" width="1000" height="102" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+<text x="640.0" y="124" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#1E1B4B" text-anchor="middle">Route guards</text>
+<text x="640.0" y="160" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#4C51BF" text-anchor="middle">public pages vs signed-in app</text>
+<rect x="1260" y="82" width="1000" height="102" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+<text x="1760.0" y="124" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#1E1B4B" text-anchor="middle">DashboardLayout</text>
+<text x="1760.0" y="160" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#4C51BF" text-anchor="middle">sidebar · toasts · notification bell</text>
+<path d="M 1200 208 L 1200 254" stroke="#A5B4FC" stroke-width="4" stroke-linecap="round"/>
+<path d="M 1189 252 L 1200 266 L 1211 252 Z" fill="#A5B4FC"/>
+<rect x="40" y="268" width="2320" height="232" rx="18" fill="#FBFBFE" stroke="#DDE3FF" stroke-width="2"/>
+<text x="70" y="252" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="700" fill="#5A52E0" text-anchor="start" letter-spacing="2.4">FEATURE MODULES  ·  EACH OWNS ITS PAGES, COMPONENTS, HOOKS, UTILS AND SERVICES</text>
+<rect x="40" y="296" width="310" height="176" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+<text x="195.0" y="348" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="32" font-weight="700" fill="#1E1B4B" text-anchor="middle">Auth</text>
+<text x="195.0" y="392" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#4C51BF" text-anchor="middle">register · login</text>
+<text x="195.0" y="428" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#4C51BF" text-anchor="middle">OTP reset</text>
+<rect x="375" y="296" width="310" height="176" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+<text x="530.0" y="348" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="32" font-weight="700" fill="#1E1B4B" text-anchor="middle">Applications</text>
+<text x="530.0" y="392" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#4C51BF" text-anchor="middle">list · Kanban board</text>
+<text x="530.0" y="428" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#4C51BF" text-anchor="middle">filters · inactivity</text>
+<rect x="710" y="296" width="310" height="176" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+<text x="865.0" y="348" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="32" font-weight="700" fill="#1E1B4B" text-anchor="middle">Interviews</text>
+<text x="865.0" y="392" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#4C51BF" text-anchor="middle">schedule · calendar</text>
+<text x="865.0" y="428" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#4C51BF" text-anchor="middle">reminders</text>
+<rect x="1045" y="296" width="310" height="176" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+<text x="1200.0" y="348" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="32" font-weight="700" fill="#1E1B4B" text-anchor="middle">Follow-ups</text>
+<text x="1200.0" y="392" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#4C51BF" text-anchor="middle">tasks · due dates</text>
+<text x="1200.0" y="428" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#4C51BF" text-anchor="middle">calendar</text>
+<rect x="1380" y="296" width="310" height="176" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+<text x="1535.0" y="348" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="32" font-weight="700" fill="#1E1B4B" text-anchor="middle">Insights</text>
+<text x="1535.0" y="392" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#4C51BF" text-anchor="middle">KPIs · momentum</text>
+<text x="1535.0" y="428" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#4C51BF" text-anchor="middle">breakdown columns</text>
+<rect x="1715" y="296" width="310" height="176" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+<text x="1870.0" y="348" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="32" font-weight="700" fill="#1E1B4B" text-anchor="middle">Workspace</text>
+<text x="1870.0" y="392" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#4C51BF" text-anchor="middle">daily landing</text>
+<text x="1870.0" y="428" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#4C51BF" text-anchor="middle">page</text>
+<rect x="2050" y="296" width="310" height="176" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+<text x="2205.0" y="348" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="32" font-weight="700" fill="#1E1B4B" text-anchor="middle">Settings</text>
+<text x="2205.0" y="392" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#4C51BF" text-anchor="middle">profile · appearance</text>
+<text x="2205.0" y="428" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="400" fill="#4C51BF" text-anchor="middle">notifications</text>
+<path d="M 1200 500 L 1200 546" stroke="#A5B4FC" stroke-width="4" stroke-linecap="round"/>
+<path d="M 1189 544 L 1200 558 L 1211 544 Z" fill="#A5B4FC"/>
+<rect x="40" y="560" width="2320" height="150" rx="18" fill="#FBFBFE" stroke="#DDE3FF" stroke-width="2"/>
+<text x="70" y="544" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="700" fill="#5A52E0" text-anchor="start" letter-spacing="2.4">SHARED PLATFORM  ·  PROMOTED ONCE USED BY TWO OR MORE FEATURES</text>
+<rect x="150" y="584" width="680" height="102" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+<text x="490.0" y="626" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#1E1B4B" text-anchor="middle">Notification centre</text>
+<text x="490.0" y="662" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#4C51BF" text-anchor="middle">interviews · inactivity</text>
+<rect x="860" y="584" width="680" height="102" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+<text x="1200.0" y="626" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#1E1B4B" text-anchor="middle">API client</text>
+<text x="1200.0" y="662" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#4C51BF" text-anchor="middle">token · refresh · errors</text>
+<rect x="1570" y="584" width="680" height="102" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
+<text x="1910.0" y="626" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#1E1B4B" text-anchor="middle">Design tokens</text>
+<text x="1910.0" y="662" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#4C51BF" text-anchor="middle">light &amp; dark themes</text>
+<path d="M 1200 710 L 1200 756" stroke="#A5B4FC" stroke-width="4" stroke-linecap="round"/>
+<path d="M 1189 754 L 1200 768 L 1211 754 Z" fill="#A5B4FC"/>
+<rect x="40" y="770" width="2320" height="150" rx="18" fill="#FBFBFE" stroke="#DDE3FF" stroke-width="2"/>
+<text x="70" y="754" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="700" fill="#5A52E0" text-anchor="start" letter-spacing="2.4">DATA ACCESS  ·  ONE SWITCH: VITE_USE_MOCK</text>
+<rect x="270" y="794" width="900" height="102" rx="14" fill="#FFFFFF" stroke="#4F46E5" stroke-width="2"/>
+<text x="720.0" y="836" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#1E1B4B" text-anchor="middle">Mock mode</text>
+<text x="720.0" y="872" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#4C51BF" text-anchor="middle">browser storage · default</text>
+<rect x="1230" y="794" width="900" height="102" rx="14" fill="#FFFFFF" stroke="#4F46E5" stroke-width="2"/>
+<text x="1680.0" y="836" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#1E1B4B" text-anchor="middle">Real mode</text>
+<text x="1680.0" y="872" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#4C51BF" text-anchor="middle">REST  /api</text>
+<path d="M 1680.0 896 L 1680.0 946" stroke="#A5B4FC" stroke-width="4" stroke-linecap="round"/>
+<path d="M 1669.0 944 L 1680.0 958 L 1691.0 944 Z" fill="#A5B4FC"/>
+<text x="1230" y="948" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="700" fill="#5A52E0" text-anchor="start" letter-spacing="2.4">BACKEND</text>
+<rect x="1230" y="966" width="900" height="74" rx="14" fill="#4F46E5" stroke="#4F46E5" stroke-width="2"/>
+<text x="1680.0" y="1013" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#FFFFFF" text-anchor="middle">Express  ·  Prisma  ·  PostgreSQL</text>
+<text x="270" y="948" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="700" fill="#5A52E0" text-anchor="start" letter-spacing="2.4">BUILD &amp; QUALITY</text>
+<rect x="270" y="966" width="900" height="74" rx="14" fill="#F8FAFC" stroke="#D9DEE8" stroke-width="2"/>
+<text x="720.0" y="999" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#475569" text-anchor="middle">Vite 8  ·  Vitest 5 + Testing Library  ·  ESLint 10</text>
+<text x="720.0" y="1029" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#475569" text-anchor="middle">plain CSS, no UI framework  ·  lucide-react</text>
+</svg>
