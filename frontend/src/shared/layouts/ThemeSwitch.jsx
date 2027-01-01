@@ -16,8 +16,7 @@ export default function ThemeSwitch({ variant = 'compact' }) {
     setTheme(value)
   }
 
-  // The authenticated dashboard uses one compact icon with the next action.
-  // Auth screens keep their existing two-option control.
+  // Authentication pages and the dashboard use this compact next-action icon.
   if (variant === 'icon') {
     const nextTheme = theme === 'dark' ? 'light' : 'dark'
     const Icon = nextTheme === 'light' ? Sun : Moon
