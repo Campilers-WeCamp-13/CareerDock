@@ -10,7 +10,7 @@ export default function AuthLayout() {
 
       <section className="auth-content">
         <div className="auth-theme-switch">
-          <ThemeSwitch />
+          <ThemeSwitch variant="icon" />
         </div>
 
         <div className="auth-form-container">
