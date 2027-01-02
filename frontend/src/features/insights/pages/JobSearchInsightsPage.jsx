@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../../auth/hooks/useAuth'
-import InsightsBarList from '../components/InsightsBarList'
+import InsightsColumnChart from '../components/InsightsColumnChart'
 import InsightsStat from '../components/InsightsStat'
 import MomentumChart from '../components/MomentumChart'
 import {
@@ -313,7 +313,7 @@ function InsightsWorkspace({ user }) {
             </div>
           </header>
 
-          <InsightsBarList
+          <InsightsColumnChart
             items={current.rows}
             empty="Nothing recorded in this period."
             onSelect={current.filter

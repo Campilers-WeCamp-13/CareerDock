@@ -6,9 +6,7 @@ import { useAuth } from '../../auth/hooks/useAuth'
 import FollowUpFormDialog from '../components/FollowUpFormDialog'
 import DeleteFollowUpDialog from '../components/DeleteFollowUpDialog'
 import {
-  FOLLOW_UP_REMINDERS,
   FOLLOW_UP_STATUSES,
-  NO_FOLLOW_UP_REMINDER,
 } from '../followUpConstants'
 import {
   changeFollowUpStatus, deleteFollowUp, getFollowUp, getFollowUpScope, saveFollowUp,
@@ -74,10 +72,6 @@ export default function FollowUpDetailPage() {
   const application = findFollowUpApplication(applications, record.applicationId)
   const overdue = isFollowUpOverdue(record)
   const completed = record.status === 'COMPLETED'
-  const reminder = FOLLOW_UP_REMINDERS.find(option =>
-    option.value !== NO_FOLLOW_UP_REMINDER && option.value === String(record.reminderMinutes),
-  )
-
   async function toggleComplete() {
     if (busy) return
     const next = completed ? 'PENDING' : 'COMPLETED'
@@ -105,7 +99,6 @@ export default function FollowUpDetailPage() {
     ['Due date', formatDate(record.dueDate)],
     ['Due', formatFollowUpDueLabel(record)],
     ['Status', labelOf(FOLLOW_UP_STATUSES, record.status)],
-    ['Reminder', reminder?.label ?? 'No reminder'],
     ['Created', record.createdAt && formatDateTime(record.createdAt)],
     ['Last updated', record.updatedAt && formatDateTime(record.updatedAt)],
   ]

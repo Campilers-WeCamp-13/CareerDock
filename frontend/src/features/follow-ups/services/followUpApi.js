@@ -4,9 +4,11 @@ import { NO_FOLLOW_UP_REMINDER } from '../followUpConstants'
 // Wire adapter for /api/follow-ups (docs/openapi.yaml, F06).
 // Keep API names and enum conversions at the feature boundary.
 //
-// `reminderMinutes` is a real column and travels on every request. A follow-up
-// has no time of day: the contract dropped `dueTime` in Sprint 3 and ignores it
-// if sent, so it is not on the wire at all.
+// `reminderMinutes` is still a column in the contract, so it travels on every
+// request, pinned to NO_FOLLOW_UP_REMINDER: follow-up reminders were dropped
+// from the UI, and a field the user can no longer set must not be guessed at.
+// A follow-up has no time of day either: the contract dropped `dueTime` in
+// Sprint 3 and ignores it if sent, so it is not on the wire at all.
 
 function fromWire(record) {
   if (!record || !Number.isInteger(record.id) || !Number.isInteger(record.applicationId)
@@ -24,7 +26,6 @@ function fromWire(record) {
     // The contract calculates `overdue`; the UI recomputes it per render so a
     // page left open overnight does not show a stale flag.
     overdue: record.overdue,
-    reminderMinutes: Number(record.reminderMinutes ?? NO_FOLLOW_UP_REMINDER),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   }
@@ -37,7 +38,7 @@ function toWire(draft) {
     description: draft.description || null,
     dueDate: draft.dueDate,
     status: draft.status,
-    reminderMinutes: Number(draft.reminderMinutes),
+    reminderMinutes: Number(NO_FOLLOW_UP_REMINDER),
   }
 }
 

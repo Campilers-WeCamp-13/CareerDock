@@ -4,7 +4,6 @@ import FormField from '../../../shared/components/ui/FormField'
 import { ApiError } from '../../../shared/api/client'
 import {
   FOLLOW_UP_DESCRIPTION_MAX,
-  FOLLOW_UP_REMINDERS,
   FOLLOW_UP_STATUSES,
   FOLLOW_UP_TITLE_MAX,
 } from '../followUpConstants'
@@ -125,20 +124,6 @@ export default function FollowUpFormDialog({
                 onChange={event => update('status', event.target.value)}
               >
                 {FOLLOW_UP_STATUSES.map(option => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            )}
-          </FormField>
-
-          <FormField label="Reminder" className="span-2" error={errors.reminderMinutes}>
-            {props => (
-              <select
-                {...props}
-                value={values.reminderMinutes}
-                onChange={event => update('reminderMinutes', event.target.value)}
-              >
-                {FOLLOW_UP_REMINDERS.map(option => (
                   <option key={option.value} value={option.value}>{option.label}</option>
                 ))}
               </select>

@@ -7,7 +7,6 @@ import { useFollowUpData } from '../hooks/useFollowUpData'
 import FollowUpCalendar from '../components/FollowUpCalendar'
 import FollowUpFormDialog from '../components/FollowUpFormDialog'
 import DeleteFollowUpDialog from '../components/DeleteFollowUpDialog'
-import FollowUpNotifications from '../components/FollowUpNotifications'
 import FollowUpTaskList from '../components/FollowUpTaskList'
 import OverdueFollowUps from '../components/OverdueFollowUps'
 import { getFollowUpScope } from '../services/followUpService'
@@ -148,7 +147,6 @@ function FollowUpWorkspace({ scope, initialStatus, initialDate, initialView }) {
       ) : (
         <>
           <FollowUpSummary records={data.records} now={now} period={period} />
-          <FollowUpNotifications records={data.records} scope={scope} now={now} />
           {!data.applications.length && (
             <p className="follow-up-no-applications subtitle">
               Add an application before creating a follow-up task.

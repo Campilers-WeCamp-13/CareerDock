@@ -17,7 +17,6 @@ import ThemeSwitch from './ThemeSwitch'
 import { useAuth } from '../../features/auth/hooks/useAuth'
 import { getUserIdentity } from '../../features/auth/utils/userIdentity'
 import { useInterviewReminders } from '../../features/interviews/hooks/useInterviewReminders'
-import { useFollowUpReminders } from '../../features/follow-ups/hooks/useFollowUpReminders'
 import { useInactivityWarnings } from '../../features/applications/hooks/useInactivityWarnings'
 import { useInactivityThreshold } from '../settings/useInactivityThreshold'
 import { getNotificationSettings } from '../../features/settings/services/notificationSettingsService'
@@ -68,13 +67,6 @@ export default function DashboardLayout() {
   }, [scope])
 
   useInterviewReminders({
-    user,
-    enabled: active,
-    paused: Boolean(toast),
-    showToast,
-  })
-
-  useFollowUpReminders({
     user,
     enabled: active,
     paused: Boolean(toast),

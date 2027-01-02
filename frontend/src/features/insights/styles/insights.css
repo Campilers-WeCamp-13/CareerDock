@@ -68,7 +68,7 @@
 /* Headline numbers */
 .insights-stats {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 18px;
 }
@@ -111,7 +111,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.9fr);
   gap: 18px;
-  align-items: start;
+  /* Panels side by side share a baseline and a bottom edge: stretching is what
+   * keeps the row from reading as two cards that slipped. */
+  align-items: stretch;
   margin-top: 18px;
 }
 
@@ -176,70 +178,88 @@
 
 /* Bars: thin marks on a pill track, rows separated by space, never by a border
  * drawn round the fill. */
-.insights-bars { display: grid; gap: 15px; list-style: none; margin: 0; padding: 0; }
-
-.insights-bar-row {
+.insights-vbars {
   display: grid;
-  grid-template-columns: minmax(0, 100px) minmax(0, 1fr) 28px;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-/* A clickable row keeps the shape of a plain one: the affordance is the hover
-   and the pointer, not a different layout. */
-.insights-bar-button {
+.insights-vbar {
+  display: grid;
+  grid-template-rows: 18px 1fr auto;
+  gap: 6px;
   width: 100%;
-  padding: 4px;
-  margin: -4px;
+  height: 100%;
+  padding: 4px 0;
   border: 0;
   border-radius: 8px;
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
 }
 
-.insights-bar-button:hover { background: var(--selected); }
-.insights-bar-button:hover .insights-bar-label { color: var(--link); }
+.insights-vbar-button { cursor: pointer; }
+.insights-vbar-button:hover { background: var(--selected); }
+.insights-vbar-button:hover .insights-vbar-name { color: var(--link); }
 
-.insights-bar-label {
-  overflow: hidden;
-  color: var(--secondary-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.insights-vbar-value {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+}
+.insights-vbar-unit { color: var(--secondary-text); }
+
+/* The plot area every column is measured in, so a short column and a tall one
+ * start from the same baseline rather than from their own text. */
+.insights-vbar-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 172px;
+  border-bottom: 1px solid var(--line);
 }
 
-.insights-bar-track {
-  overflow: hidden;
-  height: 9px;
-  border-radius: 99px;
-  background: var(--line);
-}
-
-.insights-bar-fill {
-  display: block;
-  height: 100%;
-  border-radius: 99px;
+.insights-vbar-fill {
+  width: 100%;
+  max-width: 64px;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
   background: var(--series-neutral);
 }
 
-.insights-bar-fill[data-series='APPLIED'] { background: var(--series-applied); }
-.insights-bar-fill[data-series='IN_PROGRESS'] { background: var(--series-progress); }
-.insights-bar-fill[data-series='INTERVIEW'] { background: var(--series-interview); }
-.insights-bar-fill[data-series='OFFER'] { background: var(--series-offer); }
-.insights-bar-fill[data-series='REJECTED'] { background: var(--series-rejected); }
+.insights-vbar-fill[data-series='APPLIED'] { background: var(--series-applied); }
+.insights-vbar-fill[data-series='IN_PROGRESS'] { background: var(--series-progress); }
+.insights-vbar-fill[data-series='INTERVIEW'] { background: var(--series-interview); }
+.insights-vbar-fill[data-series='OFFER'] { background: var(--series-offer); }
+.insights-vbar-fill[data-series='REJECTED'] { background: var(--series-rejected); }
 /* The two state lists take amber, not red, for the state that needs attention:
  * red beside green is the one pair a red-green reader cannot separate, and in
  * these short lists the two would always be neighbours. Red stays in the
  * pipeline, where Offer sits between the green and the red. */
-.insights-bar-fill[data-series='SCHEDULED'] { background: var(--series-applied); }
-.insights-bar-fill[data-series='COMPLETED'] { background: var(--series-interview); }
-.insights-bar-fill[data-series='CANCELLED'] { background: var(--series-progress); }
-.insights-bar-fill[data-series='OPEN'] { background: var(--series-applied); }
-.insights-bar-fill[data-series='OVERDUE'] { background: var(--series-progress); }
+.insights-vbar-fill[data-series='SCHEDULED'] { background: var(--series-applied); }
+.insights-vbar-fill[data-series='COMPLETED'] { background: var(--series-interview); }
+.insights-vbar-fill[data-series='CANCELLED'] { background: var(--series-progress); }
+.insights-vbar-fill[data-series='OPEN'] { background: var(--series-applied); }
+.insights-vbar-fill[data-series='OVERDUE'] { background: var(--series-progress); }
 
-.insights-bar-value { font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+/* A job title can be long and a column is narrow: two lines, then an ellipsis,
+ * with the full text on the element for hover and for assistive tech. */
+.insights-vbar-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--secondary-text);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+  word-break: break-word;
+}
 
 /* Momentum: the panel geometry comes from .insights-panel; only the chart's own
  * parts are below. */
@@ -354,21 +374,6 @@
 .insights-tooltip strong { font-size: 15px; }
 .insights-tooltip-label { display: block; color: var(--text-muted); font-size: 11px; }
 
-.insights-data-table { margin-top: 16px; }
-.insights-data-table summary { color: var(--link); cursor: pointer; font-size: 13px; font-weight: 600; }
-.insights-data-table table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 13px; }
-
-.insights-data-table caption {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.insights-data-table th,
-.insights-data-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
-.insights-data-table td { font-variant-numeric: tabular-nums; text-align: right; }
 
 @media (max-width: 1050px) {
   .insights-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -35,7 +35,7 @@ export function getFollowUpToday(timestamp = Date.now()) {
   return isValidFollowUpDate(date) ? date : null
 }
 
-// The instant the due day starts in GMT+7. A reminder names a day, so it opens
+// The instant the due day starts in GMT+7. A due day names a day, so it opens
 // from this instant, never from a time of day.
 export function followUpDueStart(dueDate) {
   if (!isValidFollowUpDate(dueDate)) return null
@@ -43,7 +43,7 @@ export function followUpDueStart(dueDate) {
   return Number.isFinite(timestamp) ? timestamp : null
 }
 
-// The instant the due day ends in GMT+7. Overdue and reminder windows both
+// The instant the due day ends in GMT+7. The overdue window and the due-day
 // count from here, so a task due today is never overdue before midnight.
 export function followUpDueEnd(dueDate) {
   if (!isValidFollowUpDate(dueDate)) return null

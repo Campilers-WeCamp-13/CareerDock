@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FollowUpFormDialog from '../components/FollowUpFormDialog'
 import { ApiError } from '../../../shared/api/client'
@@ -11,7 +11,7 @@ const applications = [
 
 const RECORD = {
   id: 7, applicationId: 1, title: 'Send thank-you email', description: 'After the HR call',
-  dueDate: '2026-12-20', status: 'PENDING', reminderMinutes: 1440,
+  dueDate: '2026-12-20', status: 'PENDING',
 }
 
 function renderForm(props = {}) {
@@ -33,11 +33,10 @@ function renderForm(props = {}) {
 afterEach(cleanup)
 
 describe('follow-up form', () => {
-  it('opens as Add with an empty application and the default reminder', () => {
+  it('opens as Add with an empty application', () => {
     renderForm()
     expect(screen.getByRole('heading', { name: 'Add follow-up' })).toBeInTheDocument()
     expect(screen.getByLabelText(/Application/)).toHaveValue('')
-    expect(screen.getByLabelText(/Reminder/)).toHaveValue('1440')
   })
 
   it('opens as Edit with the record loaded', () => {
@@ -115,60 +114,11 @@ describe('follow-up form', () => {
   })
 })
 
-describe('the reminder choice', () => {
-  const reminderLabels = () =>
-    within(screen.getByLabelText(/Reminder/)).getAllByRole('option').map(option => option.textContent)
-
-  it('asks for a day only: no time field, and no format to read it on', () => {
+describe('what the form does not ask for', () => {
+  it('asks for a day only: no time, no format, and no reminder schedule', () => {
     renderForm()
     expect(screen.queryByLabelText(/Due time/)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Time format/)).not.toBeInTheDocument()
-  })
-
-  it('offers the offsets the contract lists, in order', () => {
-    renderForm()
-    expect(reminderLabels()).toEqual([
-      'No reminder',
-      'On the due date',
-      '1 day before',
-      '2 days before',
-      '3 days before',
-      '7 days before',
-    ])
-  })
-
-  it('keeps "No reminder" as a choice, and saves it', async () => {
-    const { onSave } = renderForm()
-    await userEvent.selectOptions(screen.getByLabelText(/Application/), '1')
-    await userEvent.type(screen.getByLabelText(/Task title/), 'Call the recruiter')
-    fireEvent.change(screen.getByLabelText(/Due date/), { target: { value: '2026-12-24' } })
-    await userEvent.selectOptions(screen.getByLabelText(/Reminder/), '0')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Add follow-up' }))
-
-    expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({ dueDate: '2026-12-24', reminderMinutes: 0 }),
-      null,
-    )
-  })
-
-  it('saves the chosen offset on the draft', async () => {
-    const { onSave } = renderForm()
-    await userEvent.selectOptions(screen.getByLabelText(/Application/), '1')
-    await userEvent.type(screen.getByLabelText(/Task title/), 'Call the recruiter')
-    fireEvent.change(screen.getByLabelText(/Due date/), { target: { value: '2026-12-24' } })
-    await userEvent.selectOptions(screen.getByLabelText(/Reminder/), '5760')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Add follow-up' }))
-
-    expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({ dueDate: '2026-12-24', reminderMinutes: 5760 }),
-      null,
-    )
-  })
-
-  it('loads the offset a saved record carries', () => {
-    renderForm({ followUp: { ...RECORD, reminderMinutes: 11520 } })
-    expect(screen.getByLabelText(/Reminder/)).toHaveValue('11520')
+    expect(screen.queryByLabelText(/Reminder/)).not.toBeInTheDocument()
   })
 })

@@ -1,8 +1,4 @@
-import {
-  DEFAULT_FOLLOW_UP_REMINDER,
-  DEFAULT_FOLLOW_UP_STATUS,
-  NO_FOLLOW_UP_REMINDER,
-} from '../followUpConstants'
+import { DEFAULT_FOLLOW_UP_STATUS } from '../followUpConstants'
 
 // Form state is all strings; the stored draft uses the record's own types.
 export function getFollowUpFormValues(record, prefill = {}) {
@@ -12,9 +8,6 @@ export function getFollowUpFormValues(record, prefill = {}) {
     description: record?.description ?? '',
     dueDate: record?.dueDate ?? prefill.dueDate ?? '',
     status: record?.status ?? DEFAULT_FOLLOW_UP_STATUS,
-    reminderMinutes: String(
-      record?.reminderMinutes ?? (record ? NO_FOLLOW_UP_REMINDER : DEFAULT_FOLLOW_UP_REMINDER),
-    ),
   }
 }
 
@@ -25,7 +18,6 @@ export function toFollowUpDraft(values) {
     description: values.description.trim(),
     dueDate: values.dueDate,
     status: values.status,
-    reminderMinutes: Number(values.reminderMinutes),
   }
 }
 

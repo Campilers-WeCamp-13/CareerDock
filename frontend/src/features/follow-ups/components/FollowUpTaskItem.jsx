@@ -1,6 +1,5 @@
 import { Check, Pencil, Trash2, Undo2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { FOLLOW_UP_REMINDERS, NO_FOLLOW_UP_REMINDER } from '../followUpConstants'
 import { formatFollowUpDueLabel, isFollowUpOverdue } from '../utils/followUpDates'
 import { findFollowUpApplication, followUpApplicationLabel } from '../utils/followUpRecords'
 import { followUpDetailPath } from '../utils/followUpRoutes'
@@ -15,10 +14,6 @@ export default function FollowUpTaskItem({
   const date = new Date(`${record.dueDate}T00:00:00Z`)
   const overdue = isFollowUpOverdue(record, now)
   const completed = record.status === 'COMPLETED'
-  const reminder = FOLLOW_UP_REMINDERS.find(option =>
-    option.value !== NO_FOLLOW_UP_REMINDER && option.value === String(record.reminderMinutes),
-  )
-
   return (
     <li
       className="follow-up-item"
@@ -38,7 +33,6 @@ export default function FollowUpTaskItem({
             {' · '}
             <span className="follow-up-item-due">{formatFollowUpDueLabel(record, now)}</span>
           </span>
-          {reminder && <span className="sub">Reminder {reminder.label}</span>}
         </div>
       </Link>
 
